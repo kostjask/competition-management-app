@@ -1,6 +1,6 @@
 # Development checkpoint
 
-Updated: 2026-11-25. This file owns current priority, state summary and release
+Updated: 2026-11-30. This file owns current priority, state summary and release
 gates. [Product scope](docs/PRODUCT_SCOPE.md) owns audiences/features; roadmaps own
 task checkboxes. [The map](docs/README.md) routes selected work to its docs/source.
 
@@ -43,17 +43,72 @@ ET/EN/RU, Day and Night, keyboard navigation, exact sign-in return and discarded
 navigation with drafts intact. Workspace tests, typecheck, lint and build passed.
 User acceptance and physical venue rehearsal remain open.
 
-**Next action.** Redesign application review and the studio's next-task journey,
-including approval, correction and return to drafts. Compare the organizer and
-studio flows at phone and desktop widths in Day and Night. Current-session sign-out
-remains an ADR decision. Use the [redesign queue](docs/roadmap/operations.md#app-redesign-delivery-order)
-for acceptance.
+Application review now opens a dedicated detail view on phones and pairs the
+queue with the selected studio on desktop. The selected review type leads the
+detail. A successful save preserves the other decision's unchanged draft.
+My applications now offers saved-draft recovery and directs returning studios
+to status or a correction. All 137 Chromium scenarios passed across applications,
+event setup, onboarding, shared forms and sign-in. Rendered captures cover phone
+and desktop in Day and Night. Workspace tests, typecheck, lint and build passed.
+The browser suite used synthetic accounts. Human acceptance remains open.
+
+The S09–S12 studio entry redesign is implemented locally. The approved application
+opens the exact studio's entry list. Roster editing is focused on phones and
+paired with the roster on desktop. Entry search survives editing. Music leads
+with the current track. Closing it restores the entry search and state filter or
+returns to the selected checkpoint.
+Checkpoint review shows blockers and lock scope before submission, with music
+and history afterwards. The organizer register groups title, studio and state
+filters. Human acceptance remains open.
+
+The Chromium run passed 209 of 210 cases. The withdrawal recovery case passed
+after the test waited for the newly selected filter's rows before expiring the
+session. Focused reruns verified the final changes and locked checkpoint
+assertions in ET/EN/RU at 320–1920 px. Day and Night captures, Hallmark and
+Impeccable source checks, workspace tests, typecheck, lint, build and Prisma
+generation, validation and format checks passed. Documentation checks passed
+with pre-existing ignored Hallmark scratch files excluded.
+
+S13 scheduling and scoring setup are redesigned locally. Stage and session
+selection lead directly to the queue. Same-named sessions show their stage and
+start time. Management and saved print/history have their own section, while
+the schedule preview names the event-wide save scope. Scoring groups rubric
+versions, category bindings and session panels, with separate saved readiness
+and a preview of the proposed revision and its assignments. Both workbenches
+offer review after the last editing controls and return focus to the trigger
+when preview closes. Human and venue acceptance remain open.
+
+All 46 schedule and scoring Chromium scenarios passed. The checks cover
+ET/EN/RU at 320–1920 px, Day and Night, keyboard queue editing, same-named
+sessions, event-wide confirmation, print from Night and exact-operation
+recovery. The independent review confirmed the revised Russian action labels
+fit at 320 px. Hallmark and Impeccable source checks passed.
+
+S16 private results is redesigned locally. The calculation and group selectors,
+readiness and next action precede the ranks. Save calculation and finalization
+are separate. Finalization reviews the saved revision with its snapshot,
+timestamp and scoring evidence. A restored session cannot replace that review
+with a newer revision. Saved-history selection keeps keyboard focus while
+the selected snapshot loads. Server reconciliation groups refresh, exact retry
+and use-current-state. Human acceptance and the public results decision remain open.
+
+All 50 Chromium checks in Results and Event Setup passed. Results coverage
+includes ET/EN/RU in Day and Night at 320–1920 px, the pinned snapshot after
+sign-in recovery and exact retry after a lost response. The rendered review
+confirmed single-line ranking headers at 320 px. The shared Russian event rail
+can still wrap its Live console label on desktop.
+
+**Next action.** Redesign S17 event staff and invitations. Lead with the
+event-specific staff view and verify invitation acceptance, account switching,
+resend or renewal, revocation and assignment removal. Follow the
+[redesign queue](docs/roadmap/operations.md#app-redesign-delivery-order).
+Current-session sign-out remains an ADR decision.
 
 Local sign-in returned HTTP 500 while the development PostgreSQL service was
 down. Starting Docker Desktop restored the existing database. Verified API
 health and real organizer sign-in through the local Vite preview. Two focused
 UX runs passed 50 and 63 Chromium scenarios across the current workflows.
-The redesign remains open. Target main matches local main at `8635ad4`, and
+The redesign remains open. Target main matches local main at `1f852e6`, and
 the GitHub open-PR query returned none.
 
 Earlier Material Studio and Backstage rollout evidence covered all 490 Chromium scenarios
@@ -416,7 +471,7 @@ complete by the replan. Select the first actionable unchecked task by default.
 | 8 | P6-LIVE-MODEL/P6-SCHEDULE with S13 and P6-SCORING-MODEL/TEMPLATES — complete locally | ADR-030/004 queues, exact scoring and organizer rubric/panel setup pass full local checks |
 | 9 | P6-JUDGE/S15 and judge-side P6-RECOVERY — complete locally | Own exact rubric and acknowledged scoring; ADR-031 owns read-first recovery |
 | 10 | P6-MODERATOR/S14 — complete locally | Scoped queue and frozen-panel counts, acknowledged controls and reasoned exceptions |
-| 11 | P9-UI-REDESIGN — active | App shell, organizer event navigation and venue layouts are implemented locally. Continue with organizer application review and the studio's next task through the [redesign queue](docs/roadmap/operations.md#app-redesign-delivery-order). |
+| 11 | P9-UI-REDESIGN — active | S09–S13, scoring setup and S16 private results are implemented locally. Continue with S17 staff and invitations through the [redesign queue](docs/roadmap/operations.md#app-redesign-delivery-order). |
 | 12 | P7-CALCULATE and private S16 finalization — complete locally | ADR-032 consumes frozen submitted sheets and finalizes one reviewed revision with atomic event state. |
 | 13 | P6-RECOVERY — local preparation delivered, venue acceptance open | Rehearse F07–F09 on the intended devices and network before M5 acceptance. |
 | 14 | P7-PUBLISH / P7-EXPORT — deferred | The user requested private results. Confirm a public projection, correction policy and release scope before resuming. |

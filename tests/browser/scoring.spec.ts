@@ -36,7 +36,7 @@ async function fillRubric(page: Page, locale: Locale = "en") {
   await page.getByRole("button", { name: tr("Scoring.newVersion"), exact: true }).click(); await page.getByLabel(tr("Scoring.name"), { exact: true }).fill("Synthetic rubric <script>literal</script>");
   for (const language of ["et", "en", "ru"]) {
     const input = page.locator(`.scoring-editor input[id^='label-'][id$='-${language}']`);
-    if (!await input.isVisible()) await page.locator(".scoring-editor summary").filter({ hasText: new RegExp(`^${language.toUpperCase()}$`) }).click();
+    if (!await input.isVisible()) await page.locator(`.scoring-editor details[data-language='${language}'] summary`).click();
     await input.fill(language === "ru" ? "Техника" : "Technique");
   }
   for (const [key, value] of [["min", "0"], ["max", "10"], ["step", "0,5"], ["weight", "100"]]) await page.locator(`.scoring-editor input[id^='${key}-']`).fill(value);
@@ -44,12 +44,20 @@ async function fillRubric(page: Page, locale: Locale = "en") {
   await page.getByLabel("Synthetic judge", { exact: true }).check();
 }
 for (const locale of ["et", "en", "ru"] as const) for (const width of [320, 390, 768, 1440, 1920]) {
-  test(`${locale} rubric setup, source preview and receipt at ${width}px`, async ({ page }) => {
+  test(`${locale} rubric setup, source preview and receipt at ${width}px`, async ({ page }, info) => {
     const state = await fixture(page, locale, width); const tr = (key: Parameters<typeof getTranslation>[0]) => getTranslation(key, locale);
+    const mode = width === 320 || width === 1440 ? "night" : "day";
+    await page.addInitScript(value => localStorage.setItem("workspace-appearance", value), mode);
     await page.goto("/app/admin/events/e/scoring"); await fillRubric(page, locale);
+    await expect(page.locator("html")).toHaveAttribute("data-workspace-mode", mode);
+    await expect(page.getByRole("region", { name: tr("Scoring.savedReadiness") })).toContainText(tr("Scoring.TEMPLATE"));
     await page.getByRole("button", { name: tr("Scoring.preview"), exact: true }).click(); await expect(page.locator(".scoring-preview h2")).toBeFocused();
+    const preview = page.getByRole("region", { name: tr("Scoring.changesPreview"), exact: true });
+    await expect(preview).toContainText(getTranslation("Scoring.previewSource", locale, { revision: 0, next: 1 }));
+    await expect(preview.locator(".scoring-impact")).toContainText("Synthetic judge");
     const save = page.getByRole("button", { name: tr("Scoring.save"), exact: true }); await expect(save).toBeDisabled();
-    await page.getByLabel(tr("Scoring.confirm"), { exact: true }).check(); await page.screenshot({ path: `.hallmark/shots/scoring-${locale}-${width}.png`, fullPage: true });
+    await page.getByLabel(tr("Scoring.confirm"), { exact: true }).check();
+    await page.screenshot({ path: info.outputPath(`scoring-${locale}-${width}-${mode}.png`), fullPage: true });
     if (locale === "en" && width === 1440) {
       const styles = (await page.locator("style").allTextContents()).join("\n");
       const html = await page.locator(".scoring-workbench").evaluate(element => {
@@ -63,7 +71,7 @@ for (const locale of ["et", "en", "ru"] as const) for (const width of [320, 390,
         });
         return copy.outerHTML;
       });
-      await writeFile(".hallmark/scoring-render.html", `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Scoring setup synthetic preview</title><style>${styles}</style></head><body><main>${html}</main></body></html>`, "utf8");
+      await writeFile(info.outputPath("scoring-render.html"), `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Scoring setup synthetic preview</title><style>${styles}</style></head><body><main>${html}</main></body></html>`, "utf8");
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await save.click(); await expect(page.getByRole("status").filter({ hasText: tr("Scoring.saved") })).toBeVisible(); expect(state.saves).toBe(1);
@@ -124,6 +132,30 @@ test("unavailable assigned judges can be removed from future panels", async ({ p
   const choice = page.getByLabel("Synthetic judge (Judge access unavailable)", { exact: true }); await expect(choice).toBeChecked(); await choice.uncheck(); await expect(choice).toBeDisabled();
   await page.getByRole("button", { name: "Review scoring preview", exact: true }).click(); await page.getByLabel("I confirm these rubrics and panels").check(); await page.getByRole("button", { name: "Save scoring setup", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Server acknowledged" })).toBeVisible(); expect(state.workspace.setup.panels).toEqual([]);
+});
+
+test("scoring shortcuts and session disclosures keep the draft panel scoped", async ({ page }) => {
+  const state = await fixture(page);
+  const afternoon = "00000000-0000-4000-8000-000000000003";
+  state.workspace.sessions.push({ id: afternoon, name: "Afternoon", state: "PAUSED" });
+  await page.goto("/app/admin/events/e/scoring");
+  await page.getByRole("link", { name: "Session panels", exact: true }).press("Enter");
+  await expect(page.locator("#scoring-panels")).toBeFocused();
+  await expect(page).toHaveURL(/\/scoring$/);
+  const panel = page.locator(".scoring-panel").filter({ has: page.locator("summary").getByText("Afternoon", { exact: true }) });
+  await panel.locator("summary").press("Enter");
+  await panel.getByLabel("Synthetic judge", { exact: true }).check();
+  await panel.locator("summary").press("Enter");
+  await expect(panel.locator("summary")).toContainText("1 judge");
+  const previewButton = page.getByRole("button", { name: "Review setup changes", exact: true });
+  await previewButton.press("Enter");
+  const preview = page.getByRole("region", { name: "Scoring preview" });
+  await expect(preview.locator("dl > div").filter({ hasText: "Afternoon" })).toContainText("Synthetic judge");
+  await expect(preview.locator("dl > div").filter({ hasText: "Morning" })).toContainText("Unassigned");
+  await page.getByRole("button", { name: "Close preview", exact: true }).click();
+  await expect(previewButton).toBeFocused();
+  await panel.locator("summary").press("Enter");
+  await expect(panel.getByLabel("Synthetic judge", { exact: true })).toBeChecked();
 });
 
 test("saved rubric copy uses new template and criterion identities", async ({ page }) => {

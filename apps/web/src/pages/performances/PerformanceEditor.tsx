@@ -16,12 +16,13 @@ import { getEntryContext } from "../../api/entry-workflow";
 
 export default function PerformanceEditor({ row, saved, close, context: initialContext }: { context?: EntryContext; row: Performance; saved: (value: Performance) => void; close: () => void }) {
   const [context, setContext] = useState(initialContext);
+  const [contextAvailable, setContextAvailable] = useState(true);
   const { t, locale } = useTranslation();
   const [params, setParams] = useSearchParams();
   const search = params.get("participantQ") ?? "";
   const [dirty, setDirty] = useState(false);
   useUnsaved(dirty);
-  const allowed = (field: EntryField) => !context || context.writableFields.includes(field);
+  const allowed = (field: EntryField) => !context || (contextAvailable && context.writableFields.includes(field));
   const { hash } = useLocation();
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, []);
@@ -33,7 +34,8 @@ export default function PerformanceEditor({ row, saved, close, context: initialC
   const [frozen, setFrozen] = useState<UpdatePerformanceInput | null>(null); const [acknowledged, setAcknowledged] = useState(false);
   const [comparison, setComparison] = useState<Performance | null>(null); const [compared, setCompared] = useState(false);
   async function refreshContext() {
-    try { setContext(await getEntryContext(row.eventId, row.studioId, row.id)); }
+    setContextAvailable(false);
+    try { setContext(await getEntryContext(row.eventId, row.studioId, row.id)); setContextAvailable(true); }
     catch (err) { setError(toUiError(err)); }
   }
   useEffect(() => { if (options && hash.startsWith("#edit-")) document.getElementById(hash.slice(1))?.focus(); }, [hash, options]);
@@ -42,8 +44,9 @@ export default function PerformanceEditor({ row, saved, close, context: initialC
       .then(([categories, ages, formats, dancers]) => { if (active) { setOptions({ categories, ages, formats, dancers }); setError(null); } })
       .catch((err: unknown) => { if (active) setError(toUiError(err)); }); return () => { active = false; };
   }, [row.eventId, row.studioId, attempt, context]);
+  const canSave = !!frozen || !context || (contextAvailable && context.writableFields.some(field => field !== "roster" && field !== "entries"));
   async function save() {
-    if (lock.current) return;
+    if (lock.current || comparison || !canSave) return;
     const candidate = { ...fields, title: fields.title.trim() || null, teacher: fields.teacher.trim() || null, author: fields.author.trim() || null,
       categoryId: fields.categoryId || null, ageGroupId: fields.ageGroupId || null, formatId: fields.formatId || null,
       durationSec: fields.durationSec ? Number(fields.durationSec) : null };
@@ -75,8 +78,16 @@ export default function PerformanceEditor({ row, saved, close, context: initialC
   const format = options?.formats.find(row => row.id === fields.formatId);
   const nomination = context?.settings?.nominations.find(row => row.categoryId === fields.categoryId && row.ageGroupId === fields.ageGroupId && row.formatId === fields.formatId);
   const maxParticipants = nomination ? nomination.maxParticipants : format?.maxParticipants;
-  return <section className="entry-editor participant-editor" aria-labelledby="entry-editor-title"><h2 id="entry-editor-title" ref={heading} tabIndex={-1}>{t("Entry.edit")}: {row.title ?? t("Performance.untitled")}</h2>
-    <Link to={`/events/${row.eventId}/studios/${row.studioId}/music?performance=${encodeURIComponent(row.id)}`}>{t("Music.title")}</Link>
+  const musicSearch = new URLSearchParams({ performance: row.id });
+  if (initialContext) {
+    if (params.get("entry") === "review") musicSearch.set("checkpoint", params.get("checkpoint") === "FINAL" ? "FINAL" : "BASIC");
+    const entrySearch = params.get("q");
+    if (entrySearch) musicSearch.set("q", entrySearch);
+  }
+  const dancers = options?.dancers.filter(dancer => `${dancer.firstName} ${dancer.lastName}`.toLocaleLowerCase(locale).includes(search.trim().toLocaleLowerCase(locale))) ?? [];
+  return <section className="entry-editor participant-editor" aria-labelledby="entry-editor-title">
+    <div className="entry-editor-heading"><h2 id="entry-editor-title" ref={heading} tabIndex={-1}>{t("Entry.edit")} · {row.title ?? t("Performance.untitled")}</h2>
+      <Link className="ui-button ui-button-quiet" to={`/events/${row.eventId}/studios/${row.studioId}/music?${musicSearch}`}>{t("Music.title")}</Link></div>
     {context && context.writableFields.length < EntryFieldSchema.options.length && <p>{t("Roster.locked")}</p>}
     <ErrorSummary error={error} title={t("Entry.error")} fields={{ title: "edit-title", categoryId: "edit-categoryId", ageGroupId: "edit-ageGroupId", formatId: "edit-formatId", durationSec: "edit-durationSec", teacher: "edit-teacher", author: "edit-author", dancerIds: "edit-participants" }} />
     {context && context.issues.some(issue => issue.performanceId === row.id) && <section className="entry-guidance"><h3>{t("Roster.checks")}</h3><p>{t("Roster.checksHelp")}</p><ul>{context.issues.filter(issue => issue.performanceId === row.id).map((issue, index) => <li key={index}><Link to={`#edit-${issue.field}`}>{t(`Entry.field_${issue.field}`)}</Link>: {t(`Entry.issue_${issue.reason}`)}</li>)}</ul></section>}
@@ -93,27 +104,27 @@ export default function PerformanceEditor({ row, saved, close, context: initialC
           saved(comparison); setFrozen(null); setComparison(null); setError(null); setAcknowledged(false); }}>{t("Entry.replaceSaved")}</Button></div>
     </section>}
     {!options ? error ? <Button onClick={() => setAttempt(value => value + 1)}>{t("Shell.retry")}</Button> : <EntryLoading /> : <form noValidate onChange={() => { setDirty(true); setAcknowledged(false); }} onSubmit={event => { event.preventDefault(); void save(); }}>
-      <fieldset disabled={pending || frozen !== null}><legend>{t("Entry.basic")}</legend>
+      <fieldset className="entry-form-section" disabled={pending || frozen !== null}><legend>{t("Entry.basic")}</legend>
         <Field id="edit-title" label={t("Entry.field_title")} error={fieldError("title")}>{attrs => <Input {...attrs} disabled={!allowed("title")} maxLength={500} value={fields.title} onChange={event => setFields(current => ({ ...current, title: event.target.value }))} />}</Field>
         {(["categoryId", "ageGroupId", "formatId"] as const).map(key => <Field key={key} id={`edit-${key}`} label={t(`Entry.field_${key}`)} error={fieldError(key)}>{attrs => <select {...attrs} disabled={!allowed(key)} className="ui-input" value={fields[key]} onChange={event => setFields(current => ({ ...current, [key]: event.target.value }))}>
           <option value="">{t("Performance.notSelected")}</option>{(key === "categoryId" ? options.categories : key === "ageGroupId" ? options.ages : options.formats).map(value => <option key={value.id} value={value.id}>{value.name}</option>)}</select>}</Field>)}
-      </fieldset><fieldset disabled={pending || frozen !== null}><legend>{t("Entry.final")}</legend>
+      </fieldset><fieldset className="entry-form-section" disabled={pending || frozen !== null}><legend>{t("Entry.final")}</legend>
         <Field id="edit-durationSec" label={t("Entry.field_durationSec")} error={fieldError("durationSec")}>{attrs => <Input {...attrs} disabled={!allowed("durationSec")} type="number" min={1} value={fields.durationSec} onChange={event => setFields(current => ({ ...current, durationSec: event.target.value }))} />}</Field>
         {(["teacher", "author"] as const).map(key => <Field key={key} id={`edit-${key}`} label={t(`Entry.field_${key}`)}>{attrs => <Input {...attrs} disabled={!allowed(key)} maxLength={500} value={fields[key]} onChange={event => setFields(current => ({ ...current, [key]: event.target.value }))} />}</Field>)}
         {format && <p>{t("Roster.limits", { minimum: format.minParticipants, maximum: nomination?.maxDurationSeconds ?? format.maxDurationSeconds })}{maxParticipants !== undefined && maxParticipants !== null && <> {t("Roster.participantLimit", { maximum: maxParticipants })}</>}</p>}
         <fieldset className="entry-participants" id="edit-participants" tabIndex={-1} disabled={!allowed("participants")}><legend>{t("Entry.field_participants")}</legend>
-          <p>{t("Roster.selected", { count: fields.dancerIds.length })}</p>
-          <Field id="participant-search" label={t("Roster.search")}>{attrs => <Input {...attrs} maxLength={200} value={search} onChange={event => setParams(current => { const next = new URLSearchParams(current); if (event.target.value) next.set("participantQ", event.target.value); else next.delete("participantQ"); return next; }, { replace: true })} />}</Field>
+          <p aria-live="polite">{t("Roster.selected", { count: fields.dancerIds.length })}</p>
+          <Field id="participant-search" label={t("Roster.search")}>{attrs => <Input {...attrs} type="search" maxLength={200} value={search} onChange={event => { event.stopPropagation(); setParams(current => { const next = new URLSearchParams(current); if (event.target.value) next.set("participantQ", event.target.value); else next.delete("participantQ"); return next; }, { replace: true }); }} />}</Field>
           {!options.dancers.length && <p>{t("Roster.empty")}</p>}
           {fields.dancerIds.filter(id => !options.dancers.some(d => d.id === id)).map(id => <label className="entry-check" key={id}><input type="checkbox" checked onChange={() => setFields(current => ({ ...current, dancerIds: current.dancerIds.filter(value => value !== id) }))} />{t("Roster.unavailableParticipant")}</label>)}
-          <div className="entry-participant-list">{options.dancers.filter(d => (d.firstName + " " + d.lastName).toLocaleLowerCase(locale).includes(search.toLocaleLowerCase(locale))).map(dancer => <label className="entry-check" key={dancer.id}>
+          <div className="entry-participant-list">{dancers.map(dancer => <label className="entry-check" key={dancer.id}>
             <input type="checkbox" checked={fields.dancerIds.includes(dancer.id)} onChange={event => setFields(current => ({ ...current, dancerIds: event.target.checked ? [...current.dancerIds, dancer.id] : current.dancerIds.filter(id => id !== dancer.id) }))} />{dancer.firstName} {dancer.lastName}</label>)}</div>
-          {search && !options.dancers.some(d => (d.firstName + " " + d.lastName).toLocaleLowerCase(locale).includes(search.toLocaleLowerCase(locale))) && <p>{t("Roster.noMatch")}</p>}
+          {search && options.dancers.length > 0 && !dancers.length && <p>{t("Roster.noMatch")}</p>}
         </fieldset>
       </fieldset>
 
       {frozen && <p>{t("Performance.retryHelp")}</p>}
-      <div className="entry-actions">{context && <Button variant="quiet" disabled={pending || frozen !== null} onClick={() => { void refreshContext(); }}>{t("Roster.refresh")}</Button>}<Button type="submit" pending={pending} disabled={comparison !== null || (!frozen && context !== undefined && !context.writableFields.some(field => field !== "roster" && field !== "entries"))}>{t(frozen ? "Entry.retry" : "Entry.save")}</Button><Button variant="quiet" disabled={pending || frozen !== null} onClick={close}>{t("Entry.close")}</Button></div>
+      <div className="entry-actions entry-editor-actions"><Button type="submit" pending={pending} disabled={comparison !== null || !canSave}>{t(frozen ? "Entry.retry" : "Entry.save")}</Button><Button variant="quiet" disabled={pending || frozen !== null} onClick={close}>{t("Entry.close")}</Button>{context && <Button variant="quiet" disabled={pending || frozen !== null} onClick={() => { void refreshContext(); }}>{t("Roster.refresh")}</Button>}</div>
       {acknowledged && <p role="status">{t("Entry.saved")}</p>}
     </form>}
   </section>;

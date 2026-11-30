@@ -26,6 +26,41 @@ current performance, save status and first score together and gives optional
 comments their own disclosure. Recovery instructions stay near the affected
 controls and the live handoff prints on a light surface.
 
+Application review keeps its filters beside the queue and leads the selected
+studio with the relevant decision. Wide screens keep the queue in view. Phones
+show a focused detail with a link back to the same filters. Two individually
+labeled saves keep organization verification and event acceptance distinct.
+My applications surfaces a saved draft or the next action for a submitted
+record. Applicant status shows both approvals, the relevant action and the
+organizer's contact. Estimates, studio details and history follow.
+
+The studio entry workspace keeps the application, roster, music and checkpoints
+within reach of the entry list. The roster opens a focused editor on phones and
+pairs the editor with the searchable list on desktop. Archive has a separate
+confirmation. The entry editor places category, age and format together and
+keeps participant selection in a labeled list. Music leads with the saved file
+and its status, followed by the upload limits and native chooser. Checkpoints
+put the selected stage, blockers and lock scope before confirmation, with
+music and saved history below. Music opened from Final details returns there.
+
+The schedule puts stage and session selection before the queue and its review
+action. Same-named sessions show their stage and start time. Stage creation,
+session settings and the saved revision sit alongside
+the queue on desktop and below it on phones. Preview shows event-wide projected
+times for the source revision. Acknowledgement and print use the saved schedule.
+
+Scoring provides shortcuts to rubric versions, category rubrics and session
+panels. The rubric groups exact range and weight inputs with named language
+disclosures. Session summaries show the selected judge count. The preview pairs
+the source revision and proposed assignments, while the saved setup has its own
+readiness and operation history.
+
+Private results put the calculation and group selectors before the ranking
+table. The sign-off panel pairs readiness and outstanding checks with either
+Save calculation or Review finalization. Open finalization shows the saved
+revision, timestamp, group count and complete scoring above that revision's
+ranks. Recovery actions sit with the server response they resolve.
+
 ### Previous implementation
 
 On 2026-11-25 the user chose Material Studio as the base with parts of

@@ -421,7 +421,7 @@ test('organizer details editor reconciles a lost save without duplicating the re
     return route.fulfill({ json: performance });
   });
   await page.goto('/app/admin/events/e/performances?studio=s&edit=p');
-  const editor = page.getByRole('region', { name: /Edit details:/ });
+  const editor = page.getByRole('region', { name: /Edit details.*Synthetic performance/ });
   await editor.getByLabel('Teacher', { exact: true }).fill('Synthetic teacher');
   await editor.getByLabel('Author / choreographer', { exact: true }).fill('Synthetic author');
   await editor.getByLabel('Synthetic Dancer', { exact: true }).check();

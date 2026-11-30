@@ -143,6 +143,22 @@ authorize additional dependencies, Git mutations or unrelated changes.
 If a skill is unavailable, follow repository conventions and disclose
 any material limitation.
 
+## Agent skills
+
+Use the installed `mattpocock-skills@mattpocock` plugin for applicable work.
+Read the [skill routing guide](docs/agents/skills.md) when diagnosing a hard bug,
+working test-first, designing a module or domain change, reviewing changes,
+planning from a spec, or editing agent instructions. Load the matching `SKILL.md`
+and keep the repository workflow above. Skills marked `disable-model-invocation`
+require an explicit user invocation.
+
+- **Issue tracker.** Use the checkpoint and owning roadmap for task status. Read
+  [issue tracking](docs/agents/issue-tracker.md) for specs, tickets and triage.
+- **Triage labels.** Read the [local state mapping](docs/agents/triage-labels.md)
+  when producing or triaging tickets.
+- **Domain docs.** Read the [domain rules and ADR routing](docs/agents/domain.md)
+  before changing domain terminology or rules.
+
 ## Git safety and handoff
 
 No commits, push, branch/history/remote changes without explicit authorization.

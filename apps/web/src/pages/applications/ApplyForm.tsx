@@ -22,7 +22,7 @@ export function ApplyForm({ event, draft, disabled, onCreated, onRefresh }: { ev
   const [busy, setBusy] = useState(false); const [error, setError] = useState<UiError | null>(null);
   const submit = async (body: CreateStudioRegistrationInput) => { setBusy(true); setError(null); setFrozen(body); try { onCreated(await createStudio(event.id, body)); } catch (err: unknown) { setError(toUiError(err)); } finally { setBusy(false); } };
   const fields = { name: "apply-studioName", country: "optional-country", city: "optional-city", directorName: "optional-directorName", directorPhone: "optional-directorPhone", representativeName: "apply-representativeName", representativeEmail: "apply-representativeEmail" };
-  return <section className="application-form"><h2>{t("Application.apply")}</h2><p>{t("Application.required")}</p>{draft && <Alert>{t("Application.draft")}</Alert>}
+  return <section className="application-form"><h2>{t(draft ? "Application.resume" : "Application.apply")}</h2><p>{t("Application.required")}</p>{draft && <Alert>{t("Application.draft")}</Alert>}
     <ErrorSummary error={error} title={t("Feedback.validation")} fields={{ ...fields, ...estimateFieldLinks(event, "apply-estimate", "estimates") }} />
     {frozen && error && <Alert tone="warning"><p>{t("Application.uncertain")}</p><Button variant="secondary" pending={busy} onClick={() => { void submit(frozen); }}>{t("Setup.retrySame")}</Button></Alert>}
     {error?.reason === "concurrentChange" && <Button variant="secondary" disabled={busy} onClick={() => { setBusy(true); void onRefresh().then(() => { setFrozen(null); setError(null); }).catch((err: unknown) => setError(toUiError(err))).finally(() => setBusy(false)); }}>{t("Application.refreshDays")}</Button>}
@@ -33,9 +33,9 @@ export function ApplyForm({ event, draft, disabled, onCreated, onRefresh }: { ev
         <AccountField id="apply-studioName" path="name" label={t("Flow.studioName")} value={details.studioName} onChange={value => setDetails({ ...details, studioName: value })} error={error} required />
         <AccountField id="apply-representativeName" path="representativeName" label={t("Application.representativeName")} value={name} onChange={setName} error={error} required />
         <AccountField id="apply-representativeEmail" path="representativeEmail" type="email" label={t("Application.representativeEmail")} value={email} onChange={setEmail} error={error} required />
-        <details><summary>{t("Application.optional")}</summary><StudioFields prefix="optional-" omitName value={details} onChange={setDetails} error={error} /></details>
         <h3>{t("Application.estimates")}</h3><p>{t("Application.estimatesHelp")}</p><p>{event.timeZone}</p>
         <EstimateFields event={event} values={estimates} onChange={setEstimates} error={error} prefix="apply-estimate" path="estimates" />
+        <details><summary>{t("Application.optional")}</summary><StudioFields prefix="optional-" omitName value={details} onChange={setDetails} error={error} /></details>
         <Button type="submit" pending={busy}>{t("Application.apply")}</Button>
       </fieldset>
     </form>

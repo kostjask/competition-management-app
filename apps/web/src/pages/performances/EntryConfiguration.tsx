@@ -98,12 +98,12 @@ export default function EntryConfiguration({ event }: { event: Event }) {
     {!data ? error ? <Button onClick={() => setAttempt(value => value + 1)}>{t("Shell.retry")}</Button> : <EntryLoading /> : <form noValidate onChange={() => setAcknowledged(false)} onSubmit={event => { event.preventDefault(); void save(); }}>
       {rulesFrozen && <p>{t("Entry.frozen")}</p>}
       <fieldset disabled={pending || frozen !== null}><legend className="sr-only">{t("Entry.rules")}</legend>
-        {(["basic", "final"] as const).map(kind => <div key={kind} className="entry-window">
+        <div className="entry-windows">{(["basic", "final"] as const).map(kind => <div key={kind} className="entry-window">
           <label className="entry-check"><input type="checkbox" checked={settings[kind].enabled} disabled={rulesFrozen}
             onChange={event => setSettings(current => ({ ...current, [kind]: { ...current[kind], enabled: event.target.checked } }))} />{t(`Entry.${kind}`)}</label>
           <EntryDeadline key={`${kind}-${data.configuration.revision}`} id={`config-${kind}-deadline`} zone={event.timeZone} label={t("Entry.deadline")}
             value={settings[kind].deadline} change={deadline => setSettings(current => ({ ...current, [kind]: { ...current[kind], deadline } }))} />
-        </div>)}
+        </div>)}</div>
         <fieldset disabled={rulesFrozen}><legend>{t("Performance.configuration")}</legend>
           <details className="entry-option-creator" ref={presetDetails}><summary>{t("Entry.presetFull")}</summary><p>{t("Entry.presetHelp")}</p>
             <label className="entry-check"><input type="checkbox" checked={presetConfirmed} onChange={event => setPresetConfirmed(event.target.checked)} />{t("Entry.presetConfirm")}</label>
@@ -120,7 +120,6 @@ export default function EntryConfiguration({ event }: { event: Event }) {
               if (presetDetails.current) { presetDetails.current.open = false; presetDetails.current.querySelector("summary")?.focus(); }
             }}>{t("Entry.copyPreset")}</Button>
           </details>
-          <EntryOptionCreator add={addOptions} />
           <label className="entry-check"><input type="checkbox" checked={settings.allowYounger} onChange={event => setSettings(current => ({ ...current, allowYounger: event.target.checked }))} />{t("Entry.allowYounger")}</label>
           <Field id="entry-older-percent" label={t("Entry.olderPercent")}>{attrs => <Input {...attrs} type="number" min={0} max={100} required value={settings.olderPercent}
             onChange={event => setSettings(current => ({ ...current, olderPercent: Number(event.target.value) }))} />}</Field>
@@ -128,6 +127,7 @@ export default function EntryConfiguration({ event }: { event: Event }) {
           {(["requireTeacher", "requireAuthor"] as const).map(key => <label className="entry-check" key={key}><input type="checkbox" checked={settings[key]}
             onChange={event => setSettings(current => ({ ...current, [key]: event.target.checked }))} />{t(`Entry.${key}`)}</label>)}
           <h3>{t("Entry.nominations")}</h3><p>{t("Entry.nominationHelp")}</p>
+          <EntryOptionCreator add={addOptions} />
           <div className="entry-nomination"><Field id="nomination-category-filter" label={t("Entry.filterCategory")}>{attrs => <select {...attrs} className="ui-input" value={categoryFilter} onChange={event => setCategoryFilter(event.target.value)}><option value="">{t("Entry.allOptions")}</option>{data.categories.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select>}</Field>
             <Field id="nomination-age-filter" label={t("Entry.filterAge")}>{attrs => <select {...attrs} className="ui-input" value={ageFilter} onChange={event => setAgeFilter(event.target.value)}><option value="">{t("Entry.allOptions")}</option>{data.ages.map(row => <option key={row.id} value={row.id}>{row.name}</option>)}</select>}</Field></div>
           {settings.nominations.map((row, index) => {

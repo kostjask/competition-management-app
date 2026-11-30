@@ -12,6 +12,7 @@ import EntryLoading from "../performances/EntryLoading";
 import "./results.css";
 
 type Entries = ResultsSnapshot["ungrouped"];
+type FinalizationReview = NonNullable<ResultsWorkspace["saved"]>;
 const groupName = (group: ResultsSnapshot["groups"][number]) => [group.category.name, group.ageGroup.name, group.format.name].join(" / ");
 
 function RankingTable({ entries, name }: { entries: Entries; name: string }) {
@@ -37,85 +38,68 @@ function RankingTable({ entries, name }: { entries: Entries; name: string }) {
   </table>;
 }
 
-function ResultsLedger({ snapshot, historic }: { snapshot: ResultsSnapshot; historic: boolean }) {
-  const { t, locale } = useTranslation();
-  const [params, setParams] = useSearchParams();
-  const groups = [...snapshot.groups].sort((a, b) => groupName(a).localeCompare(groupName(b), locale));
-  const selected = groups.find(group => group.id === params.get("group")) ?? groups[0];
-  function selectGroup(id: string) {
-    setParams(current => { const next = new URLSearchParams(current); next.set("group", id); return next; });
-  }
-  return <>
-    {!historic && (snapshot.blockers.length ? <section className="results-checks" aria-labelledby="results-check-title">
-      <h2 id="results-check-title">{t("Results.blockers")}</h2>
-      <ul>{snapshot.blockers.map(issue => <li key={`${issue.kind}:${issue.performanceId}`}>
-        {issue.performanceId && <strong>{issue.title ?? t("Performance.untitled")} </strong>}
-        {t(`Results.${issue.kind}`)}
-      </li>)}</ul>
-    </section> : <p className="results-checks">{t("Results.ready")}</p>)}
-    {(selected || snapshot.ungrouped.length > 0) && <section aria-labelledby="results-ranking-title">
-      <h2 id="results-ranking-title">{t("Results.ranking")}</h2>
-      {selected && <>
-        <Field id="result-group" label={t("Results.group")}>{attrs => <select {...attrs} className="ui-input" value={selected.id}
-          onChange={event => selectGroup(event.target.value)}>{groups.map(group => <option key={group.id} value={group.id}>{groupName(group)}</option>)}</select>}</Field>
-        {selected.entries.some(entry => entry.state === "PENDING") && <p>{t("Results.withheld")}</p>}
-        <RankingTable entries={selected.entries} name={groupName(selected)} />
-      </>}
-      {!!snapshot.ungrouped.length && <RankingTable entries={snapshot.ungrouped} name={t("Results.ungrouped")} />}
-    </section>}
-  </>;
-}
-
 function Workspace({ eventId }: { eventId: string }) {
   const { t, locale } = useTranslation();
-  const { sessionExpired } = useAuth();
+  const { sessionExpired, user } = useAuth();
   const [params, setParams] = useSearchParams();
   const revision = params.get("revision") ?? undefined;
   const [load, setLoad] = useState<{ generation: number; operationId?: string }>({ generation: 0 });
-  const [read, setRead] = useState<{ generation: number; revision?: string; value: ResultsWorkspace } | null>(null);
+  const [read, setRead] = useState<{ account: typeof user; generation: number; revision?: string; value: ResultsWorkspace } | null>(null);
   const [error, setError] = useState<UiError | null>(null);
   const [pending, setPending] = useState<ResultsCommand | null>(null);
   const [ack, setAck] = useState<ResultsReceipt | null>(null);
   const [working, setWorking] = useState(false);
   const [compared, setCompared] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  const [review, setReview] = useState<FinalizationReview | null>(null);
   const action = useRef<AbortController | null>(null);
   const confirmation = useRef<HTMLHeadingElement>(null);
   const actions = useRef<HTMLDivElement>(null);
-  useUnsaved(!!pending || confirming);
+  const receiptHeading = useRef<HTMLParagraphElement>(null);
+  useUnsaved(!!pending || !!review);
 
   useEffect(() => () => { action.current?.abort(); }, []);
-  useEffect(() => { if (confirming) confirmation.current?.focus(); }, [confirming]);
+  useEffect(() => { if (ack) receiptHeading.current?.focus(); }, [ack]);
   useEffect(() => {
     if (sessionExpired) return;
     const abort = new AbortController();
     void getResults(eventId, { revision, operationId: load.operationId }, abort.signal).then(value => {
       if (abort.signal.aborted) return;
-      setRead({ generation: load.generation, revision, value });
+      setRead({ account: user, generation: load.generation, revision, value });
       if (load.operationId && value.receipt?.operationId === load.operationId) {
         setAck(value.receipt);
         setPending(current => current?.operationId === load.operationId ? null : current);
       } else if (load.operationId) setCompared(true);
-    }).catch(reason => { if (!abort.signal.aborted) setError(toUiError(reason)); });
+    }).catch(reason => {
+      if (abort.signal.aborted) return;
+      if (reason instanceof ApiError && [403, 404].includes(reason.statusCode)) setReview(null);
+      setError(toUiError(reason));
+    });
     return () => abort.abort();
-  }, [eventId, load, revision, sessionExpired]);
+  }, [eventId, load, revision, sessionExpired, user]);
 
-  const value = !sessionExpired && read?.generation === load.generation && read.revision === revision ? read.value : null;
+  const authorizedRead = !sessionExpired && read && read.account === user && read.generation === load.generation ? read : null;
+  const value = authorizedRead && authorizedRead.revision === revision ? authorizedRead.value : null;
+  const pickerValue = value ?? (error ? null : authorizedRead?.value);
   const latest = value?.revisions[0];
   const saved = value?.saved;
-  const snapshot = revision || !value?.current ? saved?.snapshot : value.current.snapshot;
+  const snapshot = value ? review?.snapshot ?? (revision || !value.current ? saved?.snapshot : value.current.snapshot) : undefined;
   const historic = !!revision || !value?.current;
   const canEdit = !!value?.current && !historic && !working && !pending && !error;
-  const matches = !!latest && latest.source === value?.current?.source;
+  const matches = !!latest && !!saved && saved.revision === latest.revision && saved.source === latest.source && saved.source === value?.current?.source;
   const complete = !!value?.current && value.current.snapshot.blockers.length === 0;
-  const date = (time: string) => new Intl.DateTimeFormat(locale, {
-    dateStyle: "medium", timeStyle: "short", timeZone: snapshot?.timeZone ?? "UTC",
+  const matchesReview = !!review && matches && latest.revision === review.revision && latest.source === review.source;
+  const groups = snapshot ? [...snapshot.groups].sort((a, b) => groupName(a).localeCompare(groupName(b), locale)) : [];
+  const selected = groups.find(group => group.id === params.get("group")) ?? groups[0];
+  const date = (time: string, zone = snapshot?.timeZone ?? pickerValue?.saved?.snapshot.timeZone ?? "UTC") => new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium", timeStyle: "short", timeZone: zone,
   }).format(new Date(time));
+  const number = new Intl.NumberFormat(locale);
+  useEffect(() => { if (review && value) confirmation.current?.focus(); }, [review, value]);
 
   function refresh(operationId?: string) {
     setError(null);
     setCompared(false);
-    setConfirming(false);
+    setReview(null);
     setLoad(previous => ({ generation: previous.generation + 1, operationId }));
   }
 
@@ -124,7 +108,7 @@ function Workspace({ eventId }: { eventId: string }) {
     const abort = new AbortController();
     action.current = abort;
     setWorking(true);
-    setConfirming(false);
+    setReview(null);
     setCompared(false);
     setError(null);
     setPending(command);
@@ -145,67 +129,103 @@ function Workspace({ eventId }: { eventId: string }) {
     }
   }
 
-  function submit(action: ResultsCommand["action"]) {
+  function calculate() {
     if (!canEdit || !complete || !value.current) return;
-    void execute({ action, operationId: crypto.randomUUID(), expectedRevision: latest?.revision ?? 0, source: value.current.source });
+    void execute({ action: "CALCULATE", operationId: crypto.randomUUID(), expectedRevision: latest?.revision ?? 0, source: value.current.source });
   }
 
+  function finalize() {
+    if (!review || !matchesReview || !canEdit || !complete) return;
+    void execute({ action: "FINALIZE", operationId: crypto.randomUUID(), expectedRevision: review.revision, source: review.source });
+  }
+
+  const recovering = !!error || (!!pending && !working);
+  const canResolve = !!pending && compared && !!value && !error;
+  const finalized = value?.finalized ?? (ack?.action === "FINALIZE" ? ack : null);
+  const outcome = finalized ?? ack;
+  const refreshButton = <Button variant="quiet" disabled={working || sessionExpired} onClick={() => refresh(pending?.operationId)}>{t("Results.refresh")}</Button>;
+
   return <div className="event-workbench results-workbench">
-    <header className="event-masthead"><div><h1>{t("Results.title")}</h1><p>{snapshot?.eventName ?? value?.eventName}</p></div>
+    <header className="event-masthead"><div><h1>{t("Results.title")}</h1>{pickerValue && <p>{snapshot?.eventName ?? pickerValue.eventName}</p>}</div>
+      <div className="results-access"><span>{t("Results.privateReview")}</span>{pickerValue && <span>{t(stageKey[pickerValue.stage])}</span>}</div>
     </header>
-    <div className="results-toolbar">
-      <div><p>{t("Results.privateReview")}</p>{value && <p>{t(stageKey[value.stage])}</p>}</div>
-      <Button variant="secondary" disabled={working || sessionExpired} onClick={() => refresh(pending?.operationId)}>{t("Results.refresh")}</Button>
-    </div>
-    <ErrorSummary title={t("Entry.error")} error={error} />
-    {pending && !working && <section className="results-confirm">
-      <p role="status">{t(compared ? "Results.noReceipt" : "Results.uncertain")}</p>
-      {compared && <div className="ui-actions">
-        <Button disabled={sessionExpired} onClick={() => { void execute(pending); }}>{t("Entry.retry")}</Button>
-        <Button variant="secondary" onClick={() => { setPending(null); setCompared(false); }}>{t("Results.useServer")}</Button>
-      </div>}
+    {recovering && <section className="results-recovery" aria-labelledby="results-recovery-title">
+      <h2 id="results-recovery-title">{t("Results.recovery")}</h2>
+      <ErrorSummary title={t("Entry.error")} error={error} />
+      {pending && <p role="status">{t(canResolve ? "Results.noReceipt" : "Results.uncertain")}</p>}
+      <div className="ui-actions">{canResolve && <Button onClick={() => { void execute(pending); }}>{t("Entry.retry")}</Button>}
+        {canResolve && <Button variant="secondary" onClick={() => { setPending(null); setCompared(false); }}>{t("Results.useServer")}</Button>}
+        {refreshButton}
+      </div>
     </section>}
     {working && <p role="status">{t("Access.loading")}</p>}
-    {ack && !value?.finalized && <p className="results-version" role="status">
-      {t(ack.action === "FINALIZE" ? "Results.finalized" : "Results.saved")} <span>{t("Results.revision")} {ack.revision}</span>
+    {outcome && !sessionExpired && <p ref={receiptHeading} tabIndex={-1} className="results-outcome" role={ack && (!finalized || ack.action === "FINALIZE") ? "status" : undefined}>
+      <strong>{t(finalized ? "Results.finalized" : "Results.saved")}</strong>
+      <span>{t("Results.revision")} {number.format(outcome.revision)}</span>
+      <time dateTime={outcome.createdAt}>{date(outcome.createdAt, snapshot?.timeZone ?? read?.value.saved?.snapshot.timeZone ?? read?.value.current?.snapshot.timeZone)}</time>
     </p>}
-    {!value && !error && !sessionExpired && <EntryLoading />}
-    {value && <>
-      {value.finalized && <p className="results-version" role={ack?.action === "FINALIZE" ? "status" : undefined}><strong>{t("Results.finalized")}</strong>
-        <span>{t("Results.revision")} {value.finalized.revision}</span><time dateTime={value.finalized.createdAt}>{date(value.finalized.createdAt)}</time>
-      </p>}
-      {!!value.revisions.length && <Field id="result-revision" label={t("Results.calculation")}>{attrs =>
-        <select {...attrs} className="ui-input" value={revision ?? ""} disabled={!!pending || confirming}
+
+    {pickerValue && <div className="results-selection">
+      {(pickerValue.current || pickerValue.revisions.length > 0) && <Field id="result-revision" label={t("Results.calculation")}>{attrs =>
+        <select {...attrs} className="ui-input" value={review?.revision.toString() ?? revision ?? ""} disabled={!!pending || !!review || !pickerValue.revisions.length}
           onChange={event => {
             setError(null);
+            const target = event.target.value;
             setParams(current => {
               const next = new URLSearchParams(current);
-              if (event.target.value) next.set("revision", event.target.value);
-              else next.delete("revision");
+              if (target) next.set("revision", target); else next.delete("revision");
               return next;
             });
           }}>
-          <option value="">{t(value.current ? "Results.current" : "Results.latest")}</option>
-          {value.revisions.map(row => <option key={row.revision} value={row.revision}>{t("Results.revision")} {row.revision} ({date(row.createdAt)})</option>)}
+          <option value="">{t(pickerValue.current ? "Results.current" : "Results.latest")}</option>
+          {pickerValue.revisions.map(row => <option key={row.revision} value={row.revision}>{t("Results.revision")} {number.format(row.revision)} ({date(row.createdAt)})</option>)}
         </select>}</Field>}
-      {!snapshot && <p>{t(["FINALIZED", "ENDED", "CANCELLED"].includes(value.stage) ? "Results.terminalEmpty" : "Results.empty")}</p>}
-      {snapshot && <ResultsLedger snapshot={snapshot} historic={historic} />}
-      {!historic && <>
-        {latest && !matches && <p>{t("Results.needsSave")}</p>}
-        <div ref={actions} className="ui-actions results-actions">
-          {!matches && <Button disabled={!canEdit || !complete} onClick={() => submit("CALCULATE")}>{t("Results.save")}</Button>}
-          {matches && !confirming && <Button disabled={!canEdit || !complete} onClick={() => setConfirming(true)}>{t("Results.finalize")}</Button>}
+      {selected && <Field id="result-group" label={t("Results.group")}>{attrs => <select {...attrs} className="ui-input" value={selected.id} disabled={!!review}
+        onChange={event => {
+          const target = event.target.value;
+          setParams(current => { const next = new URLSearchParams(current); next.set("group", target); return next; });
+        }}>{groups.map(group => <option key={group.id} value={group.id}>{groupName(group)}</option>)}</select>}</Field>}
+      {!recovering && !review && value && refreshButton}
+    </div>}
+
+    {!value && !error && !sessionExpired && <EntryLoading />}
+    {value && <>
+      {historic && saved && <div className="results-saved-context"><strong>{t("Results.savedRevision")} {number.format(saved.revision)}</strong>
+        <time dateTime={saved.createdAt}>{date(saved.createdAt)}</time></div>}
+      {!historic && snapshot && !review && <section className="results-signoff" aria-labelledby="results-signoff-title">
+        <div><h2 id="results-signoff-title">{t("Results.signoff")}</h2>
+          <p className="results-readiness">{t(!complete ? "Results.blockers" : matches ? "Results.readyFinalize" : "Results.readySave")}</p>
+          {complete ? <p>{t("Results.ready")}</p> : <ul>{snapshot.blockers.map(issue => <li key={`${issue.kind}:${issue.performanceId}`}>
+            {issue.performanceId && <strong>{issue.title ?? t("Performance.untitled")} </strong>}{t(`Results.${issue.kind}`)}
+          </li>)}</ul>}
+          {latest && !matches && <p>{t("Results.needsSave")}</p>}
+          {matches && <p className="ui-help">{t("Results.savedRevision")} {number.format(latest.revision)} · <time dateTime={latest.createdAt}>{date(latest.createdAt)}</time></p>}
         </div>
-        {confirming && latest && <section className="results-confirm" aria-labelledby="results-confirm-title">
-          <h2 ref={confirmation} tabIndex={-1} id="results-confirm-title">{t("Results.revision")} {latest.revision}</h2>
-          <p>{snapshot?.eventName}</p>
-          <p>{t("Results.confirmEffect")}</p>
-          <div className="ui-actions">
-            <Button disabled={!canEdit || !complete} onClick={() => submit("FINALIZE")}>{t("Results.confirm")}</Button>
-            <Button variant="secondary" onClick={() => { setConfirming(false); requestAnimationFrame(() => actions.current?.querySelector("button")?.focus()); }}>{t("Common.cancel")}</Button>
-          </div>
-        </section>}
-      </>}
+        <div ref={actions} className="results-action">
+          {matches ? <Button variant="secondary" disabled={!canEdit || !complete} onClick={() => setReview(saved)}>{t("Results.finalize")}</Button>
+            : <Button disabled={!canEdit || !complete} onClick={calculate}>{t("Results.save")}</Button>}
+        </div>
+      </section>}
+      {review && <section className="results-confirm" aria-labelledby="results-confirm-title">
+        <h2 ref={confirmation} tabIndex={-1} id="results-confirm-title">{t("Results.revision")} {number.format(review.revision)}</h2>
+        <p className="results-evidence ui-help"><time dateTime={review.createdAt}>{date(review.createdAt, review.snapshot.timeZone)}</time>
+          <span>{t("Results.groupCount", { count: review.snapshot.groups.length })}</span><span>{t("Results.scoringComplete")}</span></p>
+        <p>{t("Results.confirmEffect")}</p>
+        {!matchesReview && <p role="status">{t("Results.confirmChanged")}</p>}
+        <div className="ui-actions">
+          <Button disabled={!canEdit || !complete || !matchesReview} onClick={finalize}>{t("Results.confirm")}</Button>
+          <Button variant="quiet" onClick={() => { setReview(null); requestAnimationFrame(() => actions.current?.querySelector("button")?.focus()); }}>{t("Common.cancel")}</Button>
+        </div>
+      </section>}
+      {!snapshot && <p>{t(["FINALIZED", "ENDED", "CANCELLED"].includes(value.stage) ? "Results.terminalEmpty" : "Results.empty")}</p>}
+      {snapshot && (selected || snapshot.ungrouped.length > 0) && <section className="results-ranking" aria-labelledby="results-ranking-title">
+        <h2 id="results-ranking-title">{t("Results.ranking")}</h2>
+        {selected && <>
+          {selected.entries.some(entry => entry.state === "PENDING") && <p>{t("Results.withheld")}</p>}
+          <RankingTable entries={selected.entries} name={groupName(selected)} />
+        </>}
+        {!!snapshot.ungrouped.length && <RankingTable entries={snapshot.ungrouped} name={t("Results.ungrouped")} />}
+      </section>}
     </>}
   </div>;
 }

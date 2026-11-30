@@ -47,9 +47,18 @@ async function fixture(page: Page, locale: Locale = "en", width = 390) {
 }
 
 for (const locale of ["et", "en", "ru"] as const) for (const width of [320, 390, 768, 1440, 1920]) {
-  test(`${locale} S13 keyboard queue, preview and confirmation at ${width}px`, async ({ page }) => {
+  test(`${locale} S13 keyboard queue, preview and confirmation at ${width}px`, async ({ page }, info) => {
     const state = await fixture(page, locale, width); const tr = (key: Parameters<typeof getTranslation>[0]) => getTranslation(key, locale);
+    const mode = width === 320 || width === 1440 ? "night" : "day";
+    await page.addInitScript(value => localStorage.setItem("workspace-appearance", value), mode);
     await page.goto("/app/admin/events/e/schedule");
+    await expect(page.locator("html")).toHaveAttribute("data-workspace-mode", mode);
+    await expect(page.locator("#queue-title")).toBeInViewport();
+    if (width <= 390) {
+      const queue = await page.locator("#queue-title").boundingBox();
+      const settings = await page.locator("#schedule-manage-title").boundingBox();
+      expect(queue!.y).toBeLessThan(settings!.y);
+    }
     await page.getByRole("button", { name: tr("Schedule.generate"), exact: true }).click();
     const up = page.getByRole("button", { name: `${tr("Schedule.up")}: Second`, exact: true }); await up.focus(); await expect(up).toBeFocused(); await page.keyboard.press("Enter");
     await expect(page.locator(".schedule-ledger h3").first()).toHaveText("1. Second"); await expect(page.locator("#schedule-entry-p2")).toBeFocused();
@@ -58,15 +67,26 @@ for (const locale of ["et", "en", "ru"] as const) for (const width of [320, 390,
     await page.getByRole("combobox", { name: tr("Schedule.stage"), exact: true }).selectOption(""); await expect(page).not.toHaveURL(/stage=/);
     await page.getByLabel(tr("Schedule.session"), { exact: true }).selectOption(session2);
     await expect(page).toHaveURL(new RegExp(`session=${session2}`)); await expect(page.locator("#schedule-entry-p3")).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: info.outputPath(`schedule-${locale}-${width}-${mode}.png`), fullPage: true });
     await page.getByRole("button", { name: tr("Schedule.preview"), exact: true }).click();
     await expect(page.locator("#schedule-preview-title")).toBeFocused();
     const save = page.getByRole("button", { name: tr("Schedule.save"), exact: true }); await expect(save).toBeDisabled();
     await page.getByLabel(tr("Schedule.confirm"), { exact: true }).check();
-    await page.screenshot({ path: `.hallmark/shots/schedule-${locale}-${width}.png`, fullPage: true });
+    await page.screenshot({ path: info.outputPath(`schedule-preview-${locale}-${width}-${mode}.png`), fullPage: true });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await save.click(); await expect(page.getByRole("status").filter({ hasText: tr("Schedule.saved") })).toBeVisible(); expect(state.saveCount).toBe(1);
     const command = ScheduleCommandSchema.parse(state.commands.at(-1)); expect(command.action).toBe("SAVE");
     expect(state.workspace.sessions.find(s => s.id === session2)?.slots[0]?.performanceId).toBe("p3");
+    if (locale === "en" && width === 320) {
+      await expect(page.getByRole("status").filter({ hasText: tr("Schedule.saved") })).toBeFocused();
+      await page.emulateMedia({ media: "print" });
+      const printed = page.locator(".schedule-print");
+      await expect(printed).toBeVisible(); await expect(printed).toHaveCSS("color-scheme", "light");
+      await expect(printed.getByRole("heading", { name: "Main stage: Morning" })).toBeVisible();
+      await expect(printed.getByRole("heading", { name: "Main stage: Afternoon" })).toBeVisible();
+      await expect(page.getByRole("combobox")).toHaveCount(0);
+    }
   });
 }
 
@@ -76,6 +96,26 @@ test("S13 conflicts block save and cancelling a preview preserves the draft", as
   await expect(page.getByText("Shared dancer timing or rest conflict", { exact: true })).toBeVisible(); await expect(page.getByRole("button", { name: "Save schedule", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "Close preview", exact: true }).click(); await expect(page.getByRole("button", { name: "Validate preview", exact: true })).toBeFocused();
   expect(state.saveCount).toBe(0); await expect(page.locator(".schedule-ledger h3")).toHaveCount(3);
+});
+
+test("S13 identifies same-named sessions and reviews all queues from the end of the draft", async ({ page }) => {
+  const state = await fixture(page);
+  const otherStage = "00000000-0000-4000-8000-000000000004";
+  state.workspace.stages.push({ id: otherStage, name: "Annex" });
+  state.workspace.sessions[1] = { ...state.workspace.sessions[1]!, name: "Morning", stageId: otherStage };
+  await page.goto("/app/admin/events/e/schedule");
+  await expect(page.locator("#schedule-session option")).toHaveText([/Morning \(Main stage,/, /Morning \(Annex,/]);
+  await page.getByRole("button", { name: "Generate remaining queue", exact: true }).click();
+  await expect(page.locator("#destination-p2 option").last()).toHaveText(/Morning \(Annex,/);
+  await page.locator("#destination-p2").selectOption(session2);
+  const review = page.getByRole("button", { name: "Review queue changes", exact: true });
+  await review.press("Enter");
+  const preview = page.getByRole("region", { name: "Schedule preview", exact: true });
+  await expect(preview).toContainText("Saving applies the queues for all sessions in this event.");
+  await expect(preview).toContainText(/Morning \(Main stage,/);
+  await expect(preview).toContainText(/Morning \(Annex,/);
+  await page.getByRole("button", { name: "Close preview", exact: true }).click();
+  await expect(review).toBeFocused();
 });
 
 test("S13 a second organizer tab invalidates the first tab's confirmed preview", async ({ page, context }) => {

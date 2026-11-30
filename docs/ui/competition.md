@@ -22,7 +22,11 @@ times. Conflicting previews cannot save. A confirmed source conflict removes the
 old preview and holds local editing until the organizer compares and accepts the
 current schedule. The draft remains visible during comparison. An uncertain save
 supports exact-operation recovery. All acknowledged sessions are printable.
-ET/EN/RU phone/desktop browser checks accompany delivery. Human language,
+The redesign puts the selectors and selected queue before management actions.
+Same-named sessions show the stage and start time in selection, destinations
+and preview. Move, destination and remove stay with the performance. Preview
+shows the event-wide save scope, and the saved revision, history and print
+share their own section. ET/EN/RU phone/desktop browser checks accompany delivery. Human language,
 assistive and venue acceptance remain open under P6-UI-LIVE.
 
 Organizer scoring-template setup is implemented at
@@ -33,7 +37,11 @@ inspection/copy, category assignment and session panels. Source-bound preview,
 explicit confirmation, readiness blockers and exact-operation/stale/session/
 navigation recovery accompany it. Inactive panel members remain visible so an
 organizer can remove them from future panels without erasing frozen sheets.
-This delivers the setup portion of P6-UI-LIVE.
+The redesign links directly to rubric versions, category rubrics and session
+panels. Native language and panel disclosures show their current labels and
+judge counts. Preview identifies the source revision and the proposed rubric
+and panel assignments. The saved setup reports its own readiness. This delivers
+the setup portion of P6-UI-LIVE.
 
 ## S14 — Moderator live console
 
@@ -65,6 +73,11 @@ This delivers the setup portion of P6-UI-LIVE.
 - **Actions** Save a complete calculation and separately confirm the selected
   revision. A changed source returns to review. A lost response checks the server
   for the exact operation and offers the original retry if needed.
+- **Sign-off layout** Calculation and group selection, readiness and the next
+  action precede the ranks. Opening finalization keeps the saved snapshot,
+  revision and scoring evidence together. If the source or latest revision
+  changes during sign-in recovery, close that review and open a fresh one.
+  Refresh, exact retry and use-server share the server recovery section.
 - **States** Private review, missing data, tied rank, zero, disqualification,
   withdrawal, saved history, finalization acknowledgement, read failure,
   denied access and session restoration.

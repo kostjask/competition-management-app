@@ -53,8 +53,14 @@ async function add(page: Page, t: (key: TranslationKey) => string) { await page.
 for (const locale of ["et", "en", "ru"] as const) for (const width of [320, 390, 768, 1440, 1920]) {
   test(`${locale} music preparation, upload and confirmation at ${width}px`, async ({ page }, info) => {
     const state = await fixture(page, locale, width); const t = (key: TranslationKey) => getTranslation(key, locale);
+    await page.addInitScript(mode => localStorage.setItem("workspace-appearance", mode), width === 320 || width === 1440 ? "night" : "day");
     await page.goto(base); await expect(page.getByText(t("Music.noTracks"))).toBeVisible(); await add(page, t);
-    await page.locator("#music-file").setInputFiles(file); await page.screenshot({ path: info.outputPath(`music-selected-${locale}-${width}.png`), fullPage: true });
+    if (locale === "en" && width === 390) {
+      await page.locator("#music-file").focus();
+      const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.keyboard.press("Space")]);
+      await chooser.setFiles(file);
+    } else await page.locator("#music-file").setInputFiles(file);
+    await page.screenshot({ path: info.outputPath(`music-selected-${locale}-${width}.png`), fullPage: true });
     expect(state.value.tracks[0].currentVersion).toBeNull();
     await page.getByRole("button", { name: t("Music.upload"), exact: true }).click(); await expect(page.getByText(file.name, { exact: true })).toBeVisible();
     await expect(page.getByText(t("Music.fileSaved"), { exact: true })).toBeVisible(); await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
@@ -105,7 +111,7 @@ test('unconfigured music stays unavailable; organizer can enter explicit limits 
   const state = await fixture(page, "et", 320, true); const t = (key: TranslationKey) => getTranslation(key, "et");
   state.value.configuration.policy = null;
   await page.goto(base); await expect(page.getByText(t("Music.disabled"))).toBeVisible(); await expect(page.getByRole("button", { name: t("Music.newTrack"), exact: true })).toBeDisabled();
-  await page.locator("summary").focus(); await page.keyboard.press("Enter"); await expect(page.locator("#music-policy-maxBytes")).toBeVisible();
+  await page.locator(".music-policy summary").focus(); await page.keyboard.press("Enter"); await expect(page.locator("#music-policy-maxBytes")).toBeVisible();
   await page.locator("#music-policy-maxBytes").fill("20"); await page.locator("#music-policy-maxDurationMs").fill("240");
   await page.locator("#music-policy-deadline").fill("2099-01-01T00:00"); await page.locator("#music-policy-exceptionUntil").fill("2099-01-02T00:00");
   await page.getByRole("checkbox", { name: t("Music.wav"), exact: true }).check();

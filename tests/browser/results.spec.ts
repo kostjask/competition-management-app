@@ -38,7 +38,7 @@ async function fixture(page: Page, locale: Locale = "en", width = 390) {
   };
   const state = {
     workspace, denied: false, failed: false, expired: false, lose: false, reject: false, hold: Promise.resolve(),
-    commands: [] as ResultsCommand[], receipts: new Map<string, ResultsReceipt>(),
+    commands: [] as ResultsCommand[], receipts: new Map<string, ResultsReceipt>(), versions: new Map<number, NonNullable<ResultsWorkspace["saved"]>>(),
   };
   await page.route("**/api/v1/**", async route => {
     const url = new URL(route.request().url());
@@ -66,6 +66,7 @@ async function fixture(page: Page, locale: Locale = "en", width = 390) {
         const summary = { revision, source: command.source, createdAt: at };
         workspace.revisions.unshift(summary);
         workspace.saved = { ...summary, snapshot: structuredClone(workspace.current.snapshot) };
+        state.versions.set(revision, workspace.saved);
       } else {
         workspace.stage = "FINALIZED";
         workspace.finalized = { revision, createdAt: receipt.createdAt };
@@ -77,7 +78,10 @@ async function fixture(page: Page, locale: Locale = "en", width = 390) {
     if (url.pathname.endsWith("/results")) {
       await state.hold;
       if (state.failed) return route.abort();
-      return route.fulfill({ json: { ...workspace, receipt: state.receipts.get(url.searchParams.get("operationId") ?? "") ?? null } });
+      const revision = url.searchParams.get("revision");
+      const saved = revision ? state.versions.get(Number(revision)) : workspace.saved;
+      if (revision && !saved) return route.fulfill({ status: 404, json: { code: "NOT_FOUND", reason: "recordNotFound", params: {}, issues: [] } });
+      return route.fulfill({ json: { ...workspace, saved, receipt: state.receipts.get(url.searchParams.get("operationId") ?? "") ?? null } });
     }
     return route.fulfill({ status: 404, json: { code: "NOT_FOUND", reason: "recordNotFound", params: {}, issues: [] } });
   });
@@ -85,10 +89,13 @@ async function fixture(page: Page, locale: Locale = "en", width = 390) {
 }
 
 for (const locale of ["et", "en", "ru"] as const) for (const width of [320, 390, 768, 1440, 1920]) {
-  test(`${locale} ranking, review and final acknowledgement at ${width}px`, async ({ page }) => {
+  test(`${locale} ranking, review and final acknowledgement at ${width}px`, async ({ page }, info) => {
     const state = await fixture(page, locale, width);
     const tr = (key: Parameters<typeof getTranslation>[0]) => getTranslation(key, locale);
+    const mode = width === 320 || width === 1440 ? "night" : "day";
+    await page.addInitScript(value => localStorage.setItem("workspace-appearance", value), mode);
     await page.goto(path);
+    await expect(page.locator("html")).toHaveAttribute("data-workspace-mode", mode);
     const manage = page.getByRole("button", { name: new RegExp(tr("Events.manageEvent")) });
     if (width < 1056) await manage.click();
     const navigation = page.getByRole("navigation", { name: tr("Events.manageEvent") });
@@ -96,6 +103,7 @@ for (const locale of ["et", "en", "ru"] as const) for (const width of [320, 390,
     if (width < 1056) await manage.press("Escape");
     const table = page.getByRole("table", { name: "Open / Adults / Solo" });
     await expect(table.getByRole("rowheader", { name: /Paper & Light/ })).toBeVisible();
+    await expect(page.getByRole("region", { name: tr("Results.signoff") })).toContainText(tr("Results.readySave"));
     await expect(table.getByText(tr("Results.tie"), { exact: true })).toHaveCount(2);
     await expect(table.getByText(new Intl.NumberFormat(locale, { minimumFractionDigits: 3 }).format(0), { exact: true })).toBeVisible();
     const filter = page.getByLabel(tr("Results.group"), { exact: true });
@@ -105,18 +113,30 @@ for (const locale of ["et", "en", "ru"] as const) for (const width of [320, 390,
     await filter.selectOption(open);
     await page.getByRole("button", { name: tr("Results.save") }).click();
     const review = page.getByRole("button", { name: tr("Results.finalize") });
+    await expect(page.getByRole("region", { name: tr("Results.signoff") })).toContainText(tr("Results.readyFinalize"));
+    expect((await review.boundingBox())!.y).toBeLessThan((await table.boundingBox())!.y);
     await review.focus();
     await page.keyboard.press("Enter");
     await expect(page.locator("#results-confirm-title")).toBeFocused();
+    await expect(filter).toBeDisabled();
     const confirm = page.getByRole("button", { name: tr("Results.confirm"), exact: true });
     expect(await confirm.evaluate(element => element.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
     expect(await page.evaluate(() => document.querySelector(".results-table")!.getBoundingClientRect().right <= innerWidth)).toBe(true);
+    if (width === 320) {
+      for (const label of [tr("Results.rank"), tr("Results.total")]) {
+        const lines = await table.getByRole("columnheader", { name: label, exact: true }).evaluate(element => {
+          const range = document.createRange(); range.selectNodeContents(element);
+          return range.getClientRects().length;
+        });
+        expect(lines).toBe(1);
+      }
+    }
     if (process.env.RESULTS_VISUAL === "1") {
-      await page.screenshot({ path: `.hallmark/shots/results-${locale}-${width}.png`, fullPage: true });
+      await page.screenshot({ path: info.outputPath(`results-${locale}-${width}-${mode}.png`), fullPage: true });
       if (locale === "en" && width === 1440) {
         const styles = (await page.locator("style").allTextContents()).join("\n");
         const markup = await page.locator(".results-workbench").evaluate(element => element.outerHTML);
-        await writeFile(".hallmark/results-render.html", `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Private results fixture</title><style>${styles}</style></head><body><main>${markup}</main></body></html>`, "utf8");
+        await writeFile(info.outputPath("results-render.html"), `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Private results fixture</title><style>${styles}</style></head><body><main>${markup}</main></body></html>`, "utf8");
       }
     }
     await page.getByRole("button", { name: tr("Common.cancel"), exact: true }).click();
@@ -202,4 +222,79 @@ test("same-account session restoration retains the pending exact command", async
   await page.getByRole("button", { name: getTranslation("Entry.retry", "en"), exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: "Calculation saved" })).toBeVisible();
   expect(state.commands).toHaveLength(1);
+});
+
+test("a restored session cannot replace the revision in an open finalization review", async ({ page }) => {
+  const state = await fixture(page);
+  await page.goto(path);
+  await page.getByRole("button", { name: "Save calculation" }).click();
+  await page.getByRole("button", { name: "Review finalization" }).click();
+  await expect(page.locator("#results-confirm-title")).toHaveText("Revision 1");
+
+  await page.evaluate(() => {
+    const channel = new BroadcastChannel("dance-session");
+    channel.postMessage("changed");
+    channel.close();
+  });
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  const source = "d".repeat(64);
+  state.workspace.current!.source = source;
+  state.workspace.current!.snapshot.groups[0].entries[0].title = "Revised dance";
+  const latest = { revision: 2, source, createdAt: at };
+  state.workspace.revisions.unshift(latest);
+  state.workspace.saved = { ...latest, snapshot: structuredClone(state.workspace.current!.snapshot) };
+  let release = () => {};
+  state.hold = new Promise<void>(resolve => { release = resolve; });
+  await dialog.getByLabel("Password", { exact: true }).fill("password123");
+  await dialog.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(dialog).not.toBeVisible();
+  await expect(page.locator(".entry-loading")).toBeVisible();
+  await expect(page.getByRole("table")).toHaveCount(0);
+  release();
+  await expect(page.locator("#result-revision option[value='2']")).toHaveCount(1);
+  await expect(page.locator("#result-revision")).toHaveValue("1");
+  await expect(page.locator("#results-confirm-title")).toHaveText("Revision 1");
+  await expect(page.getByRole("rowheader", { name: /Paper & Light/ })).toBeVisible();
+  await expect(page.getByRole("rowheader", { name: /Revised dance/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Finalize revision" })).toBeDisabled();
+  expect(state.commands).toHaveLength(1);
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await page.getByRole("button", { name: "Review finalization" }).click();
+  await expect(page.locator("#results-confirm-title")).toHaveText("Revision 2");
+  await expect(page.getByRole("rowheader", { name: /Revised dance/ })).toBeVisible();
+  await page.getByRole("button", { name: "Finalize revision" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Results finalized" })).toBeVisible();
+  expect(state.commands[1]).toMatchObject({ action: "FINALIZE", source, expectedRevision: 2 });
+});
+
+test("switching saved revisions keeps the selector focused and loads only the chosen snapshot", async ({ page }) => {
+  const state = await fixture(page);
+  await page.goto(path + `?group=${youth}`);
+  const save = page.getByRole("button", { name: "Save calculation", exact: true });
+  await save.click();
+  await expect(page.getByText("Saved revision 1", { exact: false })).toBeVisible();
+
+  state.workspace.current!.source = "d".repeat(64);
+  state.workspace.current!.snapshot.groups[1].entries[0].title = "Updated evening dance";
+  await page.getByRole("button", { name: "Refresh from server", exact: true }).click();
+  await expect(page.getByText("The sources changed.", { exact: false })).toBeVisible();
+  await save.click();
+  await expect(page.getByText("Saved revision 2", { exact: false })).toBeVisible();
+  const table = page.getByRole("table", { name: "Open / Youth / Solo" });
+  await expect(table.getByRole("rowheader", { name: "Updated evening dance" })).toBeVisible();
+
+  let release = () => {};
+  state.hold = new Promise<void>(resolve => { release = resolve; });
+  const select = page.getByLabel("Calculation", { exact: true });
+  await select.focus();
+  await select.selectOption("1");
+  await expect(page.locator(".entry-loading")).toBeVisible();
+  await expect(select).toBeFocused();
+  await expect(table).toHaveCount(0);
+  release();
+  await expect(table.getByRole("rowheader", { name: "Evening dance", exact: true })).toBeVisible();
+  await expect(select).toBeFocused();
+  await expect(page.getByRole("button", { name: "Review finalization", exact: true })).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`group=${youth}&revision=1$`));
 });

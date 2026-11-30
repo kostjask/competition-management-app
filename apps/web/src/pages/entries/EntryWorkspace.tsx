@@ -47,36 +47,62 @@ function Workspace({ eventId, studioId, performanceId, creating }: { eventId: st
   const base = `/events/${eventId}/studios/${studioId}/performances`;
   const review = params.get("entry") === "review";
   const reviewSearch = review ? `?entry=review&checkpoint=${params.get("checkpoint") === "FINAL" ? "FINAL" : "BASIC"}` : "";
-  const returnTo = base + reviewSearch;
+  const search = params.get("q") ?? "";
+  const listSearch = search ? `?${new URLSearchParams({ q: search })}` : "";
+  const returnTo = base + (reviewSearch || listSearch);
+  const musicSearch = review ? new URLSearchParams({ from: "checkpoint", checkpoint: params.get("checkpoint") === "FINAL" ? "FINAL" : "BASIC" })
+    : new URLSearchParams({ from: "entries", ...(search && { q: search }), ...(state === "withdrawn" && { state }) });
   useEffect(() => { let active = true;
     void Promise.all([getEntryContext(eventId, studioId, performanceId), getPerformances(eventId, studioId, state)]).then(([context, rows]) => { if (active) { setValue({ context, rows }); setError(null); } })
       .catch((err: unknown) => { if (active) setError(toUiError(err)); }); return () => { active = false; };
   }, [eventId, studioId, state, attempt, performanceId]);
   const row = value?.rows.find(row => row.id === performanceId && row.studioId === studioId && row.eventId === eventId && !row.archived);
-  return <div className="event-workbench"><header className="event-masthead"><div><h1>{t("Roster.entries")}</h1><p>{value?.context.studioName}</p></div>
-    {!creating && !performanceId && <Link to={`/studios/${studioId}/dancers`}>{t("Roster.title")}</Link>}</header>
+  const rows = value?.rows.filter(row => (row.title ?? t("Performance.untitled")).toLocaleLowerCase(locale).includes(search.trim().toLocaleLowerCase(locale))) ?? [];
+  const index = !creating && !performanceId;
+  const canCreate = value?.context.writableFields.includes("entries") && state === "active";
+  function searchTitles(text: string) {
+    setParams(current => {
+      const next = new URLSearchParams(current);
+      if (text) next.set("q", text); else next.delete("q");
+      return next;
+    }, { replace: true });
+  }
+  return <div className="event-workbench studio-workbench"><header className="event-masthead"><div><h1>{t("Roster.entries")}</h1>
+    {value && <p>{value.context.eventName} · {value.context.studioName}</p>}</div>
+    {index && value && <Link className="ui-button ui-button-quiet" to={`/events/${eventId}/studio?studio=${encodeURIComponent(studioId)}`}>{t("Entry.application")}</Link>}</header>
     <ErrorSummary error={error} title={t("Events.loadError")} />
     {error ? <Button onClick={() => { setError(null); setAttempt(value => value + 1); }}>{t("Shell.retry")}</Button> : !value ? <EntryLoading /> : <>
-      <div className="entry-context"><p>{value.context.eventName}</p><p>{t("Roster.ageDate")}: <time dateTime={value.context.ageDate}>{formatCalendarDate(value.context.ageDate, locale)}</time> ({value.context.timeZone})</p></div>
-      {!review && <p>{t("Roster.draftsOnly")}</p>}
-      {!performanceId && value.context.writableFields.length < EntryFieldSchema.options.length && <p>{t("Roster.locked")}</p>}
-      {Object.values(value.context.options).some(rows => !rows.length) && <p>{t("Roster.optionsMissing")}</p>}
+      {index && <nav className="studio-task-nav" aria-label={t("Roster.entries")}>
+        <Link className="ui-button ui-button-quiet" aria-current={!review ? "page" : undefined} to={base + listSearch}>{t("Roster.entries")}</Link>
+        <Link className="ui-button ui-button-quiet" aria-current={review ? "page" : undefined} to={`${base}?entry=review`}>{t("Entry.review")}</Link>
+        <Link className="ui-button ui-button-quiet" to={`/studios/${studioId}/dancers`}>{t("Roster.title")}</Link>
+        <Link className="ui-button ui-button-quiet" to={`/events/${eventId}/studios/${studioId}/music?${musicSearch}`}>{t("Music.title")}</Link>
+      </nav>}
+      {!review && <p className="ui-help">{t("Roster.ageDate")} · <time dateTime={value.context.ageDate}>{formatCalendarDate(value.context.ageDate, locale)}</time> ({value.context.timeZone})</p>}
+      {creating && <p className="ui-help">{t("Roster.draftsOnly")}</p>}
+      {!review && !performanceId && value.context.writableFields.length < EntryFieldSchema.options.length && <p className="entry-context">{t("Roster.locked")}</p>}
+      {!review && Object.values(value.context.options).some(rows => !rows.length) && <p className="entry-context">{t("Roster.optionsMissing")}</p>}
       {notice && <p role="status">{t("Performance.draftSaved")}</p>}
-      {creating ? <NewEntry context={value.context} close={() => navigate(returnTo)} saved={row => { setValue(current => current && { ...current, rows: [...current.rows, row] }); setNotice(true); navigate(`${base}/${row.id}/edit${reviewSearch}`, { replace: true }); }} />
+      {creating ? <NewEntry context={value.context} close={() => navigate(returnTo)} saved={row => { setValue(current => current && { ...current, rows: [...current.rows, row] }); setNotice(true); navigate(`${base}/${row.id}/edit${reviewSearch || listSearch}`, { replace: true }); }} />
         : performanceId ? row ? <PerformanceEditor key={row.id} row={row} context={value.context} saved={row => setValue(current => current && { ...current, rows: current.rows.map(value => value.id === row.id ? row : value) })} close={() => navigate(returnTo)} /> : <><p>{t("Shell.notFound")}</p><Link to={returnTo}>{t("Entry.close")}</Link></>
           : <>
-            {review ? <><Link to={base}>{t("Roster.entries")}</Link><EntryReviewPanel ownWorkspace eventId={eventId} studioId={studioId} zone={value.context.timeZone} entries={value.rows} changed={async () => {
+            {review ? <EntryReviewPanel ownWorkspace eventId={eventId} studioId={studioId} zone={value.context.timeZone} entries={value.rows} changed={async () => {
               const [context, rows] = await Promise.all([getEntryContext(eventId, studioId), getPerformances(eventId, studioId)]); setValue({ context, rows });
-            }} /></> : <>
-            <div className="entry-actions"><Link className="ui-button ui-button-primary" to={`${base}/new`}>{t("Roster.newEntry")}</Link><Link className="ui-button ui-button-tonal" to={`${base}?entry=review`}>{t("Entry.review")}</Link><Button variant="quiet" onClick={() => setAttempt(value => value + 1)}>{t("Roster.refresh")}</Button></div>
-            <Field id="entry-state" label={t("Entry.entryState")}>{attrs => <select {...attrs} className="ui-input" value={state} onChange={event => { setValue(null); setParams({ state: event.target.value }); }}><option value="active">{t("Entry.activeState")}</option><option value="withdrawn">{t("Entry.withdrawnState")}</option></select>}</Field>
-            {!value.rows.length ? <EmptyState title={t(state === "withdrawn" ? "Entry.noWithdrawn" : "Performance.none")} description={t(state === "withdrawn" ? "Entry.noWithdrawnHelp" : "Performance.empty")} /> : <table className="performance-register"><caption className="sr-only">{t("Roster.entries")}</caption>
-              <thead><tr><th scope="col">{t("Performance.performance")}</th><th scope="col">{t("Performance.participants")}</th><th scope="col">{t("Entry.edit")}</th></tr></thead><tbody>{value.rows.map(row => <tr key={row.id}><th scope="row">{row.title ?? t("Performance.untitled")}<span className="performance-completeness">{t(row.orderOnStage === null ? "Performance.unscheduled" : "Performance.scheduled")}</span>
+            }} /> : <>
+            <div className="studio-list-toolbar">
+              <Field id="entry-search" label={t("Entry.search")}>{attrs => <Input {...attrs} type="search" value={search} maxLength={200} onChange={event => searchTitles(event.target.value)} />}</Field>
+              <Field id="entry-state" label={t("Entry.entryState")}>{attrs => <select {...attrs} className="ui-input" value={state} onChange={event => { setValue(null); const next = new URLSearchParams(params); next.set("state", event.target.value); setParams(next); }}><option value="active">{t("Entry.activeState")}</option><option value="withdrawn">{t("Entry.withdrawnState")}</option></select>}</Field>
+              {canCreate ? <Link className="ui-button ui-button-primary" to={`${base}/new${listSearch}`}>{t("Roster.newEntry")}</Link> : <Button disabled>{t("Roster.newEntry")}</Button>}
+            </div>
+            {!rows.length ? search.trim() && value.rows.length ? <EmptyState title={t("Performance.noMatch")} description={t("Entry.noSearchResults")} action={<Button variant="quiet" onClick={() => { searchTitles(""); document.getElementById("entry-search")?.focus(); }}>{t("Entry.clearSearch")}</Button>} />
+              : <EmptyState title={t(state === "withdrawn" ? "Entry.noWithdrawn" : "Performance.none")} description={t(state === "withdrawn" ? "Entry.noWithdrawnHelp" : "Performance.empty")} /> : <table className="performance-register studio-register"><caption className="sr-only">{t("Roster.entries")}</caption>
+              <thead><tr><th scope="col">{t("Performance.performance")}</th><th scope="col">{t("Performance.participants")}</th><th scope="col"><span className="sr-only">{t("Entry.edit")}</span></th></tr></thead><tbody>{rows.map(row => <tr key={row.id}><th scope="row">{row.title ?? t("Performance.untitled")}<span className="performance-completeness">{t(row.orderOnStage === null ? "Performance.unscheduled" : "Performance.scheduled")}</span>
                 <span className="performance-completeness">{performanceMissingFields(row).length ? `${t("Performance.missing")} ${performanceMissingFields(row).map(key => t(`Performance.missing_${key}`)).join(", ")}` : t("Performance.fieldsPresent")}</span></th>
-                <td data-label={t("Performance.participants")}>{new Intl.NumberFormat(locale).format(row.participants.length)}</td><td>{!row.archived && <Link to={`${base}/${row.id}/edit`}>{t("Entry.edit")}</Link>}
+                <td data-label={t("Performance.participants")}>{new Intl.NumberFormat(locale).format(row.participants.length)}</td><td className="studio-row-actions">{!row.archived && <Link className="ui-button ui-button-quiet" to={`${base}/${row.id}/edit${listSearch}`}>{t("Entry.edit")}</Link>}
                   <Button variant="quiet" id={`lifecycle-${row.id}`} disabled={lifecycle !== null || !value.context.writableFields.includes("entries")} onClick={() => setLifecycle(row)}>{t(row.archived ? "Entry.restore" : "Entry.withdraw")}</Button></td></tr>)}</tbody>
             </table>}
             {lifecycle && <PerformanceLifecycle key={lifecycle.id} row={lifecycle} refresh={async () => { const rows = await getPerformances(eventId, studioId, state); setValue(current => current && { ...current, rows }); }} close={() => { const id = lifecycle.id; setLifecycle(null); (document.getElementById(`lifecycle-${id}`) ?? document.getElementById("entry-state"))?.focus(); }} />}
+            <Button variant="quiet" onClick={() => setAttempt(value => value + 1)}>{t("Roster.refresh")}</Button>
             </>}
           </>}
     </>}

@@ -14,7 +14,7 @@ const failure = (reason = "concurrentChange") => ({ code: "CONFLICT", reason, pa
 async function fixture(page: Page, options: { admin?: boolean; empty?: boolean; locale?: Locale; width?: number; draft?: boolean } = {}) {
   await page.setViewportSize({ width: options.width ?? 390, height: 950 });
   await page.addInitScript(locale => localStorage.setItem("app-language", locale), options.locale ?? "en");
-  const state = { admin: options.admin ?? false, event: eventFixture(), row: options.empty ? null : registration(), valid: true, failRead: false, failWrite: false, loseResponse: false, failReadback: false, writes: [] as Record<string, unknown>[], signups: [] as Record<string, unknown>[], city: "Tallinn", contact: "Synthetic applicant", contactEmail: "applicant@example.invalid" };
+  const state = { admin: options.admin ?? false, event: eventFixture(), row: options.empty ? null : registration(), draft: options.draft ?? false, valid: true, failRead: false, failDraft: false, failWrite: false, loseResponse: false, failReadback: false, writes: [] as Record<string, unknown>[], signups: [] as Record<string, unknown>[], city: "Tallinn", contact: "Synthetic applicant", contactEmail: "applicant@example.invalid" };
   const estimates: ApplicationEstimateRevision[] = [];
   const estimateOperations = new Map<string, ApplicationEstimateRevision>();
   let decisionRevision: number | null = null;
@@ -26,7 +26,10 @@ async function fixture(page: Page, options: { admin?: boolean; empty?: boolean; 
     if (path.endsWith("/auth/login")) { state.valid = true; return route.fulfill({ json: { session: "cookie", expiresAt: "2099-01-01T00:00:00.000Z", user: { id: "applicant", name: "Synthetic applicant", email: "applicant@example.invalid" } } }); }
     if (!state.valid) return route.fulfill({ status: 401, json: failure("authenticationRequired") });
     if (path.endsWith("/auth/profile")) return route.fulfill({ json: account(state.admin) });
-    if (path.endsWith("/auth/onboarding/read")) return route.fulfill({ json: { email: "applicant@example.invalid", emailVerified: true, returnTo: "/events/e", draft: options.draft ? { id: "draft", status: "DRAFT", revision: 2, intendedEventId: "e", details: { studioName: "Verified draft studio", country: "EE", city: "Tartu", directorName: "Director", directorPhone: "" }, updatedAt: instant } : null } });
+    if (path.endsWith("/auth/onboarding/read")) {
+      if (state.failDraft) return route.abort();
+      return route.fulfill({ json: { email: "applicant@example.invalid", emailVerified: true, returnTo: "/events/e", draft: state.draft ? { id: "draft", status: "DRAFT", revision: 2, intendedEventId: "e", details: { studioName: "Verified draft studio", country: "EE", city: "Tartu", directorName: "Director", directorPhone: "" }, updatedAt: instant } : null } });
+    }
     if (method === "GET" && state.failRead) return route.abort();
     if (path === "/api/v1/events/e" && method === "GET") return route.fulfill({ json: state.event });
     if (path === "/api/v1/events" && method === "GET") return route.fulfill({ json: [state.event] });
@@ -50,7 +53,7 @@ async function fixture(page: Page, options: { admin?: boolean; empty?: boolean; 
     }
     if (method === "POST") {
       if ("studioId" in body && state.row) state.row = { ...state.row, status: "PENDING", revision: state.row.revision + 1 };
-      else { const parsed = NewStudioRegistrationBodySchema.parse(body); state.row = registration(); state.row.studio.name = parsed.name; state.city = parsed.city ?? ""; if (parsed.estimates && estimates.length === 0) estimates.unshift({ revision: 1, eventRevision: parsed.eventRevision ?? 1, counts: parsed.estimates, timeZone: state.event.timeZone, source: "APPLICANT", reason: null, createdAt: instant }); }
+      else { const parsed = NewStudioRegistrationBodySchema.parse(body); state.row = registration(); state.row.studio.name = parsed.name; state.city = parsed.city ?? ""; if (parsed.onboardingRevision) state.draft = false; if (parsed.estimates && estimates.length === 0) estimates.unshift({ revision: 1, eventRevision: parsed.eventRevision ?? 1, counts: parsed.estimates, timeZone: state.event.timeZone, source: "APPLICANT", reason: null, createdAt: instant }); }
     } else if (path.endsWith("/approval") && state.row) {
       const parsed = UpdateStudioApprovalBodySchema.parse(body); expect(parsed.revision).toBe(state.row.revision);
       state.row = { ...state.row, revision: state.row.revision + 1, studio: { ...state.row.studio, approvalStatus: parsed.status, approvalReason: parsed.reason ?? null } };
@@ -161,7 +164,7 @@ for (const locale of ["et", "en", "ru"] as const) for (const width of [320, 390,
 }
 
 test("organizer dashboard shows independent pending counts and keeps selected filtered detail recoverable", async ({ page }) => {
-  await fixture(page, { admin: true }); await page.goto("/app/admin");
+  await fixture(page, { admin: true, width: 1440 }); await page.goto("/app/admin");
   await page.getByRole("link", { name: label("Application.organization") + ": 1", exact: true }).click();
   await expect(page.locator("#review-axis")).toHaveValue("ORGANIZATION");
   await page.getByRole("link", { name: "Synthetic studio", exact: true }).click();
@@ -171,6 +174,117 @@ test("organizer dashboard shows independent pending counts and keeps selected fi
   await expect(page.getByText(label("Application.keepOpen"), { exact: true })).toBeVisible();
   await page.getByRole("button", { name: label("Application.showAll"), exact: true }).click();
   await expect(page.getByRole("link", { name: "Synthetic studio", exact: true })).toBeVisible();
+});
+
+test("phone review opens the selected studio and returns to the same filtered queue", async ({ page }, info) => {
+  await fixture(page, { admin: true, width: 320 });
+  await page.addInitScript(() => localStorage.setItem("workspace-appearance", "night"));
+  await page.goto("/app/admin/events/e/applications?axis=EVENT&status=PENDING");
+  const filter = page.getByLabel("Decision filter", { exact: true });
+  await expect(filter).toHaveValue("PENDING");
+  await page.screenshot({ path: info.outputPath("queue-night.png") });
+  const studio = page.getByRole("link", { name: "Synthetic studio", exact: true });
+  await studio.press("Enter");
+  await expect(page.getByRole("heading", { name: "Synthetic studio", exact: true })).toBeFocused();
+  await expect(filter).toBeHidden();
+  const decision = page.locator("#event-status");
+  await expect(page.locator(".application-decision").first().getByRole("heading", { name: "Event acceptance", exact: true })).toBeVisible();
+  await expect(decision).toBeVisible();
+  await expect(decision).toHaveCSS("color-scheme", "dark");
+  const bounds = await decision.boundingBox();
+  expect(bounds ? bounds.y + bounds.height : Infinity).toBeLessThan(715);
+  await expect(page.getByRole("button", { name: "Save verification", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save event decision", exact: true })).toBeVisible();
+  await page.screenshot({ path: info.outputPath("review-night.png") });
+  await page.getByRole("link", { name: "Back to review queue", exact: true }).press("Enter");
+  await expect(page).toHaveURL(/\?axis=EVENT&status=PENDING$/);
+  await expect(page.getByRole("heading", { name: "Review queue", exact: true })).toBeFocused();
+  await expect(studio).toBeVisible();
+});
+
+test("My applications resumes the saved draft in its event", async ({ page }, info) => {
+  const state = await fixture(page, { empty: true, draft: true, width: 390 });
+  await page.addInitScript(() => localStorage.setItem("workspace-appearance", "night"));
+  await page.goto("/app/applications");
+  const resume = page.getByRole("link", { name: "Resume application", exact: true });
+  await expect(resume).toHaveAttribute("href", "/app/events/e/register");
+  await expect(resume).toHaveCSS("color-scheme", "dark");
+  await expect(page.getByRole("heading", { name: "No applications", exact: true })).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("draft-night.png") });
+  await resume.click();
+  await expect(page.getByRole("heading", { name: "Resume application", exact: true })).toBeVisible();
+  await expect(page.locator("#apply-studioName")).toHaveValue("Verified draft studio");
+  expect(state.writes).toHaveLength(0);
+});
+
+test("draft read failure leaves submitted applications available and can be retried", async ({ page }) => {
+  const state = await fixture(page, { width: 1440 });
+  state.failDraft = true;
+  await page.goto("/app/applications");
+  await expect(page.getByText("We couldn’t load your saved draft.")).toBeVisible();
+  const status = page.getByRole("link", { name: "View status for Synthetic studio", exact: true });
+  await expect(status).toHaveAttribute("href", "/app/events/e/studio?studio=s");
+  state.failDraft = false;
+  await page.getByRole("button", { name: label("Shell.retry"), exact: true }).click();
+  await expect(page.getByText("We couldn’t load your saved draft.")).toHaveCount(0);
+  await expect(status).toBeVisible();
+});
+
+test("rejected verification directs the studio to its correction form", async ({ page }) => {
+  const state = await fixture(page);
+  if (!state.row) throw new Error("Expected an application fixture");
+  state.row.nextActor = "APPLICANT";
+  state.row.studio.approvalStatus = "REJECTED";
+  state.row.studio.approvalReason = "INCOMPLETE_DETAILS";
+  await page.goto("/app/applications");
+  await page.getByRole("link", { name: "Review next steps for Synthetic studio", exact: true }).click();
+  const correction = page.getByRole("link", { name: "Correct studio details", exact: true });
+  await expect(correction).toBeVisible();
+  await correction.press("Enter");
+  await expect(page.getByRole("heading", { name: "Studio details", exact: true })).toBeFocused();
+  await expect(page.locator("#profile-studioName")).toBeEditable();
+  await expect(page.getByRole("link", { name: "Entries", exact: true })).toHaveCount(0);
+});
+
+test("saving verification retains the other decision draft and uses the latest revision", async ({ page }) => {
+  const state = await fixture(page, { admin: true });
+  await page.goto("/app/admin/events/e/applications?studio=s");
+  await page.locator("#event-status").selectOption("REJECTED");
+  await page.locator("#event-reason").selectOption("CAPACITY");
+  await page.getByLabel(label("Application.allowance"), { exact: true }).check();
+  await page.locator("#organization-status").selectOption("APPROVED");
+  await page.getByRole("button", { name: "Save verification", exact: true }).click();
+  await page.getByRole("button", { name: label("Application.confirm"), exact: true }).click();
+  await expect(page.getByText(label("Application.saved"), { exact: true })).toBeVisible();
+  await expect(page.locator("#event-status")).toHaveValue("REJECTED");
+  await expect(page.locator("#event-reason")).toHaveValue("CAPACITY");
+  await expect(page.getByLabel(label("Application.allowance"), { exact: true })).toBeChecked();
+  expect(state.row?.status).toBe("PENDING");
+  await page.getByRole("button", { name: "Save event decision", exact: true }).click();
+  await page.getByRole("button", { name: label("Application.confirm"), exact: true }).click();
+  await expect(page.getByText(label("Application.saved"), { exact: true })).toBeVisible();
+  expect(state.writes).toEqual([
+    { revision: 1, status: "APPROVED", reason: null },
+    { revision: 2, status: "REJECTED", reason: "CAPACITY", canEditDuringReview: true },
+  ]);
+});
+
+test("application validation opens an optional section and focuses the invalid field", async ({ page }) => {
+  const state = await fixture(page, { empty: true, draft: true });
+  await page.goto("/app/events/e/register");
+  const optional = page.getByText(label("Application.optional"), { exact: true });
+  await optional.click();
+  const country = page.locator("#optional-country");
+  await country.fill("  ");
+  await optional.click();
+  await page.locator("#apply-estimate-2099-06-01").fill("1");
+  await page.getByRole("button", { name: label("Application.apply"), exact: true }).click();
+  const errorLink = page.locator('.ui-error-summary a[href="#optional-country"]');
+  await expect(errorLink).toBeVisible();
+  await expect(country).toBeHidden();
+  await errorLink.press("Enter");
+  await expect(country).toBeFocused();
+  expect(state.writes).toHaveLength(0);
 });
 
 for (const locale of ["et", "en", "ru"] as const) {
@@ -192,6 +306,7 @@ for (const locale of ["et", "en", "ru"] as const) {
     await page.locator("#contact-name").fill("Corrected contact"); await page.locator("#contact-email").fill("corrected@example.invalid");
     await page.getByRole("button", { name: label("Application.saveContact", locale), exact: true }).click();
     await expect(page.getByText(label("Application.saved", locale), { exact: true })).toBeVisible();
+    await expect(page.locator(".application-receipt")).toBeFocused();
     expect(state.writes).toHaveLength(1);
     expect(state.writes[0]).toMatchObject({ name: "Corrected contact", email: "corrected@example.invalid", expectedRevision: 1 });
     await expect(page.locator("#contact-name")).toHaveValue("Corrected contact");
@@ -212,9 +327,19 @@ test("synthetic signup, verification, application, independent review and return
   await expect(page.locator("#profile-studioName")).toBeVisible(); state.admin = true;
   await page.goto("/app/admin/events/e/applications?studio=s");
   for (const axis of ["organization", "event"]) { await page.locator(`#${axis}-status`).selectOption("APPROVED"); await page.locator("form").filter({ has: page.locator(`#${axis}-status`) }).getByRole("button").click(); await page.getByRole("button", { name: label("Application.confirm"), exact: true }).click(); await expect(page.locator(`#${axis}-status`)).toHaveValue("APPROVED"); }
-  state.admin = false; await page.goto("/app/applications"); await page.getByRole("link", { name: label("Application.open") + ": Verified draft studio", exact: true }).click();
-  await expect(page.locator(".application-ledger dd")).toHaveText([label("Registration.approved"), label("Registration.approved")]);
+  state.admin = false; await page.goto("/app/applications"); await page.getByRole("link", { name: "View status for Verified draft studio", exact: true }).click();
+  await expect(page.locator(".application-approvals dd")).toHaveText([label("Registration.approved"), label("Registration.approved")]);
   await expect(page.getByText(label("Application.accepted"), { exact: true })).toBeVisible();
+  await page.route("**/api/v1/events/e/studios/s/entry-context", route => route.fulfill({ json: {
+    eventId: "e", studioId: "s", eventName: state.event.name, studioName: state.row?.studio.name, timeZone: state.event.timeZone,
+    ageDate: "2099-06-01", settings: null, issues: [], writableFields: ["entries", "roster"], options: { categories: [], ages: [], formats: [] },
+  } }));
+  await page.route("**/api/v1/events/e/performances?**", route => route.fulfill({ json: [] }));
+  await page.getByRole("link", { name: label("Roster.entries"), exact: true }).click();
+  await expect(page).toHaveURL("/app/events/e/studios/s/performances");
+  await expect(page.getByRole("link", { name: label("Roster.newEntry"), exact: true })).toBeVisible();
+  await page.getByRole("link", { name: label("Entry.application"), exact: true }).click();
+  await expect(page).toHaveURL("/app/events/e/studio?studio=s");
 });
 
 test("guest return retains exact studio and refuses arbitrary redirect parameters", async ({ page }) => {
@@ -233,7 +358,7 @@ test("roleless verified draft applies, preserves operation ID after lost respons
   await page.getByRole("button", { name: label("Setup.retrySame"), exact: true }).click();
   await expect(page.getByRole("heading", { name: "Verified draft studio", exact: true })).toBeVisible();
   expect(state.writes).toHaveLength(2); expect(state.writes[0]).toEqual(state.writes[1]); expect(state.writes[0]?.onboardingRevision).toBe(2);
-  await page.goto("/app/applications"); await page.getByRole("link", { name: label("Application.open") + ": Verified draft studio" }).click();
+  await page.goto("/app/applications"); await page.getByRole("link", { name: "View status for Verified draft studio", exact: true }).click();
   await expect(page.locator("#profile-studioName")).toHaveValue("Verified draft studio");
 });
 

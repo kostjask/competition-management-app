@@ -68,6 +68,7 @@ async function fixture(page: Page, locale: Locale = "en", width = 390) {
 for (const locale of ["et", "en", "ru"] as const) for (const width of [320, 390, 768, 1440, 1920]) {
   test(`${locale} roster and participant draft at ${width}px`, async ({ page }, info) => {
     const state = await fixture(page, locale, width); const t = (key: TranslationKey) => getTranslation(key, locale);
+    await page.addInitScript(mode => localStorage.setItem("workspace-appearance", mode), width === 320 || width === 1440 ? "night" : "day");
     const errors: string[] = []; page.on("pageerror", error => errors.push(error.message));
     await page.goto("/app/studios/s/dancers"); await expect(page.getByRole("table")).toBeVisible();
     await expect(page).toHaveTitle(new RegExp(t("Roster.title")));
@@ -105,7 +106,8 @@ test("dancer uncertain response, session retry, comparison and archive retain th
   state.lose = false; await page.getByRole("button", { name: getTranslation("Entry.retry", "en"), exact: true }).click(); await expect(page.getByText(getTranslation("Entry.saved", "en"), { exact: true })).toBeVisible();
   expect(state.operations.size).toBe(1); expect(state.updates[0]).toEqual(state.updates[1]);
   await page.locator("#dancer-lastName").fill("Local"); state.dancers[0] = { ...state.dancers[0], lastName: "Server", revision: state.dancers[0].revision + 1 };
-  await page.getByRole("button", { name: getTranslation("Entry.save", "en"), exact: true }).click(); await expect(page.getByText("Retained Server:", { exact: false })).toBeVisible();
+  await page.getByRole("button", { name: getTranslation("Entry.save", "en"), exact: true }).click();
+  await expect(page.locator(".entry-comparison dl")).toHaveText("Last nameServer");
   await page.screenshot({ path: info.outputPath("dancer-comparison.png"), fullPage: true });
   await page.getByRole("checkbox", { name: getTranslation("Entry.compareConfirm", "en") }).check(); await page.getByRole("button", { name: getTranslation("Entry.applyCompared", "en") }).click();
   await page.getByRole("button", { name: getTranslation("Entry.save", "en"), exact: true }).click(); await expect(page.getByText(getTranslation("Entry.saved", "en"), { exact: true })).toBeVisible();
@@ -177,6 +179,7 @@ async function submissionFixture(page: Page, locale: Locale = "en", width = 390)
 for (const locale of ["et", "en", "ru"] as const) for (const width of [320, 390, 768, 1440, 1920]) {
   test(`${locale} representative submission receipt and independent music at ${width}px`, async ({ page }, info) => {
     const state = await submissionFixture(page, locale, width); const t = (key: TranslationKey) => getTranslation(key, locale);
+    await page.addInitScript(mode => localStorage.setItem("workspace-appearance", mode), width === 320 || width === 1440 ? "night" : "day");
     await page.goto(base + "?entry=review&checkpoint=FINAL");
     await expect(page.getByRole("button", { name: t("Entry.accept"), exact: true })).toHaveCount(0);
     await expect(page.getByText(t("Entry.music_MISSING"), { exact: false })).toBeVisible();
@@ -185,12 +188,13 @@ for (const locale of ["et", "en", "ru"] as const) for (const width of [320, 390,
     await page.getByRole("button", { name: t("Entry.submit"), exact: true }).click();
     await expect(page.locator(".entry-submission-receipt h4")).toBeFocused();
     await expect(page.locator(".entry-submission-receipt")).toContainText("receipt-1");
-    await expect(confirm).toBeDisabled(); expect(state.receipts.size).toBe(1);
+    await expect(confirm).toHaveCount(0); expect(state.receipts.size).toBe(1);
     expect(state.commands[0].expectedReview).toBe("a".repeat(64));
     await page.screenshot({ path: info.outputPath(`submission-${locale}-${width}.png`), fullPage: true });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect(await page.locator(".entry-review button:visible").evaluateAll(buttons => buttons.every(button => button.scrollWidth <= button.clientWidth))).toBe(true);
-    await page.reload(); await expect(page.locator(".entry-receipts")).toContainText("receipt-1");
+    await page.reload(); await page.getByText(t("Entry.history"), { exact: true }).click();
+    await expect(page.locator(".entry-receipts")).toBeVisible(); await expect(page.locator(".entry-receipts")).toContainText("receipt-1");
   });
 }
 
@@ -202,6 +206,35 @@ test("submission blockers open the exact duration field and return to the same c
   await expect(page.locator("#edit-durationSec")).toBeFocused();
   await page.getByRole("button", { name: "Close", exact: true }).click();
   await expect(page).toHaveURL(base + "?entry=review&checkpoint=FINAL");
+});
+
+test("entry search survives editing and final music returns to the selected checkpoint", async ({ page }) => {
+  const state = await submissionFixture(page);
+  await page.route("**/api/v1/events/e/studios/s/music", route => route.fulfill({ json: {
+    eventName: state.owner.context.eventName, studioName: state.owner.context.studioName,
+    configuration: { revision: 1, providerReady: false, policy: null }, organizer: false, tracks: [],
+  } }));
+  await page.goto(base);
+  await page.getByLabel("Search by title").fill("missing title");
+  await expect(page.getByText("No titles match your search.")).toBeVisible();
+  await page.getByRole("button", { name: "Clear search" }).click();
+  await expect(page.getByLabel("Search by title")).toBeFocused();
+  await page.getByLabel("Search by title").fill("synthetic");
+  await page.getByRole("link", { name: "Edit details", exact: true }).click();
+  await page.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.getByLabel("Search by title")).toHaveValue("synthetic");
+  await page.getByLabel("Performance state").selectOption("withdrawn");
+  await page.getByRole("link", { name: "Music", exact: true }).click();
+  await page.getByRole("link", { name: "Close", exact: true }).click();
+  await expect(page.getByLabel("Performance state")).toHaveValue("withdrawn");
+  await expect(page.getByLabel("Search by title")).toHaveValue("synthetic");
+  await page.getByRole("link", { name: "Studio checkpoints", exact: true }).click();
+  await page.getByRole("button", { name: "Final details and dancers", exact: true }).click();
+  await page.getByRole("link", { name: "Synthetic entry", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Music", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Close", exact: true }).click();
+  await expect(page).toHaveURL(base + "?entry=review&checkpoint=FINAL");
+  await expect(page.getByRole("button", { name: "Final details and dancers", pressed: true })).toBeVisible();
 });
 
 test("submission lost response retains the exact operation through session recovery and comparison", async ({ page }) => {
@@ -227,7 +260,7 @@ test("submission refresh compares uncertain success, and stale or denied writes 
   await page.getByRole("button", { name: getTranslation("Entry.refresh", "en"), exact: true }).click();
   await expect(page.locator(".entry-receipts")).toContainText("receipt-1");
   await page.getByRole("button", { name: getTranslation("Entry.useReview", "en"), exact: true }).click();
-  await expect(page.getByLabel(getTranslation("Entry.confirm", "en"), { exact: true })).toBeDisabled();
+  await expect(page.getByLabel(getTranslation("Entry.confirm", "en"), { exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: getTranslation("Entry.final", "en"), exact: true }).click();
   state.stale = true; state.lose = false; await page.getByLabel(getTranslation("Entry.confirm", "en"), { exact: true }).check();
   await page.getByRole("button", { name: getTranslation("Entry.submit", "en"), exact: true }).click();
@@ -265,7 +298,7 @@ test("submission correction keeps unrelated fields locked and resubmits the fina
   await page.getByRole("button", { name: getTranslation("Entry.submit", "en"), exact: true }).click();
   await expect(page.locator(".entry-submission-receipt h4")).toBeFocused(); expect(state.commands[0].expectedReview).toBe("b".repeat(64));
   expect(state.owner.updates[0]).toEqual({ expectedRevision: 1, durationSec: 110 });
-  await expect(page.getByLabel(getTranslation("Entry.confirm", "en"), { exact: true })).toBeDisabled();
+  await expect(page.getByLabel(getTranslation("Entry.confirm", "en"), { exact: true })).toHaveCount(0);
 });
 
 test("submission language changes retain confirmation and the uncertain operation", async ({ page }, info) => {

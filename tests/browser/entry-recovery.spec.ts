@@ -102,7 +102,9 @@ test("uncertain withdrawal preserves one operation across filters and session re
   await page.getByLabel("Organizer reason", { exact: true }).fill("Lost response"); await page.getByLabel("I confirm this performance state change.").check();
   await page.getByRole("region", { name: "Withdraw performance: Recovery performance" }).getByRole("button", { name: "Withdraw performance", exact: true }).click();
   await expect(page.locator(".ui-error-summary")).toBeFocused();
-  await page.getByLabel("Performance state", { exact: true }).selectOption("withdrawn"); await expect(page.getByRole("table")).toBeVisible(); state.lose = false; state.expired = true;
+  await page.getByLabel("Performance state", { exact: true }).selectOption("withdrawn");
+  await expect(page.getByRole("table").getByRole("button", { name: "Restore performance", exact: true })).toBeVisible();
+  state.lose = false; state.expired = true;
   await page.getByRole("button", { name: "Reconcile and retry the same operation", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.getByRole("dialog").locator('input[type="password"]').fill("synthetic password");

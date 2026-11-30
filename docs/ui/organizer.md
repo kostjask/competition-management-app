@@ -32,11 +32,11 @@ and comparison never silently replaces local work. [Contract](../api/registratio
 - **Purpose / roles / route:** review the right organization/event separately; global admins; `/admin/events/:eventId/applications`.
 - **Primary action:** inspect then approve/reject/request correction where supported.
 - **Data:** registration summaries, authorized studio details, independent approval statuses, decision revision/audit and reason policy.
-- **Sections / components:** event/status filters, table/list, review detail, two explicit approval sections, contact/decision history and confirmation.
+- **Sections / components:** review type and decision filter sit with the queue. The selected review type leads the studio detail. Verification and event acceptance have their own save actions. Contact, estimates and history follow the decisions.
 - **States:** skeleton, no pending versus filtered empty, missing studio, denied, stale decision/conflict, notification failure after saved decision.
-- **Responsive / accessibility:** mobile summary list/detail page; desktop table/detail pane; row actions identify studio and decision, focus returns logically.
+- **Responsive / accessibility:** phones show the queue or the detail. The detail link focuses the studio heading, and Back restores the same filters and focuses the queue. Wide screens show the queue beside the detail. An out-of-filter selection stays open and is explained.
 - **API:** registrations GET/PATCH, studio approval PATCH and exact-pair `/review` GET; revision/reasons/history/notification contracts are in [registrations](../api/registrations.md) and [studios](../api/studios.md).
-- **Acceptance:** organization approval alone never claims event approval; backend records independent decisions and requires both approvals for representative access; canceled pending application retains studio/membership. F03/F05.
+- **Acceptance:** organization approval alone never claims event approval. A successful decision keeps the other form's draft if its server values stay the same. The backend records both decisions and requires both approvals for representative access. Canceling a pending application retains studio and membership. F03/F05.
 
 Delivered locally under P4-REVIEW; [evidence](../APPLICATION_REVIEW_VALIDATION.md).
 Filtering retains selected detail with explicit show-all recovery. Matching retries

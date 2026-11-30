@@ -1,6 +1,7 @@
 export const rosterTranslations = {
   title: { et: "Tantsijad", en: "Dancers", ru: "Танцоры" },
   entries: { et: "Kavad", en: "Entries", ru: "Номера" },
+  name: { et: "Nimi", en: "Name", ru: "Имя и фамилия" },
   firstName: { et: "Eesnimi", en: "First name", ru: "Имя" },
   lastName: { et: "Perekonnanimi", en: "Last name", ru: "Фамилия" },
   birthDate: { et: "Sünnikuupäev", en: "Birth date", ru: "Дата рождения" },
@@ -22,7 +23,7 @@ export const rosterTranslations = {
   draftsOnly: { et: "Salvestamine säilitab mustandi. Sobivust, muusikat ja esitamist kontrollitakse eraldi.", en: "Saving keeps a draft. Eligibility, music and submission are checked separately.", ru: "Сохранение оставляет черновик. Допуск, музыка и подача проверяются отдельно." },
   newEntry: { et: "Uus kava", en: "New entry", ru: "Новый номер" },
   unavailableParticipant: { et: "Arhiveeritud osaleja. Eemalda valik enne salvestamist.", en: "Archived participant. Remove the selection before saving.", ru: "Архивированный участник. Уберите выбор перед сохранением." },
-  refresh: { et: "Värskenda valikuid ja lukke", en: "Refresh options and locks", ru: "Обновить варианты и блокировки" },
+  refresh: { et: "Värskenda valikuid ja lukke", en: "Refresh options and locks", ru: "Обновить список и доступ" },
   checks: { et: "Salvestatud mustandi kontroll", en: "Saved draft checks", ru: "Проверка сохранённого черновика" },
   checksHelp: { et: "Kontroll käib salvestatud versiooni kohta. Värskenda pärast parandusi.", en: "Checks describe the saved version. Refresh after corrections.", ru: "Проверка относится к сохранённой версии. Обновите после исправлений." },
   limits: { et: "Osalejaid vähemalt {minimum}; kestus kuni {maximum} sekundit.", en: "Minimum participants: {minimum}; maximum duration: {maximum} seconds.", ru: "Минимум участников: {minimum}; длительность до {maximum} секунд." },

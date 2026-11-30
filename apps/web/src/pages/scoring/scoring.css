@@ -1,26 +1,54 @@
-/* Hallmark · shape: app screen · genre: modern-minimal · theme: Cobalt (DESIGN.md) · signature: ordered rubric and panel ledger · v2.0.0 */
-/* Hallmark · pre-emit critique: P4 H4 E4 S4 R5 V3 · weakest: V; shared organizer chrome is intentional, with an ordered rubric and explicit panel ledger as this screen's signature. */
-@import "../../features/events/design/tokens.css";
-@import "../../features/events/design/base.css";
-@import "../events/event-setup.css";
-@import "../entries/entries.css";
-.scoring-workbench { max-width: var(--container); margin-inline: auto; padding: var(--space-lg); }
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Material Studio · v2.0.0 */
+/* Hallmark · signature: named rubric versions and session panels with a source-bound impact preview. */
+@import "../performances/performance-register.css";
+.scoring-workbench .event-masthead { padding-block: var(--space-xs) var(--space-md); }
+.scoring-workbench .event-masthead p { margin: 0; }
+.scoring-task-nav, .scoring-review-bar, .scoring-section-heading { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-md); }
+.scoring-task-nav { margin-block-start: calc(-1 * var(--space-sm)); margin-block-end: var(--space-md); }
+.scoring-task-nav .ui-button { padding-inline: var(--space-xs); }
+.scoring-task-nav .ui-button:active { color: var(--color-action-hover); }
+.scoring-review-bar, .scoring-section-heading { justify-content: space-between; }
+.scoring-review-bar { border-block: 1px solid var(--color-rule-2); padding-block: var(--space-sm); margin-block-end: var(--space-lg); }
+.scoring-review-bar p, .scoring-section-heading h2 { margin: 0; }
+.scoring-ack { border: 1px solid var(--color-rule-2); background: var(--color-surface-muted); border-radius: var(--radius-control); padding: var(--space-xs) var(--space-md); }
 .scoring-layout { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--space-column); align-items: start; }
 .scoring-layout > *, .scoring-version, .scoring-editor { min-width: 0; }
 .scoring-workbench fieldset { border: 0; min-width: 0; padding: 0; margin-block: var(--space-md); }
-.scoring-workbench legend { margin-block-end: var(--space-sm); }
-.scoring-workbench summary { min-height: 44px; padding-block: var(--space-sm); cursor: pointer; }
+.scoring-workbench legend { margin-block-end: var(--space-xs); font-size: var(--text-lg); font-weight: 650; }
+.scoring-workbench details { border-inline-start: 0; border-top: 1px solid var(--color-rule-2); padding: 0; margin-block: 0; }
+.scoring-workbench summary { min-height: 2.75rem; padding-block: var(--space-sm); cursor: pointer; }
+.scoring-workbench summary :is(span, strong) { overflow-wrap: anywhere; }
+.scoring-workbench summary :is(.ui-help, .scoring-id) { display: inline; margin-inline-start: var(--space-sm); }
 .scoring-workbench details .ui-field { margin-block: var(--space-sm); }
 .scoring-workbench .entry-actions { margin-block: var(--space-md); }
-.scoring-version, .scoring-criteria > li, .scoring-settings > section, .scoring-history { padding-block: var(--space-md); border-top: 1px solid var(--color-rule-2); }
+.scoring-editor, .scoring-saved-version[open] { margin-block: var(--space-md); }
+.scoring-version, .scoring-criteria > li, .scoring-settings > section + section { padding-block: var(--space-md); border-top: 1px solid var(--color-rule-2); }
+.scoring-settings { padding: var(--space-md); background: var(--color-surface-muted); border-radius: var(--radius-panel); }
+.scoring-settings .ui-field { margin-block: var(--space-sm); }
+.scoring-panel fieldset { margin-block: 0 var(--space-sm); }
 .scoring-version li { padding-block: var(--space-sm); overflow-wrap: anywhere; }
-.scoring-version li span { display: block; font-variant-numeric: tabular-nums; }
 .scoring-version ol { padding-inline-start: var(--space-lg); }
 .scoring-criteria { list-style: none; margin: 0; padding: 0; }
-.scoring-numbers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-md); margin-block: var(--space-md); }
-.scoring-preview { border-block: 2px solid var(--color-accent); margin-block: var(--space-lg); padding-block: var(--space-lg); }
-.scoring-preview dl > div { padding-block: var(--space-sm); }
-.scoring-preview dd { margin-inline-start: 0; }
+.scoring-numbers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-sm); margin-block-end: var(--space-md); }
+.scoring-numbers .ui-field { margin: 0; }
+.scoring-languages details[open] { padding-block-end: var(--space-sm); }
+.scoring-languages textarea { min-height: 4.5rem; }
+.scoring-preview, .scoring-comparison { border: 1px solid var(--color-border-subtle); border-radius: var(--radius-panel); background: var(--color-surface-muted); margin-block: var(--space-lg); padding: var(--space-md); }
+.scoring-impact { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-lg); margin-block: var(--space-md); }
+.scoring-impact dl { margin: var(--space-xs) 0; }
+.scoring-impact dl > div { padding-block: var(--space-xs); border-top: 1px solid var(--color-rule-2); }
+.scoring-impact dt { font-weight: 650; }
+.scoring-range { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-md); margin-block: var(--space-xs); }
+.scoring-range dt { color: var(--color-ink-secondary); font-size: var(--text-sm); }
+.scoring-range dd { font-variant-numeric: tabular-nums; }
+.scoring-range dd, .scoring-impact dd { margin-inline-start: 0; }
+.scoring-records { border-block-start: 1px solid var(--color-rule-2); margin-block-start: var(--space-lg); }
+.scoring-workbench .scoring-history { border: 0; }
 .scoring-history code, .scoring-id { display: block; font: inherit; font-size: var(--text-sm); overflow-wrap: anywhere; color: var(--color-ink-2); }
 .scoring-workbench :focus-visible, .scoring-workbench [tabindex="-1"]:focus { outline: 3px solid var(--color-focus); outline-offset: 3px; }
-@media (max-width: 52rem) { .scoring-layout { grid-template-columns: minmax(0, 1fr); } .scoring-workbench { padding: var(--space-md); } }
+@media (max-width: 64rem) { .scoring-layout { grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); } }
+@media (max-width: 38rem) {
+  .scoring-numbers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .scoring-impact { grid-template-columns: minmax(0, 1fr); gap: var(--space-sm); }
+  .scoring-task-nav { column-gap: var(--space-xs); }
+}

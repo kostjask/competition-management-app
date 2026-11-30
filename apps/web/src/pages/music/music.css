@@ -1,6 +1,5 @@
-/* Hallmark · shape: app screen · genre: modern-minimal · theme: Cobalt (DESIGN.md) · signature: private version and deadline ledger · v2.0.0 */
-/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V3 · weakest: V; the current private file and acknowledgement carry operational identity. */
-/* Hallmark · finish-review: subagent · 3 findings · 3 resolved · gap: none; Playwright recaptures, own render tier not run. */
+/* Hallmark · shape: app screen · genre: modern-minimal · theme: Material Studio · v2.0.0 */
+/* Hallmark · signature: current private file, playback and upload requirements in Day and Night. */
 @import "../entries/entries.css";
 .music-workbench h1, .music-workbench h2 { overflow-wrap: break-word; min-width: 0; }
 .music-workbench form { display: grid; gap: var(--space-md); max-width: 48rem; }
@@ -11,12 +10,23 @@
 .music-policy summary:hover { color: var(--color-accent); }
 .music-policy summary:active { color: var(--color-ink); }
 .music-policy fieldset { min-width: 0; }
-.music-track { margin-block: var(--space-xl); padding: var(--space-md); border: 1px solid var(--color-rule-2); border-radius: var(--radius-card); background: var(--color-surface-muted); }
-.music-ledger { margin-block: var(--space-lg); }
-.music-ledger > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-md); padding-block: var(--space-sm); border-bottom: 1px solid var(--color-rule-2); }
+.music-track { margin-block: var(--space-md); padding-block: var(--space-md); border-block: 1px solid var(--color-rule-2); }
+.music-workbench .music-track-heading p { margin-block: 0 var(--space-2xs); }
+.music-ledger { display: flex; flex-wrap: wrap; gap: var(--space-md) var(--space-column); margin-block: var(--space-md); }
+.music-ledger dt { color: var(--color-ink-secondary); font-size: var(--text-sm); }
 .music-ledger dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .music-workbench .entry-check { min-height: 2.75rem; }
-@media (max-width: 30rem) {
-  .music-ledger > div { gap: var(--space-sm); }
-  .music-ledger > .music-wide-fact { grid-template-columns: minmax(0, 1fr); gap: var(--space-xs); }
-}
+.music-picker { display: flex; flex-wrap: wrap; gap: var(--space-sm) var(--space-md); align-items: center; }
+.music-picker label { position: relative; }
+.music-picker input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: inherit; }
+.music-picker label:focus-within { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+.music-picker label[data-disabled] { color: var(--color-ink-secondary); background: var(--color-surface-muted); cursor: not-allowed; }
+.music-picker span { min-width: 0; }
+.music-track audio { display: block; margin-block: var(--space-md); }
+.music-track form { margin-block-start: var(--space-md); }
+.music-track form > .entry-actions { margin: 0; }
+.music-correction, #music-upload-requirements { border-top: 1px solid var(--color-rule-2); padding-block-start: var(--space-md); }
+.music-correction .ui-field { margin: 0; }
+.music-progress { padding: var(--space-md); background: var(--color-surface-muted); border-radius: var(--radius-control); }
+.music-progress label, .music-progress progress { display: block; }
+.music-progress progress { margin-block: var(--space-sm); accent-color: var(--color-action); }

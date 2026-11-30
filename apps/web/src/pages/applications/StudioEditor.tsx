@@ -16,7 +16,7 @@ export function StudioEditor({ studio, revision, disabled, editable, save }: { s
   const [profileError, setProfileError] = useState<UiError | null>(null);
   const [contactError, setContactError] = useState<UiError | null>(null);
   const profileFieldError = profileError ? { ...profileError, issues: profileError.issues.map(issue => issue.path[0] === "name" ? { ...issue, path: ["studioName", ...issue.path.slice(1)] } : issue) } : null;
-  return <section className="application-section"><h3>{t("Application.profile")}</h3>
+  return <section className="application-section" aria-labelledby="studio-details"><h3 id="studio-details" tabIndex={-1}>{t("Application.profile")}</h3>
     <p>{t("Application.profileHelp")}</p>{!editable && <Alert announce={false}>{t("Application.locked")}</Alert>}
     <form noValidate onSubmit={event => { event.preventDefault(); const parsed = UpdateStudioBodySchema.safeParse({ expectedRevision: revision, name: details.studioName, country: details.country || null, city: details.city || null, directorName: details.directorName || null, directorPhone: details.directorPhone || null });
       if (!parsed.success) { setProfileError(toUiError(parsed.error)); return; } setProfileError(null); save(() => updateStudio(studio.id, parsed.data)); }}>

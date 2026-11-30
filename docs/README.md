@@ -10,6 +10,7 @@ For a large specification, locate the task/heading with `rg -n` and read that se
 | Information | Canonical owner |
 | --- | --- |
 | Repository rules / task selection | [AGENTS](../AGENTS.md); [checkpoint queue and gates](../DEVELOPMENT_PLAN.md#implementation-order) |
+| Agent skill workflows | [Skill routing and repository configuration](agents/skills.md) |
 | Product scope / audiences / exclusions | [Product scope](PRODUCT_SCOPE.md); [ADR-026](adr/026-studio-and-festival-platform.md) for the shared architecture direction |
 | Task checkboxes / prerequisites / exit criteria | Selected [roadmap](../DEVELOPMENT_PLAN.md#task-map); no parallel status list |
 | Implemented behavior / exact payloads | Source + shared Zod schemas + Prisma/migration SQL; [API resources](API.md#resource-integration) explain them |

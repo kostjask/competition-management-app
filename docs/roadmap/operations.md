@@ -164,8 +164,15 @@ for screen-by-screen decisions, control coverage and Day/Night requirements.
 4. [ ] **Organizer and studio journeys (S01/S02/S05–S13/S16/S17).** Deliver
    event discovery/setup, approvals and staff, applications and studio entries,
    then schedule, scoring setup and private results. Verify all interactions,
-   localized states and interrupted workflows in each slice. Continue with
-   application review and the studio's next-task journey.
+   localized states and interrupted workflows in each slice. Application review
+   and the returning applicant journey are implemented locally, including mobile
+   queue return, independent decision drafts and saved signup drafts. The local
+   S09–S12 redesign covers roster editing, entry search, current-file upload,
+   checkpoint submission and organizer review. S13 scheduling and scoring setup
+   have a queue-first layout, grouped rubric and panel controls, and source-bound
+   previews. S16 private results places readiness and revision selection above
+   ranks and pins finalization to the saved snapshot. Continue with S17 staff
+   and invitations. Keep human acceptance open.
 5. [ ] **Public studio and festival sites and CMS (S18–S20).** Deliver the
    visitor and editing journeys with published content and linked locale
    navigation. Keep the separate studio and festival release gates.
