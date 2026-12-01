@@ -30,13 +30,15 @@ test("browser transport never stores credentials and reports expiry without navi
   clearLegacyToken(); assert.equal(removed,true);
   let attempts = 0; let expired = 0; const onExpired = () => { expired++; };
   sessionEvents.addEventListener("expired", onExpired); t.after(() => sessionEvents.removeEventListener("expired", onExpired));
-  globalThis.fetch = async (_url, options) => {
+  globalThis.fetch = async (url, options) => {
     attempts++; assert.equal(options?.credentials,"include");
     assert.equal(new Headers(options?.headers).get("Authorization"),null);
     assert.equal(new Headers(options?.headers).get("X-CSRF-Protection"),"1");
-    assert.equal(new Headers(options?.headers).get("X-Session-Transport"),"cookie");
+    assert.equal(new Headers(options?.headers).get("X-Session-Transport"), String(url).endsWith("/auth/login") ? "cookie" : null);
     return new Response("{}",{status:401});
   };
   await assert.rejects(apiClient.post("/auth/login", { email:"synthetic@example.invalid", password:"wrong" }), error => error instanceof ApiError && error.statusCode === 401);
-  assert.equal(expired,1); assert.equal(attempts,1);
+  assert.equal(expired,0); assert.equal(attempts,1);
+  await assert.rejects(apiClient.post("/invitations/fixture/revoke", { expiresAt:"2027-01-01T00:00:00.000Z" }), error => error instanceof ApiError && error.statusCode === 401);
+  assert.equal(expired,1); assert.equal(attempts,2);
 });

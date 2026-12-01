@@ -53,8 +53,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
     return () => { active = false; sessionEvents.removeEventListener("expired", expired); otherTabs?.close(); channel.current = null; };
   }, [loadUser]);
-  const login = useCallback(async (data: LoginData) => {
-    if (current.current && sessionExpired && data.email.trim().toLowerCase() !== current.current.email) throw new ApiError(403, "Account mismatch", undefined, "FORBIDDEN", "permissionDenied");
+  const login = useCallback(async (data: LoginData, options?: { switchAccount: boolean }) => {
+    if (current.current && sessionExpired && !options?.switchAccount && data.email.trim().toLowerCase() !== current.current.email) throw new ApiError(403, "Account mismatch", undefined, "FORBIDDEN", "permissionDenied");
     setLoading(true); setError(null);
     try { await loginApi(data); await loadUser(); channel.current?.postMessage("changed"); }
     catch (err: unknown) { setError(toUiError(err)); throw err; }

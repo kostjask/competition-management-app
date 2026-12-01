@@ -61,6 +61,28 @@ Save calculation or Review finalization. Open finalization shows the saved
 revision, timestamp, group count and complete scoring above that revision's
 ranks. Recovery actions sit with the server response they resolve.
 
+Event staff leads with access assignments. The invitation form sits alongside
+the assignment table on desktop and follows the assignment list on phones.
+Pending invitations and history have separate sections. Revoke and remove
+confirm the person, event and role. All invitations links back to event
+staff. The acceptance page keeps the invited email, event and role visible
+through account switching and offers the assigned workspace after verification.
+
+The public studio has a warm paper palette, clay actions and serif headings.
+The homepage leads to Find a class and shows a published studio photo when
+available. Its timetable preview uses published class names, times and
+locations. The full timetable groups slots by weekday and links back to each
+class. Joining puts the studio's published contact details beside its guidance.
+Public studio pages follow the device's Day or Night preference through CSS.
+
+The festival portal leads with current and upcoming editions and gives past
+and undated editions their own lists. The edition overview puts dates, venue,
+registration and rules ahead of artwork on phones. One navigation connects
+the edition's sections. Registration shows the approved action and the
+published organizer contacts. The results archive lists each document with
+its edition, date and language. The public festival follows the device's Day
+or Night preference and uses the published edition accent in both modes.
+
 ### Previous implementation
 
 On 2026-11-25 the user chose Material Studio as the base with parts of

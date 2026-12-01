@@ -93,6 +93,8 @@ builder, microservices or organizer tenancy. Preserve all existing task IDs.
   Delivered as a separate React/Node render build and opt-in loopback entry with
   published-only content, actual timetable/class links, ET/EN/RU/readable HTML,
   fallback/canonical/hreflang/live sitemap and no-script responsive navigation.
+  The local P9 redesign leads with class discovery, links each scheduled class
+  to its timetable slot and gives joining contact details their own section.
   [Evidence and limitations](../PUBLIC_SITES_VALIDATION.md) separate local delivery
   from production integration, approved material and human/hosted acceptance.
 - [x] P4-PUBLIC-PAGES (2026-11-17, local consumer): after model/editor, deliver festival landing/upcoming/past
@@ -108,6 +110,9 @@ builder, microservices or organizer tenancy. Preserve all existing task IDs.
   calculated results retain P7-PUBLISH gates.
   Delivered published portal/festival/edition indexes, canonical dates/venue,
   rules/judges, attributed historical links and truthful external/contact handoff.
+  The local P9 redesign puts edition lists first and shows the server's current
+  registration decision beside the edition facts. The public portal uses the
+  published accent and follows the device appearance through CSS.
   Current policy/rights/withdrawal checks are shared with JSON. Contact remains
   visible during an available external action. No new internal registration or
   calculated results claim. The existing S20 CMS is the owning organizer UI.

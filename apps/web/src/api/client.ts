@@ -61,7 +61,7 @@ async function request(
 
     // Handle authentication errors
     if (response.status === 401) {
-      sessionEvents.dispatchEvent(new Event("expired"));
+      if (endpoint !== "/auth/login") sessionEvents.dispatchEvent(new Event("expired"));
       throw new ApiError(401, "Unauthorized", undefined, "UNAUTHORIZED", "authenticationRequired");
     }
 

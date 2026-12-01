@@ -1,0 +1,17 @@
+/* Hallmark · shape: app screen · Material Studio · signature: invitation identity and event scope · v2.0.0 */
+/* Hallmark · critique: keep the invited account, role and event visible through sign-in, acceptance and recovery. */
+.invitation-sheet { max-width: 34rem; }
+.invitation-facts { margin-block: 1.25rem; padding: 1rem; border-radius: var(--radius-control); background: var(--color-surface-muted); }
+.invitation-facts > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: .75rem; }
+.invitation-facts > div + div { margin-top: .75rem; }
+.invitation-facts dt { color: var(--color-ink-secondary); }
+.invitation-facts dd { font-weight: 650; }
+.invitation-next { display: grid; gap: .875rem; justify-items: start; }
+.invitation-next > :is(form, .invitation-sign-in) { width: 100%; }
+.invitation-sign-in .invitation-help-link { margin-top: .75rem; }
+.invitation-next form > p:first-of-type { margin-block: .5rem 1rem; }
+.invitation-next > :is(.ui-alert, .ui-state) { width: 100%; margin-block: 0; }
+.invitation-next .ui-button[aria-busy="true"]:disabled { cursor: progress; }
+.invitation-help-link { display: inline-flex; min-height: 2.75rem; align-items: center; }
+.invitation-help-link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+.invitation-help-link:active { color: var(--color-action-hover); }

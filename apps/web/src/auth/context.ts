@@ -10,7 +10,7 @@ export interface AuthContextValue {
   loading: boolean;
   error: UiError | null;
   sessionExpired: boolean;
-  login: (data: LoginData) => Promise<void>;
+  login: (data: LoginData, options?: { switchAccount: boolean }) => Promise<void>;
   register: (data: RegisterData) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;

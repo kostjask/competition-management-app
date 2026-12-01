@@ -2,8 +2,14 @@ import { useEffect, useRef } from "react";
 import { useTranslation } from "../../i18n/useTranslation";
 import { Button } from "../../components/ui/Foundation";
 
-export function StaffConfirmation({ kind, target, busy, onCancel, onConfirm }: {
-  kind: "remove" | "revoke"; target: string; busy: boolean; onCancel: () => void; onConfirm: () => void;
+export function StaffConfirmation({ kind, event, person, role, busy, onCancel, onConfirm }: {
+  kind: "remove" | "revoke";
+  event: string;
+  person: string;
+  role: string;
+  busy: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
 }) {
   const { t } = useTranslation();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -14,7 +20,7 @@ export function StaffConfirmation({ kind, target, busy, onCancel, onConfirm }: {
     return () => element?.close();
   }, []);
   return <dialog ref={dialog} aria-labelledby="staff-confirm-title" aria-describedby="staff-confirm-target staff-confirm-effect"
-    className="m-auto w-[calc(100%_-_2rem)] max-w-lg rounded-xl border border-border-subtle p-5 backdrop:bg-slate-900/50"
+    className="staff-confirmation ui-panel"
     onCancel={event => { event.preventDefault(); if (!busy) onCancel(); }}
     onKeyDown={event => {
       if (event.key !== "Tab") return;
@@ -25,7 +31,11 @@ export function StaffConfirmation({ kind, target, busy, onCancel, onConfirm }: {
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     }}>
     <h2 id="staff-confirm-title" className="text-xl font-semibold">{t(kind === "remove" ? "Staff.remove" : "Flow.revoke")}</h2>
-    <p id="staff-confirm-target" className="my-4 [overflow-wrap:anywhere]">{target}</p>
+    <div id="staff-confirm-target" className="my-4 [overflow-wrap:anywhere]">
+      <p className="font-semibold">{person}</p>
+      <p>{event}</p>
+      <p>{role}</p>
+    </div>
     <p id="staff-confirm-effect">{t(kind === "remove" ? "Staff.removeEffect" : "Staff.revokeEffect")}</p>
     <div className="mt-5 flex flex-wrap gap-3">
       <button ref={cancel} type="button" className="ui-button ui-button-secondary" disabled={busy} onClick={onCancel}>{t("Staff.cancel")}</button>

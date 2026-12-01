@@ -1,6 +1,6 @@
 # Development checkpoint
 
-Updated: 2026-11-30. This file owns current priority, state summary and release
+Updated: 2026-12-01. This file owns current priority, state summary and release
 gates. [Product scope](docs/PRODUCT_SCOPE.md) owns audiences/features; roadmaps own
 task checkboxes. [The map](docs/README.md) routes selected work to its docs/source.
 
@@ -98,9 +98,68 @@ sign-in recovery and exact retry after a lost response. The rendered review
 confirmed single-line ranking headers at 320 px. The shared Russian event rail
 can still wrap its Live console label on desktop.
 
-**Next action.** Redesign S17 event staff and invitations. Lead with the
-event-specific staff view and verify invitation acceptance, account switching,
-resend or renewal, revocation and assignment removal. Follow the
+S17 event staff and invitations are redesigned locally. Assignments lead the
+event view, pending invitations and history have separate sections, and All
+invitations links back to event staff. Revoke and remove confirm the named
+person, event and role. Status refresh preserves inputs and acknowledged
+changes. Existing invitees can sign in to the intended account inline and
+accept explicitly. The event workspace opens after profile verification.
+New invitees with another account signed in can use the email link in a private
+window. Human acceptance and hosted mail verification remain open.
+
+All 109 Chromium checks passed for staff, invitations, onboarding, sign-in
+and role navigation. A 16-case follow-up passed after keeping the mobile
+event-menu chevron beside the current section. Staff coverage spans ET/EN/RU,
+Day and Night and 320–1920 px. Playwright captures confirmed the revised
+labels and layout. Hallmark and Impeccable source checks passed. Workspace
+tests, typecheck, lint, build and Prisma generation, validation and format
+checks passed. Documentation checks passed with ignored Hallmark scratch
+files excluded. The target recheck matched local main at `6ac0c66` and found
+no open PRs.
+
+S18 public studio discovery and joining are redesigned locally. Find a class
+leads the homepage. Scheduled classes link to their timetable slot, and
+Joining puts published email, phone and social links beside the studio's
+guidance. The timetable groups sessions by weekday and leads to joining.
+The homepage uses a published photo when available and shows published
+timetable details. Day and Night follow the device preference without scripts.
+Director approval of public content and WEB-STUDIO release evidence remain open.
+
+All 61 public-page Chromium checks passed with JavaScript disabled. Studio
+coverage includes ET/EN/RU, both device appearances, 320–1920 px, class and
+teacher links, joining contacts, sparse publication and language changes.
+The rendered review confirmed the Russian navigation fits at 320 px.
+Workspace tests, typecheck, lint, build and Prisma generation, validation
+and format checks passed. The full disposable PostgreSQL baseline passed,
+including the published homepage photo and immediate media withdrawal.
+Hallmark source checks and Impeccable passed. Playwright supplied the visual
+captures. Documentation checks passed with ignored Hallmark scratch files
+excluded. The target recheck matched local main at `6ac0c66` and found no open
+PRs.
+
+S19 festival discovery and edition handoff are redesigned locally. Upcoming,
+past and undated editions appear once in their respective lists. Edition
+overviews show dates, venue and the registration decision before artwork
+on phones. A shared edition menu links to rules, judges, registration,
+archived results and contact. The published registration decision governs
+the external action. A changed policy suppresses the action and superseded
+rules. Results records name their edition, date and document language.
+Festival Day and Night follow the device preference without scripts.
+Director approval and hosted WEB-FESTIVAL checks remain open.
+
+All 90 public-page Chromium checks passed with JavaScript disabled. They
+cover ET/EN/RU, both device appearances, 320–1920 px, scoped edition
+navigation, artwork, the approved and retired handoff, changed policy and
+archive-only results. Workspace tests, typecheck, lint, build and Prisma
+generation, validation and format checks passed. The full disposable
+PostgreSQL baseline passed, including live publication and expired handoff
+checks. Hallmark source checks and Impeccable passed. The independent visual
+review used Playwright recaptures. Documentation checks passed with ignored
+Hallmark scratch files excluded. The target recheck matched local main at
+`6ac0c66` and found no open PRs.
+
+**Next action.** Redesign S20 content administration, starting with the
+studio and festival draft, preview and publication journeys. Continue step 5 of the
 [redesign queue](docs/roadmap/operations.md#app-redesign-delivery-order).
 Current-session sign-out remains an ADR decision.
 
@@ -108,8 +167,7 @@ Local sign-in returned HTTP 500 while the development PostgreSQL service was
 down. Starting Docker Desktop restored the existing database. Verified API
 health and real organizer sign-in through the local Vite preview. Two focused
 UX runs passed 50 and 63 Chromium scenarios across the current workflows.
-The redesign remains open. Target main matches local main at `1f852e6`, and
-the GitHub open-PR query returned none.
+That earlier validation used main at `1f852e6`.
 
 Earlier Material Studio and Backstage rollout evidence covered all 490 Chromium scenarios
 across the broad run and a focused rerun. The broad run passed 475 cases. The
@@ -471,7 +529,7 @@ complete by the replan. Select the first actionable unchecked task by default.
 | 8 | P6-LIVE-MODEL/P6-SCHEDULE with S13 and P6-SCORING-MODEL/TEMPLATES — complete locally | ADR-030/004 queues, exact scoring and organizer rubric/panel setup pass full local checks |
 | 9 | P6-JUDGE/S15 and judge-side P6-RECOVERY — complete locally | Own exact rubric and acknowledged scoring; ADR-031 owns read-first recovery |
 | 10 | P6-MODERATOR/S14 — complete locally | Scoped queue and frozen-panel counts, acknowledged controls and reasoned exceptions |
-| 11 | P9-UI-REDESIGN — active | S09–S13, scoring setup and S16 private results are implemented locally. Continue with S17 staff and invitations through the [redesign queue](docs/roadmap/operations.md#app-redesign-delivery-order). |
+| 11 | P9-UI-REDESIGN — active | S09–S13, scoring setup, S16 private results, S17 staff and S18–S19 public discovery are implemented locally. Continue with S20 content administration through the [redesign queue](docs/roadmap/operations.md#app-redesign-delivery-order). |
 | 12 | P7-CALCULATE and private S16 finalization — complete locally | ADR-032 consumes frozen submitted sheets and finalizes one reviewed revision with atomic event state. |
 | 13 | P6-RECOVERY — local preparation delivered, venue acceptance open | Rehearse F07–F09 on the intended devices and network before M5 acceptance. |
 | 14 | P7-PUBLISH / P7-EXPORT — deferred | The user requested private results. Confirm a public projection, correction policy and release scope before resuming. |

@@ -16,9 +16,10 @@ async function localeSetup(page: Page, locale: Locale, width = 390) {
 type PlainKey = { [K in TranslationKey]: TranslationArgs<K> extends [] ? K : never }[TranslationKey];
 const label = (key: PlainKey, locale: Locale) => getTranslation(key, locale);
 
-for (const locale of ["et", "en", "ru"] as const) for (const width of [320, 390, 768, 1440]) {
-  test(`${locale} S17 staff states and safe confirmation at ${width}px`, async ({ page }, info) => {
+for (const locale of ["et", "en", "ru"] as const) for (const width of [320, 390, 768, 1440, 1920]) for (const mode of ["day", "night"] as const) {
+  test(`${locale} S17 staff states and safe confirmation at ${width}px in ${mode}`, async ({ page }, info) => {
     await localeSetup(page, locale, width); let removals = 0;
+    await page.addInitScript(value => localStorage.setItem("workspace-appearance", value), mode);
     await page.route("**/api/v1/**", route => {
       if (route.request().url().endsWith("/remove")) { removals++; return route.fulfill({ status: 204 }); }
       return route.fulfill({ json: route.request().url().endsWith("/auth/profile") ? user() : overview() });
@@ -27,6 +28,11 @@ for (const locale of ["et", "en", "ru"] as const) for (const width of [320, 390,
     await expect(page.getByRole("heading", { name: label("Staff.title", locale), exact: true })).toBeFocused();
     await expect(page).toHaveTitle(new RegExp(label("Staff.title", locale)));
     await expect(page.getByRole("heading", { name: "Synthetic event", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: label("Staff.allInvitations", locale), exact: true })).toHaveAttribute("href", "/app/admin/invitations");
+    if (width === 320) {
+      await page.getByRole("link", { name: label("Flow.invite", locale), exact: true }).click();
+      await expect(page.locator("#staff-invite")).toBeFocused();
+    }
     for (const key of ["Staff.active", "Staff.removedStatus", "Staff.accountUnavailable", "Staff.judgeMissing", "Flow.pending", "Flow.acceptedStatus", "Flow.expired", "Flow.revoked", "Flow.superseded"] as const) await expect(page.getByText(label(key, locale), { exact: true }).filter({ visible: true })).toBeVisible();
     await page.getByLabel(label("Shell.email", locale), { exact: true }).fill("preserved@example.invalid");
     const remove = page.getByRole("button", { name: getTranslation("Staff.removeNamed", locale, { name: "Synthetic staff 0" }) });

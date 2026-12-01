@@ -1,0 +1,202 @@
+/* Hallmark · festival public site · editorial · hero: Banner · signature: published edition dates and artwork · v2.0.0 */
+/* Hallmark · critique: one edition list, a registration decision beside the facts, and records scoped to the edition. */
+:root {
+  --festival-paper: #f7f7fa;
+  --festival-panel: #eceef5;
+  --festival-notice: #f0eee7;
+  --festival-ink: #1d2030;
+  --festival-muted: #51566c;
+  --festival-rule: #c9cdda;
+  --festival-night-cobalt: #c1ccff;
+  --festival-night-cobalt-hover: #dce2ff;
+  --festival-night-forest: #a7dbb2;
+  --festival-night-forest-hover: #c7edce;
+  --festival-night-brick: #ffbea9;
+  --festival-night-brick-hover: #ffdacb;
+  --festival-night-action-ink: #20212b;
+}
+
+html[data-surface="festival"] {
+  color-scheme: light;
+  --color-paper: var(--festival-paper);
+  --color-paper-2: var(--festival-panel);
+  --color-paper-3: var(--festival-notice);
+  --color-ink: var(--festival-ink);
+  --color-muted: var(--festival-muted);
+  --color-rule-2: var(--festival-rule);
+  --radius-control: 0.5rem;
+  --radius-card: 0.5rem;
+  --text-display: clamp(2.3rem, 6vw, 5.4rem);
+  --text-section: clamp(1.5rem, 3vw, 2.45rem);
+  --festival-inset: clamp(var(--space-md), 4vw, var(--space-xl));
+  --festival-section: clamp(var(--space-lg), 5vw, var(--space-2xl));
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    --festival-paper: #191b25;
+    --festival-panel: #252937;
+    --festival-notice: #363129;
+    --festival-ink: #f4f3fc;
+    --festival-muted: #c8c8d7;
+    --festival-rule: #545a70;
+  }
+  html[data-surface="festival"] { color-scheme: dark; }
+  [data-surface="festival"] body[data-brand] {
+    --color-accent: var(--festival-night-cobalt);
+    --color-accent-deep: var(--festival-night-cobalt-hover);
+    --color-accent-ink: var(--festival-night-action-ink);
+    --color-focus: var(--color-accent);
+    --color-control: var(--color-accent);
+  }
+  [data-surface="festival"] body[data-brand="forest"] {
+    --color-accent: var(--festival-night-forest);
+    --color-accent-deep: var(--festival-night-forest-hover);
+  }
+  [data-surface="festival"] body[data-brand="brick"] {
+    --color-accent: var(--festival-night-brick);
+    --color-accent-deep: var(--festival-night-brick-hover);
+  }
+}
+
+[data-surface="festival"] .masthead {
+  column-gap: var(--space-md);
+  row-gap: 0;
+  padding-block: var(--space-xs);
+  border-block-end: 1px solid var(--color-rule-2);
+}
+[data-surface="festival"] .masthead > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+[data-surface="festival"] .languages { width: auto; gap: var(--space-2xs); }
+[data-surface="festival"] .languages [aria-current] { font-weight: 650; }
+[data-surface="festival"] .primary { border-radius: var(--radius-control); font-weight: 650; }
+[data-surface="festival"] .primary:active { background: var(--color-accent-deep); }
+.festival-edition-nav a:focus-visible, .festival-text-link:focus-visible { outline-offset: 3px; }
+
+.festival-heading {
+  display: grid;
+  gap: var(--gap-columns);
+  align-items: center;
+  padding-block: var(--festival-section) var(--space-lg);
+}
+.festival-heading-copy {
+  display: grid;
+  min-width: 0;
+  align-content: center;
+  justify-items: start;
+  gap: var(--space-md);
+}
+.festival-heading-copy h1 { min-width: 0; overflow-wrap: break-word; text-wrap: balance; }
+.festival-heading-copy .prose { color: var(--color-muted); font-size: var(--text-lead); }
+.festival-index-artwork, .opening-artwork { min-width: 0; margin: 0; }
+.festival-index-artwork img, .opening-artwork img {
+  width: 100%;
+  max-height: 28rem;
+  object-position: center;
+  border-radius: var(--radius-control);
+}
+
+[data-surface="festival"] main > .festival-period { margin-block: 0 var(--festival-section); }
+.festival-period h2 {
+  margin: 0;
+  max-width: none;
+  padding-block: var(--space-md);
+  border-block-start: 2px solid var(--color-control);
+}
+.festival-period:first-of-type .edition-list { background: var(--color-paper-2); }
+.edition-list li { padding-inline: var(--space-md); }
+.edition-list a {
+  font-weight: 650;
+  font-size: var(--text-xl);
+}
+.festival-row-date, .festival-fact-detail, .festival-empty { color: var(--color-muted); }
+.festival-row-date { font-variant-numeric: tabular-nums; }
+.festival-families .festival-list > li { border-block-start: 1px solid var(--color-rule-2); }
+.festival-families .festival-list > li { padding-block: 0 var(--space-sm); }
+.festival-index-links {
+  display: grid;
+  align-items: start;
+  gap: var(--space-lg) var(--gap-columns);
+}
+.festival-index-links .festival-contact { max-width: 42rem; }
+.festival-families h2 { margin-block-end: var(--space-sm); }
+.festival-families .festival-list, .edition-list, .festival-results { margin: 0; }
+.festival-text-link, .edition-list a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  max-width: 100%;
+  font-weight: 650;
+}
+
+.festival-edition-opening {
+  display: grid;
+  gap: var(--gap-columns);
+  align-items: center;
+  margin-block-start: var(--space-md);
+  padding: var(--festival-inset);
+  border-radius: var(--radius-card);
+  background: var(--color-paper-2);
+}
+.festival-edition-opening h1 { max-width: none; }
+.festival-facts { width: 100%; margin: 0; }
+.festival-facts > div {
+  display: grid;
+  gap: var(--space-2xs) var(--space-md);
+  padding-block: var(--space-xs);
+  border-block-start: 1px solid var(--color-rule-2);
+}
+.festival-facts dt { font-weight: 650; }
+.festival-facts dd, .festival-result-details dd { min-width: 0; overflow-wrap: anywhere; }
+.festival-fact-detail { font-size: var(--text-sm); }
+.festival-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-lg); }
+.festival-edition-nav { margin-block: var(--space-md) var(--space-lg); }
+.festival-edition-opening .festival-edition-nav { margin: 0; }
+.festival-edition-nav a { white-space: normal; border-radius: var(--radius-control); padding-inline: var(--space-xs); }
+.festival-edition-nav a[aria-current] { font-weight: 650; text-decoration: underline; }
+.festival-detail-heading h1 { font-size: var(--text-display-s); }
+.festival-detail-heading .festival-heading-copy { gap: var(--space-xs); }
+.festival-edition-intro { margin-block: var(--space-lg); }
+.festival-rule .prose + .prose { margin-block-start: var(--space-md); }
+.festival-policy { border: 1px solid var(--color-rule-2); margin: 0; }
+.festival-registration { display: grid; align-items: start; gap: var(--gap-columns); }
+.festival-handoff { display: grid; gap: var(--space-md); justify-items: start; }
+.festival-handoff h2, .festival-contact h2 { margin: 0; }
+.festival-contact { padding: var(--festival-inset); background: var(--color-paper-2); border-radius: var(--radius-card); }
+.festival-contact address { display: flex; flex-wrap: wrap; gap: 0 var(--space-lg); }
+.festival-contact address p { min-width: 0; overflow-wrap: anywhere; padding-block: var(--space-sm) 0; }
+.festival-contact .link-list { margin-block: var(--space-xs) 0; }
+.festival-result-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs) var(--space-lg);
+  margin-block: var(--space-xs) 0;
+}
+.festival-result-details > div { min-width: 0; }
+.festival-result-details dt { font-size: var(--text-sm); }
+
+[data-surface="festival"] footer { margin-block-start: var(--festival-section); }
+[data-surface="festival"] .footer-name { font-size: var(--text-xl); margin: 0; }
+
+@media (max-width: 37rem) {
+  .festival-edition-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2xs); }
+  .festival-edition-nav a { padding-inline: var(--space-2xs); justify-content: center; }
+  [data-surface="festival"] .masthead > a:not(.wordmark) { margin-inline-start: auto; }
+}
+@media (max-width: 26rem) {
+  .festival-edition-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 45rem) {
+  .festival-heading:has(.festival-index-artwork), .festival-edition-opening--artwork {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+  .festival-edition-opening--artwork .opening-artwork { grid-column: 2; grid-row: 1; }
+  .festival-edition-opening--artwork .festival-edition-nav { grid-column: 1 / -1; }
+  .festival-index-links:has(.festival-families) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .festival-facts > div { grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr); }
+  .festival-registration { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+}

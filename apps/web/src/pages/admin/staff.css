@@ -1,0 +1,66 @@
+/* Hallmark · shape: app screen · Material Studio · signature: event access ledger · v2.0.0 */
+/* Hallmark · critique: keep assignments, pending invitations and history distinct, with destructive actions confirmed against a named target. */
+.staff-workspace {
+  container: staff / inline-size;
+  max-width: 76rem;
+  min-width: 0;
+  margin-inline: auto;
+  padding: clamp(1rem, 2.5vw, 2rem);
+  overflow-wrap: anywhere;
+}
+.staff-header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: .75rem 1rem; padding-bottom: 1rem; border-bottom: 1px solid var(--color-border-subtle); }
+.staff-header h1 { min-width: 0; overflow-wrap: break-word; text-wrap: balance; font-size: 1.875rem; font-weight: 700; }
+.staff-header .staff-event-name { margin-top: .25rem; font-size: 1.125rem; color: var(--color-ink-secondary); }
+.staff-header-actions, .staff-row-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .5rem; }
+.staff-status { margin-block: .75rem 1.5rem; }
+.staff-status > :first-child { margin-block-start: 0; }
+.staff-grid { display: grid; gap: 1.5rem; align-items: start; }
+.staff-grid > * { min-width: 0; }
+.staff-grid h2 { font-size: 1.25rem; font-weight: 650; margin-bottom: .5rem; }
+.staff-secondary, .staff-empty { color: var(--color-ink-secondary); }
+.staff-empty { border-block: 1px solid var(--color-border-subtle); padding-block: .75rem; }
+.staff-invite { scroll-margin-block: 1rem; }
+.staff-invite fieldset, .staff-invite-choices { display: grid; min-width: 0; gap: .75rem; }
+.staff-invite .ui-field { margin: 0; }
+.staff-invite fieldset { margin-top: .875rem; }
+.staff-invite fieldset > .ui-button { justify-self: start; }
+.staff-people, .staff-invitation-list { border-block-start: 1px solid var(--color-border-subtle); }
+.staff-people > li, .staff-invitation-list > li { display: grid; gap: .5rem; align-items: start; padding-block: .75rem; border-bottom: 1px solid var(--color-border-subtle); }
+.staff-people > li, .staff-invitation-list > li > * { min-width: 0; }
+.staff-people h3, .staff-invitation-list h3 { font-weight: 650; }
+.staff-people > li > .ui-button { justify-self: start; }
+.staff-destructive:not(:disabled) { color: var(--color-danger); }
+.staff-invitation-status p { margin-top: .375rem; }
+.staff-history { margin-top: 1.5rem; }
+.staff-event-link { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--color-action); text-decoration: underline; text-underline-offset: .15em; }
+.staff-event-link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+.staff-event-link:active { color: var(--color-action-hover); }
+.staff-table { display: none; width: 100%; text-align: start; }
+.staff-table :is(th, td) { padding: .625rem .5rem; text-align: start; vertical-align: top; border-bottom: 1px solid var(--color-border-subtle); }
+.staff-table thead { background: var(--color-surface-muted); }
+.staff-table thead th { font-size: .875rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.staff-table tbody th { font-weight: 400; }
+.staff-table td:nth-child(2) { white-space: nowrap; }
+.staff-table td:last-child { text-align: end; }
+.staff-table td:last-child .ui-button { padding-inline: .5rem; white-space: nowrap; }
+.staff-confirmation { width: min(32rem, calc(100% - 2rem)); border-radius: var(--radius-panel); }
+.staff-confirmation::backdrop { background: var(--color-overlay); }
+
+@container staff (min-width: 32rem) {
+  .staff-invitation-list > li { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 1rem; }
+  .staff-row-actions { grid-column: 1 / -1; }
+  .staff-invite-choices { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+@container staff (min-width: 40rem) {
+  .staff-table { display: table; }
+  .staff-people { display: none; }
+}
+@container staff (min-width: 59rem) {
+  .staff-grid { grid-template-columns: minmax(0, 1fr) minmax(17rem, 21rem); grid-template-areas: "assignments form" "invitations form"; }
+  .staff-grid--global { grid-template-areas: "invitations form"; }
+  .staff-assignments { grid-area: assignments; }
+  .staff-invite { grid-area: form; }
+  .staff-invitations { grid-area: invitations; }
+  .staff-header .staff-invite-jump { display: none; }
+  .staff-grid .staff-invite-choices { grid-template-columns: minmax(0, 1fr); }
+}

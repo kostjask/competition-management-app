@@ -31,8 +31,9 @@ function fixture(locale = 'et', kind = 'STUDIO_SITE', fallback = false) {
 }
 function portal(locale='et', fallback=false) {
   const content=fixture(locale,'FESTIVAL_PORTAL',fallback);
+  const edition=fixture(locale,'FESTIVAL_EDITION',fallback);
   return CmsPublicPortalSchema.parse({content,festivals:[{slug:'dance-express',name:'Dance Express',summary:null}],editions:[
-    {festivalSlug:'dance-express',editionSlug:'2026',title:content.fields[0].value,revisionId:ids.revision,startsOn:'2026-11-17',endsOn:'2026-11-18',period:'upcoming'},
+    {festivalSlug:'dance-express',editionSlug:'2026',title:edition.fields[0].value,revisionId:ids.revision,startsOn:'2026-11-17',endsOn:'2026-11-18',period:'upcoming'},
     {festivalSlug:'dance-express',editionSlug:'2025',title:{text:'Dance Express 2025',lang:'et',fallback:locale!=='et'},revisionId:ids.revision,startsOn:'2025-11-17',endsOn:'2025-11-18',period:'past'},
   ]});
 }

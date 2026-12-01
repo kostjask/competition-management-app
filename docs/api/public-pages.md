@@ -58,24 +58,34 @@ this is local integration, not production ingress or release approval.
 Studio pages render about, public teacher profiles, classes/teacher links,
 public timetable with weekday/local times/IANA zone/validity, joining, contact,
 approved photos and social links. Direct fragments use document-local identities.
-Homepage facts come from actual published timetable rows; no fake availability,
-booking, enquiry storage or student data is introduced. Empty sections explicitly
-say that information is not published.
+The homepage leads to classes when published and uses the first eligible
+published photo when available. Timetable previews use the first three
+published rows in weekday and start-time order. Each scheduled class links to
+its first published timeslot. The timetable groups slots by weekday, links
+back to the matching classes and leads to joining information. The studio
+footer links to About, Photos, Contact and the festival site. Studio pages
+follow the device color preference through CSS. Empty pages name the missing
+published information.
 
 Festival pages render published portal/festival summaries and stable edition
-indexes grouped into upcoming/current, past and undated editions. Linked dates
-use current Event facts and its time zone. Unlinked edition calendar dates are
+indexes grouped once into upcoming/current, past and undated editions.
+The edition overview leads with dates, venue and the registration decision.
+One edition menu links to its rules, judges, registration, results archive and
+contact. Linked dates use current Event facts and its time zone. Unlinked edition calendar dates are
 compared with the current Europe/Tallinn calendar date; an edition remains
 current through its end date. Absent dates stay undated. Rules/judges, canonical
 location/deadline, reviewed historical result links with edition/date/language,
-and contact are readable outside artwork. Palette choices remain the shared
-contrast-checked cobalt/forest/brick pairs.
+and contact are readable outside artwork. The published cobalt, forest or brick
+accent has Day and Night variants. Festival pages follow the device preference
+through CSS.
 
 Registration uses only the published projection's currently available reviewed
-external action or truthful contact fallback. Contact remains visible when an
-external action is active. Changed canonical policy suppresses rules/external
-handoff until reviewed again. No unfinished internal application or calculated
-results workflow is advertised. Content never grants an account or permission.
+external action or truthful contact fallback. Published organizer contacts
+remain visible when an external action is active. Changed canonical policy
+suppresses rules and the external handoff until reviewed again. A missing
+online link or missing organizer contacts has its own message. Internal
+applications and calculated results retain their separate release gates.
+Content never grants an account or permission.
 
 All three locale projections for one page are read in one transaction. Explicit
 language links preserve the section and festival/edition. Authored blocks carry
@@ -84,7 +94,8 @@ automatically translated. Fully source-language fallback pages canonicalize to
 that source route. Mixed pages keep the requested canonical, with actual-language
 search/social text. Hreflang contains only variants whose included nonidentity
 prose, metadata, image alternatives and links are actually authored in that
-language. `/sitemap.xml` includes only those current published variants; private
+language. Studio home metadata counts the displayed lead photo; the gallery
+accounts for each rendered photo. `/sitemap.xml` includes only those current published variants; private
 previews, withdrawn editions and fallback duplicates are excluded. `/robots.txt`
 advertises that surface's configured sitemap. There is no cached HTML fallback.
 
