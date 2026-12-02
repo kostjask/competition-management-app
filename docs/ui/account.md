@@ -39,18 +39,18 @@ private event endpoints or silently move existing auth/application URLs.
 - **Sections / components:** context/title, semantic form, instructions, show-password button, linked errors, progress/success, recovery/contact links; verification has a deliberate Continue action.
 - **States:** submitting, check-email, missing/expired/used token, wrong account, unverified/inactive account, throttled request, delivery failure and safe resend/address-correction path after contracts exist.
 - **Responsive / accessibility:** single readable form column on every device; optional secondary introduction on desktop; password manager/autocomplete/paste, keyboard submit, focus error summary.
-- **API:** auth register/login/verify-email, resend/correct-email/reset and owner onboarding context are implemented under ADR-011/017. Logout atomically revokes all account sessions under ADR-016 and clears the browser cookie.
+- **API:** auth register/login/verify-email, resend/correct-email/reset and owner onboarding context are implemented under ADR-011/017. Sign out ends the browser session. **Sign out everywhere** revokes all sessions for the account under ADR-033.
 - **Acceptance:** no staff self-selection, no false sent/session claim, selected task/language survives defined recovery, wrong-account links cannot grant access. F01/F06.
 
 ## S04 — Profile
 
 - **Purpose / roles / route:** understand own identity/access; any authenticated user at `/auth/profile`.
-- **Primary action:** inspect identity and event-scoped assignments; explicitly save or clear account/email language.
-- **Data:** own profile DTO and agreed locale preference contract.
+- **Primary action:** inspect identity and event-scoped assignments. Save or clear account/email language and the event date format.
+- **Data:** own profile DTO and account preferences.
 - **Sections / components:** identity, localized joined date, role/event list, account recovery/help; global scope explicitly labeled rather than “No event.”
 - **States:** loading, retryable unavailable, legitimate no roles with event browsing and truthful application-unavailable feedback, expired session; no inert Edit action.
 - **Responsive / accessibility:** definition lists stack; long email wraps; roles are text, dates use locale formatter.
-- **API:** GET `/auth/profile`; POST `/auth/preferences` saves/clears only account language. Identity editing is unavailable.
+- **API:** GET `/auth/profile`. POST `/auth/preferences` saves account language. POST `/auth/preferences/date-format` saves the date format or restores automatic display.
 - **Acceptance:** pending users have a next action; no promise that editing representative contact changes login email. F01/F04.
 
 ## Delivered account slice (2026-11-05)

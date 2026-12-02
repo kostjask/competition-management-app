@@ -5,6 +5,7 @@ process.env.NODE_ENV = 'test'; process.env.DEV_AUTH = 'false';
 process.env.DATABASE_URL = 'postgresql://unused:unused@127.0.0.1:1/unused';
 process.env.JWT_SECRET = require('node:crypto').randomBytes(32).toString('hex');
 process.env.EMAIL_FROM = 'recovery-tests@example.invalid';
+process.env.LOG_LEVEL = 'warn';
 const { createApp } = require('../dist/app.js');
 const tokens = require('../dist/services/identityTokens.js');
 
@@ -74,11 +75,14 @@ test('email correction requires password proof and keeps pending identity privil
 
 test('unavailable recovery is uniform and failed sends remain explicitly unconfirmed with secret-free logs', async t => {
   const f = await fixture(t); f.fail();
-  const logs = []; t.mock.method(console, 'error', (...args) => logs.push(args));
+  const logs = []; t.mock.method(console, 'error', line => logs.push(JSON.parse(line)));
   f.setUser({ id: 'u', email: 'p@example.invalid', active: true, emailVerified: false });
   const result = await f.request('resend-verification', { email: 'p@example.invalid' });
   assert.equal(result.status, 202); assert.equal(result.body.delivery, 'unconfirmed');
-  assert.deepEqual(logs, [['Auth recovery delivery unconfirmed']]);
+  assert.equal(logs.length, 1);
+  const { timestamp, ...logged } = logs[0];
+  assert.ok(!Number.isNaN(Date.parse(timestamp)));
+  assert.deepEqual(logged, { level: 'warn', event: 'runtime_failure', component: 'account_recovery' });
   f.unavailable(); const before = f.reads();
   for (const email of ['p@example.invalid', 'missing@example.invalid']) {
     const denied = await f.request('resend-verification', { email });

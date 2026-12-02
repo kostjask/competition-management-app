@@ -169,11 +169,38 @@ actions. The workspace prompts before leaving unsaved or unconfirmed work.
 records local checks. Director acceptance and the two public release gates
 remain open.
 
-**Next action.** Begin step 6 of the
-[redesign queue](docs/roadmap/operations.md#app-redesign-delivery-order).
-Review the director's F12 draft-to-publication journey on phone and desktop
-in Day and Night, then record workflow-owner, language and assistive feedback
-across the redesigned journeys. Current-session sign-out remains an ADR decision.
+Step 6 of the [redesign queue](docs/roadmap/operations.md#app-redesign-delivery-order)
+has started with the local F12 review. Saving now gives keyboard users a focus
+handoff from the acknowledgement to Preview language and respects focus moved
+while waiting. The phone and desktop render review covered private preview and
+the exact-revision publication confirmation in Day and Night.
+[F12 evidence](docs/CONTENT_EDITOR_VALIDATION.md#f12-local-acceptance-pass-2026-12-02).
+
+The [local rehearsal runner](docs/CONTENT_EDITOR_VALIDATION.md#local-rehearsal-setup)
+now opens the built editor and public sites on loopback with an isolated
+PostgreSQL database, published ET/EN/RU fixtures and a linked festival edition.
+Chromium verified that save, preview and cancel preserve the previous anonymous
+view, while explicit publication updates it. The fixture was removed on exit.
+
+The S04 sign-out and date-format changes are implemented locally. Ordinary sign-out
+revokes the browser session across its tabs. A separate account-wide action ends
+other devices and native sessions. Profile saves a numeric date order or automatic
+formatting for event discovery and registration cutoffs, using the event's zone.
+[ADR-033](docs/adr/033-browser-session-sign-out.md) records the session decision.
+[Validation](docs/SESSION_SHELL_VALIDATION.md#browser-sign-out-and-personal-date-format-2026-12-02)
+records checks and migration notes.
+
+Local observability now provides request IDs and privacy-safe JSON logs for the
+API, public sites and cohost. Request records carry status, duration and a fixed
+failure classification where available. Database health probes have a response
+deadline, and worker failures and mail retries have structured events. Hosted
+collection and alerts remain open. [Health and operational logs](docs/STAGING.md#health-and-operational-logs).
+
+**Next development action.** Rehearse backup and restore for the first release
+scope under [P9-RECOVERY](docs/roadmap/operations.md#phase-9--expanded-quality-and-production-operations).
+The user deferred manual testing. Keep the
+[director rehearsal](docs/CONTENT_EDITOR_VALIDATION.md#director-rehearsal),
+cross-role acceptance and venue rehearsal open for their release gates.
 
 Local sign-in returned HTTP 500 while the development PostgreSQL service was
 down. Starting Docker Desktop restored the existing database. Verified API
@@ -541,7 +568,7 @@ complete by the replan. Select the first actionable unchecked task by default.
 | 8 | P6-LIVE-MODEL/P6-SCHEDULE with S13 and P6-SCORING-MODEL/TEMPLATES — complete locally | ADR-030/004 queues, exact scoring and organizer rubric/panel setup pass full local checks |
 | 9 | P6-JUDGE/S15 and judge-side P6-RECOVERY — complete locally | Own exact rubric and acknowledged scoring; ADR-031 owns read-first recovery |
 | 10 | P6-MODERATOR/S14 — complete locally | Scoped queue and frozen-panel counts, acknowledged controls and reasoned exceptions |
-| 11 | P9-UI-REDESIGN — active | S09–S13, scoring setup, S16 private results, S17 staff and S18–S20 public discovery and editing are implemented locally. Begin cross-role acceptance through the [redesign queue](docs/roadmap/operations.md#app-redesign-delivery-order). |
+| 11 | P9-UI-REDESIGN — local implementation delivered | Core screen changes, S04 sign-out and the personal date format are implemented locally. The user deferred manual acceptance until later. |
 | 12 | P7-CALCULATE and private S16 finalization — complete locally | ADR-032 consumes frozen submitted sheets and finalizes one reviewed revision with atomic event state. |
 | 13 | P6-RECOVERY — local preparation delivered, venue acceptance open | Rehearse F07–F09 on the intended devices and network before M5 acceptance. |
 | 14 | P7-PUBLISH / P7-EXPORT — deferred | The user requested private results. Confirm a public projection, correction policy and release scope before resuming. |

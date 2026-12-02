@@ -8,11 +8,12 @@ import { BaseController } from "./BaseController";
 import { imageAccess, type ImageTarget, type ImageResource } from "../services/imageAccess";
 import { prepareRaster, canonicalImageName } from "../services/rasterImage";
 import { appendAudit } from "../services/audit";
+import { writeLog } from "../observability/log";
 
 export class ImagesController extends BaseController {
   private async discard(filePath: string) {
     try { await deleteFile(filePath); }
-    catch { console.error("Image cleanup pending"); }
+    catch { writeLog("warn", { event: "runtime_failure", component: "image_cleanup" }); }
   }
   private async replace(req: Request, res: Response, target: ImageTarget) {
     if (!req.auth) throw new UnauthorizedError();

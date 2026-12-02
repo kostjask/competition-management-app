@@ -18,6 +18,13 @@ async function main(){
   try{
     for(const surface of ['studio','festival']){const server=createServer();server.listen(0,'127.0.0.1');await once(server,'listening');origins[surface]=`http://127.0.0.1:${server.address().port}`;servers.push(server);}
     servers[0].on('request',createPublicApp(db,{surface:'studio',origins}));servers[1].on('request',createPublicApp(db,{surface:'festival',origins}));
+    for (const origin of [api.origin, origins.studio, origins.festival]) {
+      const health = await fetch(`${origin}/health`);
+      assert.equal(health.status, 200);
+      assert.deepEqual(await health.json(), { status: 'ok' });
+      assert.match(health.headers.get('x-request-id'), /^[0-9a-f-]{36}$/);
+      assert.equal(health.headers.get('cache-control'), 'no-store');
+    }
     const login=await fetch(api.origin+'/api/v1/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:'admin@test.com',password:'password123'})});assert.equal(login.status,200);const {token}=await login.json();
     async function command(path,body){const res=await fetch(api.origin+'/api/v1/content/'+path,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)});assert.equal(res.status,200,stage+' command '+path);return res.json();}
     async function get(path){const res=await fetch(api.origin+'/api/v1/content/'+path,{headers:{Authorization:'Bearer '+token}});assert.equal(res.status,200);return res.json();}

@@ -11,6 +11,9 @@ import { errorHandler } from "./errors/handler";
 import { AppError } from "./errors";
 import { workspaceRouter } from "./workspaceApp";
 import { createApp } from "./app";
+import { observeHttp } from "./observability/http";
+import { markRequestFailure } from "./observability/requestState";
+import { databaseHealth } from "./observability/databaseHealth";
 
 const missing = (error: unknown) => error instanceof AppError && error.statusCode === 404;
 
@@ -18,12 +21,14 @@ const missing = (error: unknown) => error instanceof AppError && error.statusCod
 export function createPublicApp(prisma: PrismaClient, input: PublicSiteOptions, workspaceDirectory?: string) {
   const options = PublicSiteOptionsSchema.parse(input);
   const app = express(); app.disable("x-powered-by"); app.disable("etag"); app.set("trust proxy", false);
+  app.use(observeHttp(workspaceDirectory ? "workspace" : options.surface));
   app.use(securityHeaders);
   app.use((_req, res, next) => { res.set("Content-Security-Policy", "default-src 'none'; style-src 'self'; img-src 'self'; script-src 'none'; object-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"); next(); });
   app.use((req, res, next) => {
     if (req.headers.host !== new URL(options.origins[options.surface]).host) { res.status(421).end(); return; }
     next();
   });
+  app.get("/health", databaseHealth(prisma, 503));
   app.use(requestLimit());
   // Opt-in local rehearsal; public-only entry and production configuration stay separate.
   if (workspaceDirectory) {
@@ -64,6 +69,7 @@ export function createPublicApp(prisma: PrismaClient, input: PublicSiteOptions, 
       res.type("application/xml").send(renderSitemap(urls));
     } catch (error) {
       if (missing(error)) { res.type("application/xml").send(renderSitemap([])); return; }
+      markRequestFailure(res, "public_read_unavailable");
       res.status(503).set("Retry-After", "60").end();
     }
   });
@@ -80,6 +86,7 @@ export function createPublicApp(prisma: PrismaClient, input: PublicSiteOptions, 
       res.type("html").send(renderPublicPage({ route, data, variants: values, origins: options.origins }));
     } catch (error) {
       if (missing(error)) { notFound(); return; }
+      markRequestFailure(res, "public_read_unavailable");
       res.status(503).set({ "Retry-After": "60", "X-Robots-Tag": "noindex, nofollow" }).type("html").send(renderPublicError(errorRoute, options.origins, 503));
     }
   });

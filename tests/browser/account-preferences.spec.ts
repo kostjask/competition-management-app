@@ -1,7 +1,8 @@
 import { test, expect } from "@playwright/test";
 import { chooseWorkspaceLanguage } from "./workspace-language";
 import { getTranslation } from "../../apps/web/src/i18n/translations";
-import type { UserProfile } from "../../packages/schemas/src/auth.schema";
+import { AccountDateFormatSchema, type UserProfile } from "../../packages/schemas/src/auth.schema";
+import type { Event } from "../../packages/schemas/src";
 
 const profile = (preferredLocale: UserProfile["preferredLocale"]): UserProfile => ({
   id: "preference-user", name: "Synthetic account", email: "preference@example.invalid",
@@ -92,7 +93,7 @@ test("login reconciles account preference and logout returns to browser choice",
       signedIn = true;
       return route.fulfill({ json: { session: "cookie", expiresAt: "2027-01-01T00:00:00.000Z", user: { id: user.id, email: user.email, name: user.name } } });
     }
-    if (path.endsWith("/auth/logout")) { signedIn = false; return route.fulfill({ status: 204 }); }
+    if (path.endsWith("/auth/logout/current")) { signedIn = false; return route.fulfill({ status: 204 }); }
     if (!signedIn) return route.fulfill({ status: 401, json: { code: "UNAUTHORIZED", reason: "authenticationRequired", params: {}, issues: [] } });
     return route.fulfill({ json: user });
   });
@@ -101,8 +102,53 @@ test("login reconciles account preference and logout returns to browser choice",
   await page.getByLabel(getTranslation("Shell.password", "en"), { exact: true }).fill("synthetic-password");
   await page.getByRole("button", { name: getTranslation("Shell.login", "en"), exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "ru");
-  page.on("dialog", dialog => dialog.accept());
   await page.getByRole("button", { name: getTranslation("Shell.account", "ru"), exact: true }).click();
   await page.getByRole("button", { name: getTranslation("Shell.logout", "ru"), exact: true }).click();
+  await page.locator(".workspace-sign-out [role=group]").getByRole("button", { name: getTranslation("Shell.logout", "ru"), exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
+});
+
+for (const locale of ["et", "en", "ru"] as const) test(`${locale} date preference persists and formats event-local dates and cutoff`, async ({ page }) => {
+  let user = profile(locale);
+  const event: Event = {
+    id: "local-event", name: "Synthetic local event", country: "US", timeZone: "America/Los_Angeles",
+    startsAt: "2090-06-02T00:15:00.000Z", endsAt: "2090-06-02T04:30:00.000Z",
+    registrationDeadline: "2090-05-24T00:15:00.000Z", stage: "REGISTRATION_OPEN", revision: 1,
+    city: null, venue: null, description: null, unclassifiedDescription: null,
+    organizerEmail: null, organizerPhone: null, maxStudios: null, maxPerformances: null,
+    imageUrl: null, createdAt: "2026-01-01T00:00:00.000Z",
+  };
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.addInitScript(value => localStorage.setItem("app-language", value), locale);
+  await page.route("**/api/v1/**", async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/preferences/date-format")) {
+      const saved = AccountDateFormatSchema.parse(route.request().postDataJSON());
+      user = { ...user, ...saved };
+      return route.fulfill({ json: saved });
+    }
+    if (path.endsWith("/events")) return route.fulfill({ json: [event] });
+    if (path.endsWith(`/events/${event.id}`)) return route.fulfill({ json: event });
+    return route.fulfill({ json: user });
+  });
+  await page.goto("/app/events");
+  await expect(page.locator(".discovery-date")).toHaveText("06/01/2090");
+  await page.goto("/app/auth/profile");
+  const choice = page.getByLabel(getTranslation("Preferences.dateFormat", locale));
+  await choice.selectOption("YEAR_MONTH_DAY");
+  await page.getByRole("button", { name: getTranslation("Preferences.dateSave", locale) }).press("Enter");
+  await expect(page.getByText(getTranslation("Preferences.dateSaved", locale))).toBeVisible();
+  await expect(choice).toBeFocused();
+  await page.reload();
+  await expect(choice).toHaveValue("YEAR_MONTH_DAY");
+  await page.goto("/app/events");
+  await expect(page.locator(".discovery-date")).toHaveText("2090-06-01");
+  await page.goto(`/app/events/${event.id}`);
+  await expect(page.locator(".discovery-date")).toHaveText("2090-06-01");
+  await expect(page.locator(`time[datetime="${event.registrationDeadline}"]`)).toContainText("2090-05-23");
+  await page.goto("/app/auth/profile");
+  await choice.selectOption("");
+  await page.getByRole("button", { name: getTranslation("Preferences.dateSave", locale) }).click();
+  await expect(page.getByText(getTranslation("Preferences.dateSaved", locale))).toBeVisible();
+  expect(user.preferredDateFormat).toBeNull();
 });

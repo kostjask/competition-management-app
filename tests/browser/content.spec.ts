@@ -81,28 +81,103 @@ for (const locale of ["et", "en", "ru"] as const) for (const width of [320, 390,
       await page.screenshot({ path: info.outputPath(`content-draft-${locale}-${width}-${mode}.png`), fullPage: true });
     }
     await expect(page.getByRole("button", { name: label("preview",locale),exact:true })).toBeDisabled();
-    await page.getByRole("button",{name:label("save",locale),exact:true}).click(); await expect(page.getByText(label("saved",locale),{exact:true})).toBeVisible(); expect(state.writes).toHaveLength(1); expect(state.publishCount).toBe(0);
-    await page.locator("#cms-preview-locale").selectOption("ru"); await page.getByRole("button",{name:label("preview",locale),exact:true}).click();
+    await page.getByRole("button", { name: label("save", locale), exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText(label("saved", locale), { exact: true })).toBeFocused();
+    expect(state.writes).toHaveLength(1);
+    expect(state.publishCount).toBe(0);
+    await page.keyboard.press("Tab");
+    await expect(previewLanguage).toBeFocused();
+    await previewLanguage.selectOption("ru");
+    await expect(page).toHaveURL(/[?&]previewLocale=ru\b/);
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: label("preview", locale), exact: true })).toBeFocused();
+    await page.keyboard.press("Enter");
     await expect(page.locator('.cms-preview h2[lang="et"]')).toHaveText("Muudetud"); await expect(page.locator('.cms-preview p[lang="et"]').filter({hasText:"<script>literal</script>"})).toBeVisible(); await expect(page.locator(".cms-preview script")).toHaveCount(0);
     await expect(page.getByRole("region", { name: label("preview", locale), exact: true })).toBeFocused();
-    if (locale === "en" && width === 390) await page.screenshot({ path: info.outputPath(`content-preview-390-${mode}.png`), fullPage: true });
-    await page.getByRole("button", { name: label("backToEditor", locale), exact: true }).click();
+    if (locale === "en" && [390, 1440].includes(width)) await page.screenshot({ path: info.outputPath(`content-preview-${width}-${mode}.png`), fullPage: true });
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: label("backToEditor", locale), exact: true })).toBeFocused();
+    await page.keyboard.press("Enter");
     await expect(page.getByRole("button", { name: label("preview", locale), exact: true })).toBeFocused();
     await expect(page.getByRole("region", { name: label("preview", locale), exact: true })).toHaveCount(0);
-    await page.getByRole("button",{name:label("publish",locale),exact:true}).click(); const region = page.locator(".cms-confirm"); await expect(region).toBeFocused(); await region.getByRole("button",{name:label("cancel",locale),exact:true}).click(); await expect(page.getByRole("button",{name:label("publish",locale),exact:true})).toBeFocused(); expect(state.publishCount).toBe(0);
-    await page.getByRole("button",{name:label("publish",locale),exact:true}).click();
+    const publish = page.getByRole("button", { name: label("publish", locale), exact: true });
+    await page.keyboard.press("Tab");
+    await expect(publish).toBeFocused();
+    await page.keyboard.press("Enter");
+    const region = page.locator(".cms-confirm");
+    await expect(region).toBeFocused();
+    await region.getByRole("button", { name: label("cancel", locale), exact: true }).press("Enter");
+    await expect(publish).toBeFocused();
+    expect(state.publishCount).toBe(0);
+    await page.keyboard.press("Enter");
     await expect(region).toContainText(label("studio", locale));
     await expect(region).toContainText("#2");
     await expect(region).toContainText(languageNames.ru);
     await expect(region).toContainText(label("publishImpact", locale));
-    await region.getByRole("checkbox", { name: label("publishConfirm", locale) }).check();
-    await region.getByRole("button",{name:label("confirm",locale),exact:true}).click();
+    if (locale === "en" && [390, 1440].includes(width)) await page.screenshot({ path: info.outputPath(`content-confirm-${width}-${mode}.png`), fullPage: true });
+    await page.keyboard.press("Tab");
+    await expect(region.getByText(label("currentRevision", locale), { exact: true })).toBeFocused();
+    await page.keyboard.press("Tab");
+    const reviewed = region.getByRole("checkbox", { name: label("publishConfirm", locale) });
+    await expect(reviewed).toBeFocused();
+    await page.keyboard.press("Space");
+    await expect(reviewed).toBeChecked();
+    await page.keyboard.press("Tab");
+    await expect(region.getByRole("button", { name: label("confirm", locale), exact: true })).toBeFocused();
+    await page.keyboard.press("Enter");
     await expect(page.getByText(label("saved",locale),{exact:true})).toBeFocused();
     expect(state.writes[1]?.revisionId).toBe(state.documents[0]?.draft.id);
     expect(state.publishCount).toBe(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }
+
+test("sign-out confirms discard before ending a session with an unsaved CMS draft", async ({ page }) => {
+  const state = await install(page);
+  let signOuts = 0;
+  await page.route("**/api/v1/auth/logout/current", route => {
+    signOuts++;
+    state.valid = false;
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto("/app/content/studio");
+  const title = page.locator("#cms-title-sourceText");
+  await title.fill("Unsaved title");
+  await page.getByRole("button", { name: "Account", exact: true }).click();
+  const signOut = page.getByRole("button", { name: "Sign out", exact: true });
+  await signOut.click();
+  await expect(page.getByText(/Unsaved work on this page will be lost/)).toBeVisible();
+  await page.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
+  await expect(title).toHaveValue("Unsaved title");
+  expect(signOuts).toBe(0);
+  await signOut.press("Enter");
+  await page.locator(".workspace-sign-out [role=group]").getByRole("button", { name: "Sign out", exact: true }).press("Enter");
+  await expect(page).toHaveURL(/\/app\/auth\/login(?:\?|$)/);
+  await expect(title).toHaveCount(0);
+  expect(signOuts).toBe(1);
+  expect(state.writes).toHaveLength(0);
+});
+
+test("S20 save acknowledgement respects focus moved while waiting", async ({ page }) => {
+  const state = await install(page);
+  let releaseSave: () => void = () => {};
+  const heldSave = new Promise<void>(resolve => { releaseSave = resolve; });
+  await page.route(`**/api/v1/content/documents/${id}/revisions`, async route => {
+    await heldSave;
+    await route.fallback();
+  });
+  await page.goto("/app/content/studio");
+  await page.locator("#cms-title-sourceText").fill("Muudetud");
+  await page.getByRole("button", { name: label("save"), exact: true }).press("Enter");
+  await expect(page.getByRole("status").filter({ hasText: label("pending") })).toBeVisible();
+  const section = page.getByLabel(label("section"));
+  await section.focus();
+  releaseSave();
+  await expect(page.getByText(label("saved"), { exact: true })).toBeVisible();
+  await expect(section).toBeFocused();
+  expect(state.writes).toHaveLength(1);
+});
 
 test("S20 history pins publication to the reviewed revision and changing preview language requires a new review", async ({ page }) => {
   const state = await install(page);

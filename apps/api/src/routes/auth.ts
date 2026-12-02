@@ -13,6 +13,7 @@ export const authRouter = (prisma: PrismaClient, authenticate: RequestHandler, r
   router.post("/onboarding/save", draftOwner, asyncHandler((req, res) => authController.saveOnboarding(req, res)));
   router.post("/onboarding/cancel", draftOwner, asyncHandler((req, res) => authController.cancelOnboarding(req, res)));
   router.post("/logout", authenticate, asyncHandler((req, res) => authController.logout(req, res)));
+  router.post("/logout/current", authenticate, asyncHandler((req, res) => authController.logoutCurrent(req, res)));
   router.post("/resend-verification", asyncHandler((req, res) => authController.resendVerification(req, res)));
   router.post("/correct-email", asyncHandler((req, res) => authController.correctEmail(req, res)));
   router.post("/request-password-reset", asyncHandler((req, res) => authController.requestPasswordReset(req, res)));
@@ -36,7 +37,8 @@ export const authRouter = (prisma: PrismaClient, authenticate: RequestHandler, r
     asyncHandler((req, res) => authController.login(req, res))
   );
 
-  router.post("/preferences", authenticate, asyncHandler((req, res) => authController.saveLocale(req, res)));
+  router.post("/preferences", authenticate, asyncHandler((req, res) => authController.savePreference(req, res, "locale")));
+  router.post("/preferences/date-format", authenticate, asyncHandler((req, res) => authController.savePreference(req, res, "dateFormat")));
 
   // Get current user profile (requires auth)
   router.get(

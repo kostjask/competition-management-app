@@ -1,6 +1,7 @@
 # ADR-016: Browser sessions and safe return
 
 Accepted 2026-11-05 for P2-SESSION. Scope: current browser and documented API clients.
+[ADR-033](033-browser-session-sign-out.md) updates the browser sign-out decision.
 
 Persistent bearer localStorage is simple and avoids ambient-cookie CSRF, but any
 same-origin script can read and export the credential. Browser memory storage
@@ -17,10 +18,10 @@ HttpOnly, SameSite=Lax, Path=/ and Secure in production. Browser JWTs have an
 explicit purpose and cannot authenticate as bearer tokens. Cookie sessions last
 one hour without silent refresh. API bearer expiry retains JWT_EXPIRY. The API
 rechecks current eligibility, sessionVersion and role access on every request.
-Logout increments sessionVersion transactionally and revokes all account sessions,
+Account-wide logout increments sessionVersion transactionally and revokes all account sessions,
 then clears the browser cookie. Failed logout must not falsely claim revocation.
-Reset/correction keep their existing all-session revocation. No session model or
-domain migration is necessary; a forward audit-allowlist migration records logout.
+Reset/correction keep their existing all-session revocation. This account-wide
+operation uses the user revision and writes an audit record.
 
 Every unsafe cookie request, including login/verification, requires a configured
 exact Origin and X-CSRF-Protection: 1. No-Origin native clients use bearer mode.

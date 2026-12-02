@@ -28,6 +28,80 @@ language and assistive review, and the separate public release gates remain
 open. [S20 composition](ui/public.md#s20-composition-and-recovery-contract) ·
 [Redesign queue](roadmap/operations.md#app-redesign-delivery-order).
 
+## F12 local acceptance pass (2026-12-02)
+
+The 390 px Day keyboard run reproduced focus loss when an acknowledged save
+disabled Save draft. When focus falls away from that action, it now lands on
+the server acknowledgement. Tab continues to Preview language. A delayed-save
+case confirms that focus moved by the editor stays in place. The browser
+rehearsal follows the saved revision through preview, cancellation and explicit
+publication, and verifies that the fixture publishes the exact reviewed revision.
+
+Rendered Chromium review at 390 and 1440 px covered the editor, private preview
+and confirmation in Day and Night. On phones the editor leads and the publication
+controls follow it. Desktop shows the controls beside the editor. In both modes,
+the confirmation visibly identifies the document, revision, review language and
+public effect. The preview labels source-language fallback and retains the actual
+text language in markup. The linked-edition fixture also covers updated competition
+facts, edition-scoped publication and unpublishing. [F12 journey](flows/F12.md).
+
+| Check | Result |
+| --- | --- |
+| `pnpm exec playwright test tests/browser/content.spec.ts tests/browser/public-pages.spec.ts` | Passed all 135 Chromium cases. The 45 CMS cases include keyboard save-to-publication in ET/EN/RU and Day and Night from 320 to 1920 px. The 90 public-page cases verify the script-free visitor flows with synthetic published content. |
+| Workspace and Prisma | `pnpm test`, `pnpm typecheck`, `pnpm lint`, `pnpm build`, Prisma generate, validate and format check passed. |
+| Source and docs | The Impeccable detector reported zero findings for the changed component. Markdown checks passed with ignored Hallmark scratch files excluded. `git diff --check` passed. |
+| Integration | Local `main` and fetched `origin/main` matched at `4ff1101`. There were no open PRs targeting main. Docker Desktop's engine was unavailable, so this pass used browser fixtures. The earlier PostgreSQL publication evidence is recorded above. |
+
+### Local rehearsal setup
+
+With the checked-in development PostgreSQL service running, run from the
+repository root in PowerShell:
+
+```powershell
+$env:VITE_API_URL = '/api/v1'
+pnpm.cmd build
+node scripts/test-baseline.cjs --content-rehearsal
+```
+
+The runner migrates and seeds a randomly named disposable PostgreSQL database.
+It publishes synthetic studio, festival portal and linked edition content in
+ET/EN/RU and prints editor and public URLs on two random loopback ports. Use the
+administrator sign-in from [the development seed](../apps/api/prisma/seed.ts).
+Press Enter in the runner to close both listeners and remove the database and
+fixture storage. Use a fresh run for a fresh set of published revisions.
+
+The built Chromium workspace completed the rehearsal at 390 px in Night for
+the studio and 1440 px in Day for the linked edition. An anonymous browser
+context with JavaScript disabled saw the previous title through Save draft,
+private preview and cancellation. It saw the reviewed translation after
+publication for both documents. The edition preview showed its linked venue.
+Anonymous CMS requests returned 401. Stopping the runner removed the fixture
+database and storage. These loopback URLs support review on the host computer.
+Physical-device review requires a separately approved reachable environment.
+
+`node scripts/test-baseline.cjs --content-only` passed separately against a
+fresh PostgreSQL fixture, including the CMS, public HTML and asset cleanup
+checks. The build, script syntax and tooling tests passed. Local `main` and
+fetched `origin/main` matched at `4ff1101`, with no open PRs targeting main.
+
+### Director rehearsal
+
+Use a rehearsal document with a published revision in an isolated environment.
+Ask the director to update a title and translation, save, preview the change in
+a second language, cancel once, then publish the reviewed revision. In a separate
+signed-out browser session, check that the public view shows the previous revision
+through the save and preview, then the reviewed revision after publication. Repeat
+with a linked festival edition and check the dates, venue and registration
+decision in the preview.
+
+Record the revision, device/browser, locale, appearance, input method, outcome,
+where the director hesitated, and the director's acceptance decision. Include
+touch on a phone, desktop keyboard and screen-reader announcements for save,
+preview, confirmation and recovery. Have fluent ET/EN/RU reviewers verify the
+publication wording and fallback. Physical devices, browser zoom and orientation,
+assistive feedback and workflow-owner acceptance remain open. The studio and
+festival release gates remain separate. [Review order](roadmap/operations.md#app-redesign-delivery-order).
+
 ## Continuation and revalidation (2026-11-17)
 
 The clean checkout was main/upstream origin/main at `04f3ccd`. Authorized fetch

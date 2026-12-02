@@ -207,17 +207,44 @@ test("logout notifies a second tab and does not claim success while offline", as
   const user=profile(); let valid=true; let offline=true;
   await context.addInitScript(() => localStorage.setItem("app-language","en"));
   await context.route("**/api/v1/**", route => {
-    if (route.request().url().endsWith("/auth/logout")) { if (offline) return route.abort(); valid=false; return route.fulfill({status:204}); }
+    if (route.request().url().endsWith("/auth/logout/current")) { if (offline) return route.abort(); valid=false; return route.fulfill({status:204}); }
     return route.fulfill(valid?{json:user}:{status:401,json:denial});
   });
   await page.goto("/app/auth/profile"); const other=await context.newPage(); await other.goto("/app/auth/profile");
   await expect(other.getByRole("heading",{name:"My profile",exact:true})).toBeVisible();
   await page.getByRole("button",{name:"Account",exact:true}).click();
-  page.once("dialog",dialog=>dialog.accept()); await page.getByRole("button",{name:"Sign out on all devices",exact:true}).click();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page.getByRole("alert")).toBeVisible(); await expect(page).toHaveURL("/app/auth/profile");
-  offline=false; page.once("dialog",dialog=>dialog.accept()); await page.getByRole("button",{name:"Sign out on all devices",exact:true}).click();
+  offline=false; await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page).toHaveURL("/app/auth/login"); await expect(other.getByRole("dialog")).toBeVisible();
   await other.close();
+});
+test("account-wide sign-out has its own confirmation and endpoint", async ({ page }) => {
+  const user = profile();
+  const requests: string[] = [];
+  await page.addInitScript(() => localStorage.setItem("app-language", "en"));
+  await page.route("**/api/v1/**", route => {
+    const path = new URL(route.request().url()).pathname;
+    if (route.request().method() === "POST") {
+      requests.push(path);
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: user });
+  });
+  await page.goto("/app/auth/profile");
+  await page.getByRole("button", { name: "Account", exact: true }).click();
+  const signOut = page.getByRole("button", { name: "Sign out everywhere", exact: true });
+  await signOut.press("Enter");
+  await expect(page.getByText(/This ends all sessions for this account/)).toBeVisible();
+  await page.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
+  await expect(signOut).toBeFocused();
+  expect(requests).toEqual([]);
+  await signOut.press("Enter");
+  await page.locator(".workspace-sign-out [role=group]").getByRole("button", { name: "Sign out everywhere", exact: true }).press("Enter");
+  await expect(page).toHaveURL("/app/auth/login");
+  expect(requests).toEqual(["/api/v1/auth/logout"]);
 });
 test("login retains input through locale changes and follows a safe event return", async ({page}) => {
   const user=profile(); let valid=false;

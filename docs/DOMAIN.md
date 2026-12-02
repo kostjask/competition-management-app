@@ -37,6 +37,7 @@ Event scoping is not a claim of multi-organizer isolation.
 | Concept | Current behavior | Accepted target / pending work |
 | --- | --- | --- |
 | Account | Studio-intent signup retains an owner-proven draft and creates a roleless unverified user; active/verified login required | Application completion/approval remains separate; no spectator signup (ADR-006/017) |
+| Browser session | One sign-in in a browser profile, shared by its tabs. It can end independently. | Account-wide sign-out ends browser and native sessions under [ADR-033](adr/033-browser-session-sign-out.md). |
 | Studio | Event-owned organization; active names globally case-sensitive unique | Reusable identity (ADR-001); name policy decision before index changes |
 | Organization approval | PENDING / APPROVED / REJECTED | Separate from every event application |
 | Event registration | Unique studio/event pair with revisioned retained M2 transitions under ADR-003; PENDING / APPROVED / REJECTED / LOCKED / CANCELLED; application/review UI delivered locally | External M2 release evidence remains open |

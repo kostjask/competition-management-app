@@ -12,6 +12,8 @@ import type { RecoveryDelivery } from "./services/authRecovery";
 import { createAuthMiddleware } from "./middleware/auth";
 import { ImagesController } from "./controllers/ImagesController";
 import { asyncHandler } from "./errors/handler";
+import { observeHttp, requestIdHeader } from "./observability/http";
+import { databaseHealth } from "./observability/databaseHealth";
 
 // Construction has no listener, process handlers, or database/storage initialization.
 export function createApp(prisma: PrismaClient, recoveryDelivery?: RecoveryDelivery) {
@@ -20,12 +22,13 @@ export function createApp(prisma: PrismaClient, recoveryDelivery?: RecoveryDeliv
   app.disable("x-powered-by");
   // Published content and withdrawals never use conditional cache reuse.
   app.disable("etag");
+  app.use(observeHttp("api"));
   app.use(securityHeaders);
   app.use(cors((req, callback) => {
     const origin = req.headers.origin;
     const exact = config.security.corsOrigin.some(allowed => allowed !== "*" && allowed === origin);
     if (origin && !exact && !config.security.corsOrigin.includes("*")) return callback(new AppError("Origin is not allowed", 403, "FORBIDDEN", undefined, "permissionDenied"));
-    callback(null, { origin: origin ?? false, credentials: exact });
+    callback(null, { origin: origin ?? false, credentials: exact, exposedHeaders: [requestIdHeader] });
   }));
   app.use((req, _res, next) => { checkBrowserCsrf(req); next(); });
   app.use("/api/v1/auth/login", requestLimit({ ...config.security.rateLimit, maxRequests: config.security.loginMaxRequests }));
@@ -39,14 +42,7 @@ export function createApp(prisma: PrismaClient, recoveryDelivery?: RecoveryDeliv
   const images = new ImagesController(prisma);
   app.get("/uploads/:resource/:filename", createAuthMiddleware(prisma), asyncHandler((req, res) => images.retrieve(req, res)));
 
-  app.get("/health", async (_req, res) => {
-    try {
-      await prisma.$queryRaw`SELECT 1`;
-      res.json({ status: "ok" });
-    } catch {
-      res.status(500).json({ status: "error" });
-    }
-  });
+  app.get("/health", databaseHealth(prisma, 500));
 
   app.use("/api/v1", apiRouter(prisma, recoveryDelivery));
   app.use((_req, _res, next) => next(new NotFoundError("Route")));

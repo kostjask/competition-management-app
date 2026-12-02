@@ -6,13 +6,18 @@ const { BrowserSessionSchema, ErrorResponseSchema } = require('@dance/schemas');
 const browser = { Origin: 'https://app.example.invalid', 'X-CSRF-Protection': '1', 'X-Session-Transport': 'cookie' };
 async function fixture(t) {
   const user = { id: 'owner', name: 'Synthetic', email: 'session@example.invalid', password: await require('bcrypt').hash('password123', 4), sessionVersion: 0, active: true, emailVerified: true, createdAt: new Date(), roles: [] };
-  let failAudit = false; const audits = []; let reads = 0;
+  let failAudit = false; const audits = []; let reads = 0; const revoked = new Map();
   const db = { user: {
     findUnique: async ({ where }) => { reads++; return where.id === user.id || where.email === user.email ? user : null; },
     findFirst: async ({ where }) => where.id === user.id && where.sessionVersion === user.sessionVersion && user.active && user.emailVerified ? user : null,
     updateMany: async ({ where }) => { if (where.id !== user.id || where.sessionVersion !== user.sessionVersion) return { count: 0 }; user.sessionVersion++; return { count: 1 }; },
-  }, userRole: { findMany: async () => [] }, auditLog: { create: async ({ data }) => { if (failAudit) throw new Error('PRIVATE'); audits.push(data); return data; } } };
-  db.$transaction = async fn => { const version = user.sessionVersion; try { return await fn(db); } catch (err) { user.sessionVersion = version; throw err; } };
+  }, userRole: { findMany: async () => [] }, auditLog: { create: async ({ data }) => { if (failAudit) throw new Error('PRIVATE'); audits.push(data); return data; } },
+  revokedBrowserSession: {
+    findUnique: async ({ where }) => revoked.get(where.digest) ?? null,
+    deleteMany: async () => {},
+    createMany: async ({ data }) => { if (revoked.has(data.digest)) return { count: 0 }; revoked.set(data.digest, data); return { count: 1 }; },
+  } };
+  db.$transaction = async fn => { const version = user.sessionVersion; const prior = new Map(revoked); try { return await fn(db); } catch (err) { user.sessionVersion = version; revoked.clear(); for (const [digest, row] of prior) revoked.set(digest, row); throw err; } };
   const server = createApp(db).listen(0,'127.0.0.1'); await once(server,'listening');
   t.after(() => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); }));
   const request = (path, headers = {}, body) => fetch('http://127.0.0.1:' + server.address().port + '/api/v1' + path, { method: body === undefined ? 'GET' : 'POST', headers: { 'Content-Type': 'application/json', ...headers }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
@@ -20,6 +25,25 @@ async function fixture(t) {
   return { user, request, login, audits, reads: () => reads, failAudit: () => { failAudit = true; } };
 }
 async function denied(res, status) { assert.equal(res.status,status); const body = ErrorResponseSchema.parse(await res.json()); assert.ok(!JSON.stringify(body).includes('PRIVATE')); }
+test('browser sign-out revokes one cookie and preserves the other browser and native sessions', async t => {
+  const f = await fixture(t);
+  const first = (await f.login(browser)).headers.get('set-cookie').split(';')[0];
+  const second = (await f.login(browser)).headers.get('set-cookie').split(';')[0];
+  assert.notEqual(first, second);
+  const { token } = await (await f.login({})).json();
+  const native = { Authorization: 'Bearer ' + token };
+  await denied(await f.request('/auth/logout/current', native, {}), 401);
+  await denied(await f.request('/auth/logout/current', { Cookie: first }, {}), 403);
+  await denied(await f.request('/auth/logout/current', { ...browser, Cookie: first }, { userId: 'another' }), 400);
+  const response = await f.request('/auth/logout/current', { ...browser, Cookie: first }, {});
+  assert.equal(response.status, 204);
+  assert.match(response.headers.get('set-cookie'), /1970/);
+  await denied(await f.request('/auth/profile', { Cookie: first }), 401);
+  assert.equal((await f.request('/auth/profile', { Cookie: second })).status, 200);
+  assert.equal((await f.request('/auth/profile', native)).status, 200);
+  assert.equal(f.user.sessionVersion, 0);
+  assert.deepEqual(f.audits[0].metadata, { sessionScope: 'browser' });
+});
 test('browser sessions isolate transport, require origin/CSRF and revoke only the caller account', async t => {
   const f = await fixture(t);
   await denied(await f.login({ 'X-Session-Transport': 'cookie' }),403); assert.equal(f.reads(),0);

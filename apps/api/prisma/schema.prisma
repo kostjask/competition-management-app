@@ -167,6 +167,12 @@ enum RecipientLocale {
   ru
 }
 
+enum DateFormat {
+  DAY_MONTH_YEAR
+  MONTH_DAY_YEAR
+  YEAR_MONTH_DAY
+}
+
 enum OnboardingStatus {
   DRAFT
   CANCELLED
@@ -921,6 +927,7 @@ model User {
   entryReceipts         EntryReceipt[]
   reviewDeliveries      EmailDelivery[]
   preferredLocale       RecipientLocale?
+  preferredDateFormat   DateFormat?
   moderatedSessions     CompetitionSession[]
   scheduleOperations    ScheduleOperation[]
   scoringOperations     ScoringOperation[]
@@ -928,6 +935,13 @@ model User {
   resultFinalizations   ResultFinalization[]
   scoringSheetVersions  ScoringSheetVersion[]
   onboardingDraft       OnboardingDraft?
+}
+
+model RevokedBrowserSession {
+  digest    String   @id @db.Char(64)
+  expiresAt DateTime
+
+  @@index([expiresAt])
 }
 
 model OnboardingDraft {

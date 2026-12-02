@@ -13,10 +13,13 @@ const registrationOnly = process.argv.includes('--registration-only');
 const eventSetupOnly = process.argv.includes('--event-setup-only');
 const entryFoundationsOnly = process.argv.includes('--entry-foundations-only');
 const contentOnly = process.argv.includes('--content-only');
-if (process.argv.slice(2).some(arg => !['--registration-only', '--event-setup-only', '--entry-foundations-only', '--content-only'].includes(arg)) ||
-  [registrationOnly, eventSetupOnly, entryFoundationsOnly, contentOnly].filter(Boolean).length > 1) throw new Error('Unsupported baseline option');
-const focused = registrationOnly || eventSetupOnly || entryFoundationsOnly || contentOnly;
+const contentRehearsal = process.argv.includes('--content-rehearsal');
+const modes = ['--registration-only', '--event-setup-only', '--entry-foundations-only', '--content-only', '--content-rehearsal'];
+if (process.argv.length > 3 || process.argv.slice(2).some(arg => !modes.includes(arg))) throw new Error('Unsupported baseline option');
+const focused = process.argv.length === 3;
 const startedAt = performance.now();
+const rehearsalStop = new AbortController();
+const stopRehearsal = () => rehearsalStop.abort();
 
 async function timed(name, run) {
   const start = performance.now();
@@ -102,6 +105,12 @@ async function main() {
     const expectedCount = readdirSync(path.join(root, 'apps/api/prisma/migrations'), { withFileTypes: true }).filter((entry) => entry.isDirectory()).length;
     assert.equal(migrations[0].count, expectedCount, 'Every migration must be recorded as finished');
     pnpm('seed');
+    if (contentRehearsal) {
+      if (!rehearsalStop.signal.aborted) {
+        await require('./content-rehearsal.cjs')({ client, serverEnv: env, login, signal: rehearsalStop.signal });
+      }
+      return;
+    }
     assert.equal(await client.userRole.count({ where: { role: { key: 'judge' }, eventId: null } }), 0, 'Fresh seed must not create unsupported global judge access');
     assert.equal(await client.userRole.count({ where: { role: { key: 'judge' }, eventId: 'test-event-2026' } }), 1);
     // Exercise reruns after administrators have changed fixture configuration/state.
@@ -222,10 +231,19 @@ async function main() {
   }
 }
 
+if (contentRehearsal) {
+  process.on('SIGINT', stopRehearsal);
+  process.on('SIGTERM', stopRehearsal);
+}
 main().catch((error) => {
   // Do not print snapshots, tokens, passwords, or application environment values.
   console.error(error.message);
   // Stack frames locate failed checks without printing assertion snapshots or env.
   if (error.stack) console.error(error.stack.split("\n").filter(line => /^\s+at /.test(line)).join("\n"));
   process.exitCode = 1;
+}).finally(() => {
+  if (contentRehearsal) {
+    process.off('SIGINT', stopRehearsal);
+    process.off('SIGTERM', stopRehearsal);
+  }
 });

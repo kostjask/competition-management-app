@@ -1135,6 +1135,22 @@
       "exportName": "authRouter",
       "mount": "/auth",
       "method": "POST",
+      "path": "/logout/current",
+      "tests": {
+        "success": "browser sign-out revokes one cookie",
+        "invalidInput": "browser sign-out revokes one cookie",
+        "authentication": "browser sign-out revokes one cookie",
+        "permission": "N/A: own eligible browser session only",
+        "crossParent": "scripts/check-browser-session.cjs",
+        "inactiveRecord": "scripts/check-browser-session.cjs",
+        "conflict": "scripts/check-browser-session.cjs"
+      }
+    },
+    {
+      "router": "auth",
+      "exportName": "authRouter",
+      "mount": "/auth",
+      "method": "POST",
       "path": "/onboarding/read",
       "tests": {
         "success": "scripts/check-public-onboarding.cjs",
@@ -1243,6 +1259,22 @@
         "crossParent": "scripts/check-account-preferences.cjs",
         "inactiveRecord": "scripts/check-account-preferences.cjs",
         "conflict": "scripts/check-account-preferences.cjs"
+      }
+    },
+    {
+      "router": "auth",
+      "exportName": "authRouter",
+      "mount": "/auth",
+      "method": "POST",
+      "path": "/preferences/date-format",
+      "tests": {
+        "success": "scripts/check-account-preferences.cjs",
+        "invalidInput": "scripts/check-account-preferences.cjs",
+        "authentication": "scripts/check-account-preferences.cjs",
+        "permission": "scripts/check-account-preferences.cjs",
+        "crossParent": "scripts/check-account-preferences.cjs",
+        "inactiveRecord": "scripts/check-account-preferences.cjs",
+        "conflict": "N/A: last committed change applies to the caller's preference"
       }
     },
     {

@@ -1,10 +1,10 @@
-import { useEffect, useRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useRef, type ComponentPropsWithRef, type InputHTMLAttributes, type ReactNode } from "react";
 import type { UiError } from "../../api/error";
 import { ErrorFeedback } from "../ErrorFeedback";
 
 type Tone = "neutral" | "info" | "success" | "warning" | "danger";
 export function Button({ variant = "primary", pending = false, className = "", disabled, ...props }:
-  ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "tonal" | "secondary" | "quiet" | "danger"; pending?: boolean }) {
+  ComponentPropsWithRef<"button"> & { variant?: "primary" | "tonal" | "secondary" | "quiet" | "danger"; pending?: boolean }) {
   return <button type="button" {...props} disabled={disabled || pending} aria-busy={pending || undefined}
     className={`ui-button ui-button-${variant} ${className}`} />;
 }

@@ -29,8 +29,9 @@ publications correctly return 404. Tests instead use random disposable databases
 The request Host must exactly match that surface's configured origin host/port.
 Mismatches return 421; forwarded host/protocol headers are not trusted. Generated
 links use configured origins only. Public entries expose GET/HEAD public content
-and rasters, HTML, CSS, robots and sitemap. They mount no private APIs, uploads,
+and rasters, HTML, CSS, robots, sitemap and the database health probe. They mount no private APIs, uploads,
 SPA fallback, session endpoints or credentialed CORS. Unsafe requests do not write.
+See [health and operational logs](../STAGING.md#health-and-operational-logs).
 
 | Surface | HTML paths |
 | --- | --- |

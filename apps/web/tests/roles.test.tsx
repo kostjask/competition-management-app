@@ -14,7 +14,7 @@ function profile(key: string, eventId: string | null, name = "Unrelated label"):
     permissions: [{ eventId, keys: ["stage.manage"] }] };
 }
 export function context(user: UserProfile | null, loading = false): AuthContextValue {
-  return { user, initializing: loading, loading, sessionExpired: false, error: null, login: async () => {}, register: async () => {}, logout: async () => {}, refreshUser: async () => {}, savePreference: async () => {}, clearError: () => {} };
+  return { user, initializing: loading, loading, sessionExpired: false, error: null, login: async () => {}, register: async () => {}, logout: async () => {}, refreshUser: async () => {}, savePreference: async () => {}, saveDateFormat: async () => {}, clearError: () => {} };
 }
 test("exact stable keys and supported scope select roles independently of labels", () => {
   const access = roleAccess(profile("judge", "a", "Renamed Judge"));

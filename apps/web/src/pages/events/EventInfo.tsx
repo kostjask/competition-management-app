@@ -5,6 +5,7 @@ import { getEvent } from "../../api/events";
 import { toUiError, type UiError } from "../../api/error";
 import { useTranslation } from "../../i18n/useTranslation";
 import { useRole } from "../../auth/useRole";
+import { useAuth } from "../../auth/useAuth";
 import { OrganizerEvent } from "../../components/layouts/OrganizerEventLayout";
 import { Button, ErrorSummary, LoadingState } from "../../components/ui/Foundation";
 import { discoveryTime, eventDateRange, eventLocality } from "../../features/events/discovery";
@@ -31,6 +32,7 @@ export default function EventInfo() {
     return () => clearInterval(timer);
   }, []);
   const { t, locale } = useTranslation();
+  const { user } = useAuth();
   const { isAdmin } = useRole();
   const { id } = useParams<{ id: string }>();
   const [data, setData] = useState<Event | null>(null);
@@ -51,6 +53,7 @@ export default function EventInfo() {
 
   const open = data && ["PRE_REGISTRATION", "REGISTRATION_OPEN"].includes(data.stage) && (!data.registrationDeadline || now < Date.parse(data.registrationDeadline));
   const organizerAction = isAdmin && data ? organizerActions[data.stage] : null;
+  const eventTime = (instant: string, event: Event) => discoveryTime(instant, locale, event.timeZone, event.country, user?.preferredDateFormat);
 
   const content = (
     <div className="event-discovery">
@@ -72,7 +75,7 @@ export default function EventInfo() {
           <div className="discovery-overview">
             <header className="discovery-event-heading">
               <h1>{data.name}</h1>
-              <p className="discovery-date">{eventDateRange(data, locale)}</p>
+              <p className="discovery-date">{eventDateRange(data, locale, user?.preferredDateFormat)}</p>
               {data.venue && <p>{data.venue}</p>}
               {(data.city || data.country) && <p>{eventLocality(data, locale)}</p>}
             </header>
@@ -82,7 +85,7 @@ export default function EventInfo() {
               {data.registrationDeadline && (
                 <p>
                   {t("Setup.cutoff")}{": "}
-                  <time dateTime={data.registrationDeadline}>{discoveryTime(data.registrationDeadline, locale, data.timeZone)}</time>
+                  <time dateTime={data.registrationDeadline}>{eventTime(data.registrationDeadline, data)}</time>
                 </p>
               )}
               <div className="discovery-application-actions">
@@ -102,9 +105,9 @@ export default function EventInfo() {
                 <summary>{t("Events.eventTimes")}</summary>
                 <dl>
                   <dt>{t("Events.startsAtLabel")}</dt>
-                  <dd><time dateTime={data.startsAt}>{discoveryTime(data.startsAt, locale, data.timeZone)}</time></dd>
+                  <dd><time dateTime={data.startsAt}>{eventTime(data.startsAt, data)}</time></dd>
                   <dt>{t("Events.endsAtLabel")}</dt>
-                  <dd><time dateTime={data.endsAt}>{discoveryTime(data.endsAt, locale, data.timeZone)}</time></dd>
+                  <dd><time dateTime={data.endsAt}>{eventTime(data.endsAt, data)}</time></dd>
                 </dl>
               </details>
               {(data.organizerEmail || data.organizerPhone) && (

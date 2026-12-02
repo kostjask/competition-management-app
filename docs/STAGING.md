@@ -48,6 +48,42 @@ mail refuses requests; it never claims delivery.
 4. Stop with `docker compose --env-file deploy/staging.env -f docker/docker-compose.staging.yml down`.
    Keep the volumes. Never add --volumes against retained environments casually.
 
+## Health and operational logs
+
+Probe `GET /health` at the API and at each public listener. With a reachable
+database the response is HTTP 200 with `{"status":"ok"}`. An unavailable or
+slow database produces `{"status":"error"}` with HTTP 500 on the API and 503
+on the public listeners. The probe waits up to three seconds. Concurrent probes
+share the database query, including during an outage. These checks cover database
+connectivity. Migration parity, a known public asset read and real email delivery
+have their own rollout checks.
+
+For a failed interaction, locate the `X-Request-ID` response header. Find the
+matching `http_request` JSON line by `requestId`. Records include UTC `timestamp`,
+`level`, `surface`, `group`, `method`, `outcome`, `statusCode` and `durationMs`.
+Recognized failures add a fixed `failure` code. A client disconnect is recorded as
+`aborted`. If response headers were never sent, its status code is null. A server
+error that interrupts a response is recorded at error severity.
+
+Keep `LOG_LEVEL=info` when collecting request volumes, latency by surface or
+route group, and 5xx rates. Use `failure` to distinguish database probe failures,
+public read failures and unhandled application errors. Check `runtime_failure`
+and `email_retry_scheduled` events when investigating cleanup or mail. Those
+signals describe worker operation and retries. Provider acknowledgement and
+inbox delivery have separate verification.
+
+Application logs use fixed request groups such as `content`, `public-site` and
+`auth`. They omit request paths and query strings, network addresses, request or
+response payloads, headers and exception details. Review hosted ingress logs and
+retention before enabling collection with real data. Local rehearsal uses
+synthetic data. Hosted collection and alerts remain P9-OBSERVABILITY work.
+
+Local verification on 2026-12-02 passed six focused observability tests, the
+recovery and upload regressions, workspace tests, typecheck, lint, build and
+Prisma checks. The disposable content baseline passed and verified a correlated
+database health response on the API and both public listeners. Main matched
+`origin/main` at `4ff1101`, with no open PRs targeting main.
+
 ## Provision protected hosted staging
 
 Choose a hosting account, region, budget and owner before creating paid resources.

@@ -43,11 +43,9 @@ accessibility requirements. Target domains are not mounted production routing.
 ## S20 — Shared content administration
 
 - **Purpose / actor:** developer/director maintain both sites without annual code
-  rebuilds. Target /app/content/studio, /app/content/festivals and
-  /app/content/editions/:editionId under ADR-026. P4-PUBLIC-EDITOR currently mounts
-  `/content/studio`, `/content/festivals`, `/content/editions/:editionId`; the
-  coordinated `/app` transition remains a cohosting/release prerequisite; isolated
-  public consumers preserve these current private paths.
+  rebuilds. The local workspace mounts `/app/content/studio`,
+  `/app/content/festivals` and `/app/content/editions/:editionId` under ADR-026.
+  Hosted routing and cohosting have separate release checks.
 - **Navigation:** Studio website, Festivals and Competition operations as delivered;
   explicit edition selection for festival content, site selection for studio
   content. Public teacher biographies create no account. Other festival users see
@@ -108,7 +106,9 @@ established by product scope.
 | Copy edition | Select presentation sections; explain cleared dates/event/action/results; new draft requires review and copies no operational records |
 
 Field errors link from one announced summary; acknowledge saves/publications in a
-polite live region. Confirmations return focus to their trigger or resulting
+polite live region. When saving disables the trigger, lost focus moves to the
+acknowledgement. Tab then reaches Preview language. Focus the editor has already
+moved stays in place. Confirmations return focus to their trigger or resulting
 revision. Keyboard and long ET/EN/RU labels must work at phone/tablet/desktop
 widths. Implement/render these states before UI completion; this text is neither
 a mockup nor visual approval.

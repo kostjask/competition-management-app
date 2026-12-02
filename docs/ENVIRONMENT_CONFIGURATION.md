@@ -55,7 +55,12 @@ paste it into logs/reports. Never copy an example over an existing environment.
 | --- | --- |
 | AWS_REGION / AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY / AWS_S3_BUCKET | Optional schema fields; no S3 implementation or conditional requirement checks. |
 | GCS_PROJECT_ID / GCS_BUCKET / GCS_KEY_FILE | Optional schema fields; no GCS implementation or conditional requirement checks. |
-| LOG_LEVEL: debug/info/warn/error (info) | Parsed config; no centralized logger enforcing it. P9-OBSERVABILITY. |
+
+`LOG_LEVEL` controls application JSON logs and defaults to `info`. `info` includes
+completed requests. `warn` retains disconnects and worker retry warnings. `error`
+retains HTTP 5xx and runtime errors. `debug` includes the `info` events. See
+[health and operational logs](STAGING.md#health-and-operational-logs) for the
+record fields and hosted follow-up.
 
 Use exported config/isDevelopment/isProduction/isTest in new backend code.
 Current direct env reads are known consolidation work, not a pattern to copy.

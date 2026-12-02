@@ -406,7 +406,10 @@ placeholders, plurals and invalid key/argument typechecks cover ET/EN/RU.
 [api-coverage.json](api-coverage.json) owns the mounted operation/test mapping;
 counts belong to the inventory or a dated run, not a second current tally here.
 Runtime registration and unauthenticated-operation checks guard inventory drift.
-/health uses an infrastructure shape; private image GET is separately tested in
+/health uses an infrastructure shape. `pnpm test:focus api observability.test.cjs`
+checks request correlation, log privacy, cohosting, disconnects, severity filtering
+and bounded probe recovery. The disposable content baseline probes the real API
+and public listeners with PostgreSQL. Private image GET is separately tested in
 the image baseline. globalAdmin evidence is enforced by HTTP and isolated
 check-admin-scope.cjs fixtures, including immediate access removal and safe
 preflight. P2-SCOPE-DEPLOY still needs intended-target provenance.

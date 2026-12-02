@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toUiError, ApiError, type UiError } from "../api/error";
-import { saveAccountLocale, getCurrentUser, login as loginApi, logout as logoutApi, register as registerApi, type LoginData, type RegisterData } from "../api/auth";
+import { saveAccountDateFormat, saveAccountLocale, getCurrentUser, login as loginApi, logout as logoutApi, register as registerApi, type LoginData, type RegisterData } from "../api/auth";
+import type { DateFormat } from "@dance/schemas";
 import { clearLegacyToken, sessionEvents } from "../api/client";
 import type { UserProfile } from "../api/client";
 import { useLanguage } from "../i18n/useLanguage";
@@ -66,11 +67,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     catch (err: unknown) { setError(toUiError(err)); throw err; }
     finally { setLoading(false); }
   }, []);
-  const logout = useCallback(async () => {
+  const logout = useCallback(async (scope: "current" | "all" = "current") => {
     setLoading(true); setError(null);
-    try { await logoutApi(); }
-    catch (err: unknown) { if (!(err instanceof ApiError && err.statusCode === 401)) { setError(toUiError(err)); throw err; } }
+    try { await logoutApi(scope); }
+    catch (err: unknown) { if (!(scope === "current" && err instanceof ApiError && err.statusCode === 401)) { setError(toUiError(err)); throw err; } }
     finally { setLoading(false); }
+    sessionEvents.dispatchEvent(new Event("signedOut"));
     current.current = null; setUser(null); setSessionExpired(false);
     channel.current?.postMessage("changed");
   }, []);
@@ -79,6 +81,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await saveAccountLocale(locale);
     await loadUser();
   }, [loadUser]);
-  const value = useMemo(() => ({ user, initializing, loading, error, sessionExpired, login, register, logout, refreshUser, savePreference, clearError }), [user, initializing, loading, error, sessionExpired, login, register, logout, refreshUser, savePreference, clearError]);
+  const saveDateFormat = useCallback(async (format: DateFormat | null) => {
+    const owner = current.current?.id;
+    const saved = await saveAccountDateFormat(format);
+    if (current.current && current.current.id === owner) {
+      const profile = { ...current.current, ...saved };
+      current.current = profile;
+      setUser(profile);
+    }
+  }, []);
+  const value = useMemo(() => ({ user, initializing, loading, error, sessionExpired, login, register, logout, refreshUser, savePreference, saveDateFormat, clearError }), [user, initializing, loading, error, sessionExpired, login, register, logout, refreshUser, savePreference, saveDateFormat, clearError]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

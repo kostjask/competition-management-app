@@ -16,6 +16,9 @@ cannot be inferred). [Documentation map](docs/README.md).
 4. Without a selected task, choose the highest-priority actionable unchecked item
    in the checkpoint queue. Respect documented dependencies/exit criteria; later work
    needs its plan gates or an explicit user request. Do not add unrelated roadmap work.
+5. Before implementation, select applicable skills using [Skill usage](#skill-usage)
+   and [Matt Pocock skill routing](docs/agents/skills.md) where relevant. Name the
+   selected skills in a progress update.
 
 [Product scope](docs/PRODUCT_SCOPE.md) owns the agreed single-organization target:
 new public studio site, replacement festival portal and shared administration for

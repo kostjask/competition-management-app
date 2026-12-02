@@ -84,6 +84,7 @@ these primitives under [ADR-011](../adr/011-public-account-recovery.md).
 ## Browser sessions and logout
 
 [ADR-016](../adr/016-browser-sessions-and-safe-return.md) defines the threat model.
+[ADR-033](../adr/033-browser-session-sign-out.md) defines browser-session revocation.
 Login, verification and new-account invitation acceptance negotiate browser mode
 with X-Session-Transport: cookie. Responses replace token/tokenType with
 session: cookie and ISO expiresAt, retaining the explicit user and operation
@@ -103,10 +104,17 @@ same-origin ingress is required in production; do not weaken Secure for rehearsa
 
 POST /auth/logout is authenticated, accepts an empty body/object only, and returns
 204 after atomically incrementing only the caller's sessionVersion and appending
-SESSION_REVOKED audit. It revokes all account sessions without changing credentials,
-roles, membership or other accounts. Its cookie is cleared only after commit.
+SESSION_REVOKED audit with account scope. It revokes all browser and native
+sessions for the caller. Its cookie is cleared only after commit.
 An audit/domain failure rolls back both changes. Concurrent/stale requests fail at
 401 and do not duplicate audit. Failed offline logout never claims revocation.
+
+`POST /auth/logout/current` requires an authorized browser cookie and an empty
+body or object. It revokes only the supplied session and appends a browser-scope
+`SESSION_REVOKED` audit in the same transaction. The 204 clears the cookie after
+commit. Copies of the revoked cookie receive 401 on later requests. Another
+browser and native clients with the same account remain eligible. Tabs sharing
+the cookie share its revocation. An expired or revoked cookie receives 401.
 
 Bootstrap always reads profile. A 401 pauses an already mounted browser view behind
 an inert reauthentication dialog instead of navigating away or replaying writes.
@@ -232,3 +240,14 @@ Null clears the account preference; deterministic email fallback is et. Concurre
 saves use last committed write for the same account, with no cross-account effects.
 No credential, role, invitation locale or global server language changes occur.
 The profile includes the stored nullable preference. No migration is needed.
+
+## Account date format
+
+`POST /auth/preferences/date-format` accepts a strict object with
+`preferredDateFormat` set to `DAY_MONTH_YEAR`, `MONTH_DAY_YEAR`,
+`YEAR_MONTH_DAY` or `null`. It applies the same self-only and eligibility
+checks as the language preference and returns the saved object (200).
+`GET /auth/profile` includes the nullable preference. Null uses a supported
+venue-country date order when available and localized long dates otherwise.
+The choice controls event list dates, details and registration cutoffs. The
+stored event times and zone stay intact.

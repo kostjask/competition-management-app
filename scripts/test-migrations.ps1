@@ -94,6 +94,8 @@ try {
     $expectedSql += "`n" + (($scoringSql -split '-- SQL-only guards')[1])
     $resultsSql = Get-Content -Raw apps/api/prisma/migrations/20261123000000_private_results/migration.sql
     $expectedSql += "`n" + (($resultsSql -split '-- SQL-only guards')[1])
+    $accountPreferencesSql = Get-Content -Raw apps/api/prisma/migrations/20261202000000_browser_sign_out_and_date_format/migration.sql
+    $expectedSql += "`n" + (($accountPreferencesSql -split '-- SQL-only guards')[1])
     $sql = "CREATE SCHEMA $expectedSchema; SET search_path TO $expectedSchema;`n$expectedSql`n"
     $migrations = Get-ChildItem apps/api/prisma/migrations -Directory | Sort-Object Name
     foreach ($testSchema in @($freshSchema, $upgradeSchema)) {
@@ -218,6 +220,7 @@ END $$;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM "AuditLog" WHERE id = 'image-audit-upgrade' AND action = 'ACCOUNT_REGISTERED' AND "actorKind" = 'SYSTEM' AND "actorId" IS NULL AND "targetType" = 'USER' AND "targetId" = 'user' AND metadata = '{}'::jsonb AND "createdAt" = '2026-01-01') THEN RAISE EXCEPTION 'Image audit migration changed historical evidence'; END IF;
   IF NOT EXISTS (SELECT 1 FROM "Event" WHERE id = 'legacy-terminal-event' AND stage = 'FINALIZED') OR EXISTS (SELECT FROM "ResultRevision") OR EXISTS (SELECT FROM "ResultFinalization") THEN RAISE EXCEPTION 'Private results migration changed historical event state'; END IF;
+  IF NOT EXISTS (SELECT FROM "User" WHERE id = 'user' AND "preferredDateFormat" IS NULL) OR EXISTS (SELECT FROM "RevokedBrowserSession") THEN RAISE EXCEPTION 'Account migration assigned an existing user a date format or revoked a session'; END IF;
 END $$;
 '@
         }

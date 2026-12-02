@@ -6,6 +6,7 @@ import { config, isProduction } from "../config/env";
 import { EmailContentSchema, renderEmail, type EmailContent } from "./emailTemplates";
 import { OutgoingEmailSchema, ResendProvider, type EmailProvider } from "./emailProvider";
 import { tokenDigest } from "./identityTokens";
+import { writeLog } from "../observability/log";
 
 const EmailEnvelopeSchema = z.strictObject({
   from: EmailSchema,
@@ -95,7 +96,7 @@ export async function dispatchEmailBatch(prisma: PrismaClient, provider?: EmailP
       } catch {
         await tx.emailDelivery.update({ where: { id: row.id }, data: { attempts: { increment: 1 },
           nextAttemptAt: new Date(Date.now() + Math.min(900000, 30000 * 2 ** Math.min(row.attempts, 5))) } });
-        console.error("Email provider acceptance unconfirmed; retry scheduled");
+        writeLog("warn", { event: "email_retry_scheduled" });
       }
       return true;
     }, { timeout: 20000 });
@@ -112,7 +113,7 @@ export function startEmailWorker(prisma: PrismaClient): () => void {
     if (running) return;
     running = true;
     try { await dispatchEmailBatch(prisma); }
-    catch { console.error("Email worker unavailable"); }
+    catch { writeLog("error", { event: "runtime_failure", component: "email_worker" }); }
     finally { running = false; }
   };
   const timer = setInterval(() => { void tick(); }, 5000);

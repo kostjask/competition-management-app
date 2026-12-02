@@ -18,7 +18,23 @@ module.exports = async function ({ client, baseUrl, jwtSecret }) {
   }
   assert.equal((await request({preferredLocale:null})).status,200);
   assert.equal((await client.user.findUniqueOrThrow({where:{id:users[0].id}})).preferredLocale,null);
+  const dateFormat = (body, token = tokens[0]) => fetch(`${baseUrl}/api/v1/auth/preferences/date-format`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) }, body: JSON.stringify(body),
+  });
+  for (const body of [{ preferredDateFormat: 'DMY' }, { preferredDateFormat: null, userId: users[1].id }, {}]) {
+    assert.equal((await dateFormat(body)).status, 400);
+  }
+  assert.equal((await dateFormat({ preferredDateFormat: 'DAY_MONTH_YEAR' }, null)).status, 401);
+  for (const format of ['DAY_MONTH_YEAR', 'MONTH_DAY_YEAR', 'YEAR_MONTH_DAY', null]) {
+    const saved = await dateFormat({ preferredDateFormat: format });
+    assert.equal(saved.status, 200);
+    assert.deepEqual(await saved.json(), { preferredDateFormat: format });
+    const profile = await fetch(`${baseUrl}/api/v1/auth/profile`, { headers: { Authorization: `Bearer ${tokens[0]}` } });
+    assert.equal((await profile.json()).preferredDateFormat, format);
+  }
+  assert.equal((await client.user.findUniqueOrThrow({ where: { id: users[1].id } })).preferredDateFormat, null);
   await client.user.update({where:{id:users[0].id},data:{active:false}});
+  assert.equal((await dateFormat({ preferredDateFormat: 'YEAR_MONTH_DAY' })).status, 401);
   assert.equal((await request({preferredLocale:'et'})).status,401);
   assert.equal((await client.user.findUniqueOrThrow({where:{id:users[0].id}})).preferredLocale,null);
   console.log('Self-only account preference strict validation, concurrent recipient isolation, profile persistence, clear and inactive denial passed.');

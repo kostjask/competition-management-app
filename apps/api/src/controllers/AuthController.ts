@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 import bcrypt from "bcrypt";
 import { Prisma, type PrismaClient } from "@prisma/client";
 import {
-  AccountLocaleSchema, RegisterSchema, LoginSchema, VerifyEmailSchema, RegisterResponseSchema,
+  AccountDateFormatSchema, AccountLocaleSchema, RegisterSchema, LoginSchema, VerifyEmailSchema, RegisterResponseSchema,
   SessionResponseSchema, SessionVerifyEmailResponseSchema, UserProfileSchema, LogoutSchema,
   ResendVerificationSchema, CorrectEmailSchema, RequestPasswordResetSchema, ResetPasswordSchema,
   AuthRequestAcceptedSchema, ResetPasswordResponseSchema,
@@ -20,7 +20,7 @@ import { provenOnboarding } from "../services/onboarding";
 
 const identitySelect = { id: true, email: true, name: true, sessionVersion: true } satisfies Prisma.UserSelect;
 const profileSelect = {
-  ...identitySelect, createdAt: true, preferredLocale: true,
+  ...identitySelect, createdAt: true, preferredLocale: true, preferredDateFormat: true,
   roles: { where: { removedAt: null }, select: {
     id: true, eventId: true,
     role: { select: { id: true, key: true, name: true } },
@@ -110,18 +110,33 @@ export class AuthController extends BaseController {
     await this.prisma.$transaction(async tx => {
       const changed = await tx.user.updateMany({ where: { id: actor.userId, sessionVersion: actor.sessionVersion, active: true, emailVerified: true }, data: { sessionVersion: { increment: 1 } } });
       if (changed.count !== 1) throw new UnauthorizedError();
-      await appendAudit(tx, { action: "SESSION_REVOKED", actor: { kind: "USER", userId: actor.userId }, targetType: "USER", targetId: actor.userId });
+      await appendAudit(tx, { action: "SESSION_REVOKED", actor: { kind: "USER", userId: actor.userId }, targetType: "USER", targetId: actor.userId, metadata: { sessionScope: "account" } });
     });
     clearBrowserSession(res);
     res.status(204).end();
   }
 
-  async saveLocale(req: Request, res: Response): Promise<void> {
+  async logoutCurrent(req: Request, res: Response): Promise<void> {
+    LogoutSchema.parse(req.body ?? {});
+    const actor = req.auth;
+    if (!actor?.browserSession) throw new UnauthorizedError();
+    const browserSession = actor.browserSession;
+    await this.prisma.$transaction(async tx => {
+      await tx.revokedBrowserSession.deleteMany({ where: { expiresAt: { lte: new Date() } } });
+      const { count } = await tx.revokedBrowserSession.createMany({ data: browserSession, skipDuplicates: true });
+      if (count) await appendAudit(tx, { action: "SESSION_REVOKED", actor: { kind: "USER", userId: actor.userId }, targetType: "USER", targetId: actor.userId, metadata: { sessionScope: "browser" } });
+    });
+    clearBrowserSession(res);
+    res.status(204).end();
+  }
+
+  async savePreference(req: Request, res: Response, preference: "locale" | "dateFormat"): Promise<void> {
     if (!req.auth) throw new UnauthorizedError();
-    const body = AccountLocaleSchema.parse(req.body);
+    const schema = preference === "locale" ? AccountLocaleSchema : AccountDateFormatSchema;
+    const body = schema.parse(req.body);
     const changed = await this.prisma.user.updateMany({ where: { id: req.auth.userId, active: true, emailVerified: true, sessionVersion: req.auth.sessionVersion }, data: body });
     if (changed.count !== 1) throw new UnauthorizedError();
-    res.json(response(AccountLocaleSchema, body));
+    res.json(body);
   }
 
   async getProfile(req: Request, res: Response): Promise<void> {
@@ -129,7 +144,8 @@ export class AuthController extends BaseController {
     const user = await this.prisma.user.findUnique({ where: { id: req.auth.userId }, select: profileSelect });
     if (!user) throw new NotFoundError("User");
     res.json(response(UserProfileSchema, {
-      id: user.id, email: user.email, name: user.name, preferredLocale: user.preferredLocale ?? null, createdAt: user.createdAt.toISOString(),
+      id: user.id, email: user.email, name: user.name, preferredLocale: user.preferredLocale ?? null,
+      preferredDateFormat: user.preferredDateFormat ?? null, createdAt: user.createdAt.toISOString(),
       isAdmin: req.auth.isAdmin,
       permissions: [...req.auth.permissionsByEvent].map(([eventId, keys]) => ({ eventId, keys: [...keys].sort() })),
       roles: user.roles.map(assignment => ({

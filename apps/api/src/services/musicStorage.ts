@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import type { PrismaClient } from "@prisma/client";
 import { config } from "../config/env";
 import { NotFoundError } from "../errors";
+import { writeLog } from "../observability/log";
 
 export function musicRoot() {
   const root = config.music.root;
@@ -39,6 +40,6 @@ export async function cleanupMusicUploads(db: PrismaClient, now = new Date()) {
 export function startMusicCleanup(db: PrismaClient) {
   if (!config.music.root) return () => {};
   let running = false;
-  const timer = setInterval(() => { if (running) return; running = true; void cleanupMusicUploads(db).catch(() => console.error("Private music cleanup pending")).finally(() => { running = false; }); }, 60000);
+  const timer = setInterval(() => { if (running) return; running = true; void cleanupMusicUploads(db).catch(() => writeLog("warn", { event: "runtime_failure", component: "music_cleanup" })).finally(() => { running = false; }); }, 60000);
   timer.unref(); return () => clearInterval(timer);
 }

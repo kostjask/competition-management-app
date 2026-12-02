@@ -59,6 +59,12 @@ the recipient's required localized template data. Do not infer their language
 from the inviting administrator's UI. Provider credentials stay in managed
 configuration; provider delivery failures must not leak recipient/token data.
 
+Application HTTP logs use generated request IDs and fixed route groups. The log
+excludes all request URLs, headers, payloads, network addresses and exception
+details. Request correlation does not identify an account or recipient.
+Apply the same data boundaries to hosted ingress and monitoring collectors.
+[Health and operational logs](STAGING.md#health-and-operational-logs).
+
 Revisioned roster commands retain immutable private dancer acknowledgements in
 `DancerOperation`: actor/studio/dancer identifiers, normalized command digest,
 acknowledged revision, calendar birth date and name DTO. They prevent duplicate

@@ -34,8 +34,10 @@ summarized in [README](../README.md).
 
 `apps/api/src/index.ts` constructs dependencies, initializes local storage,
 registers signals and listens. `app.ts` constructs no database/listener/provider;
-tests inject a Prisma fixture. `/health` queries the database. `/uploads` is
-authenticated, current-reference/resource-scoped image retrieval outside the
+tests inject a Prisma fixture. `/health` uses a bounded database probe in both
+the API and public listeners. Each handled request receives a generated ID and
+an allowlisted operational record. [Health and logs](STAGING.md#health-and-operational-logs).
+`/uploads` is authenticated, current-reference/resource-scoped image retrieval outside the
 business prefix, with no public static fallback. See [image contracts](api/images.md).
 
 ## Model and delivery boundaries

@@ -41,6 +41,10 @@ input, body, charset and exception details never enter the envelope. ET/EN/RU
 feedback uses the shared reasons. Unknown exceptions (including unrelated status
 properties) still receive sanitized 500 output. Inspect operation code for narrower mappings.
 
+Use the `X-Request-ID` response header to match an interaction to its operational
+record. JavaScript on allowed API origins can read the header. Exceptions and raw
+request details stay out of request logs. [Health and operational logs](STAGING.md#health-and-operational-logs).
+
 ## Frontend
 
 client.ts returns unknown output; resource helpers decode shared schemas.

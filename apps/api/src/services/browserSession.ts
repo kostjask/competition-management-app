@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { createHash, randomUUID } from "node:crypto";
 import jwt from "jsonwebtoken";
 import { config, isProduction } from "../config/env";
 import { ForbiddenError, UnauthorizedError, ValidationError } from "../errors";
@@ -10,6 +11,10 @@ export function cookieToken(req: Request): string | undefined {
   const values = (req.headers.cookie ?? "").split(";").map(value => value.trim()).filter(value => value.startsWith(sessionCookieName + "="));
   if (values.length > 1) throw new UnauthorizedError();
   return values[0]?.slice(sessionCookieName.length + 1);
+}
+
+export function browserSessionDigest(token: string): string {
+  return createHash("sha256").update(token).digest("hex");
 }
 
 export function browserRequest(req: Request): boolean {
@@ -33,7 +38,7 @@ export function issueSession(req: Request, res: Response, user: { id: string; em
   const identity = { id: user.id, email: user.email, name: user.name };
   if (browserRequest(req)) {
     const expiresAt = new Date((Math.floor(Date.now() / 1000) + 3600) * 1000);
-    const token = jwt.sign({ userId: user.id, sessionVersion: user.sessionVersion, transport: "cookie" }, config.auth.jwtSecret, { expiresIn: "1h" });
+    const token = jwt.sign({ userId: user.id, sessionVersion: user.sessionVersion, transport: "cookie", exp: expiresAt.getTime() / 1000 }, config.auth.jwtSecret, { jwtid: randomUUID() });
     res.cookie(sessionCookieName, token, { ...cookieOptions(), expires: expiresAt });
     return { session: "cookie" as const, expiresAt: expiresAt.toISOString(), user: identity };
   }

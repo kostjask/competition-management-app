@@ -8,6 +8,7 @@ import type { RecipientLocale } from "@dance/schemas";
 import { sendVerificationEmail, sendPasswordRecoveryEmail } from "../utils/email";
 import { identityTransaction, rotateAccountToken } from "./identityTokens";
 import { appendAudit } from "./audit";
+import { writeLog } from "../observability/log";
 
 export interface RecoveryDelivery {
   available(): boolean;
@@ -69,7 +70,7 @@ export async function requestAuthRecovery(prisma: PrismaClient, delivery: Recove
     });
   } catch (error) {
     if (error instanceof DeliveryFailed) {
-      console.error("Auth recovery delivery unconfirmed");
+      writeLog("warn", { event: "runtime_failure", component: "account_recovery" });
       return;
     }
     // Expected eligibility/collision/concurrent outcomes share one neutral acknowledgement.

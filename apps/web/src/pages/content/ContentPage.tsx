@@ -78,6 +78,7 @@ export default function ContentPage() {
     if (!ack || pending || !trigger.current) return;
     const target = trigger.current;
     trigger.current = null;
+    if (document.activeElement !== document.body && document.activeElement !== target) return;
     target.focus();
     if (document.activeElement !== target) statusRef.current?.focus();
   }, [ack, pending]);
@@ -124,7 +125,17 @@ export default function ContentPage() {
       setCompared(current); setRetryAllowed(!result && !pending.conflict && current.version === pending.version); if (result) setAck(result);
     } catch (failure) { if (scope.active) fail(failure); } finally { if (scope.active) setBusy(false); }
   };
-  const save = () => { const parsed = CmsPayloadSchema.safeParse(local); if (!parsed.success) { setErrors(parsed.error.issues.map(issue => issue.path.join("."))); return; } setErrors([]); command(`documents/${base!.id}/revisions`, { payload: parsed.data }); };
+  const save = (target: HTMLButtonElement) => {
+    if (!base) return;
+    const parsed = CmsPayloadSchema.safeParse(local);
+    if (!parsed.success) {
+      setErrors(parsed.error.issues.map(issue => issue.path.join(".")));
+      return;
+    }
+    setErrors([]);
+    trigger.current = target;
+    command(`documents/${base.id}/revisions`, { payload: parsed.data });
+  };
   const showPreview = async (revision = base?.draft.id) => {
     if (!base || !revision || locked || dirty) return;
     const scope = documentScope.current;
@@ -300,7 +311,7 @@ export default function ContentPage() {
               : <ContentField field={contentFields[section]!} value={record(local)[section]} path={section} locale={locale} root={local} document={base} festivals={index.festivals} errors={errors} onChange={value => update(section, value)} />}
           </fieldset>
           <div className="cms-edit-actions">
-            <Button disabled={locked || !dirty} onClick={save}>{t("save")}</Button>
+            <Button disabled={locked || !dirty} onClick={event => save(event.currentTarget)}>{t("save")}</Button>
             <div className="cms-draft-status" role="status" ref={statusRef} tabIndex={-1}>
               {busy ? t("pending") : dirty ? t("unsaved") : ack ? t("saved") : null}
               {ack && ack.version !== base.version && <p>{t("receiptOld")}</p>}

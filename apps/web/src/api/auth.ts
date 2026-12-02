@@ -1,6 +1,6 @@
 import { decode } from "./client.js";
 import {
-  AccountLocaleSchema, type RecipientLocale, RegisterResponseSchema, BrowserSessionSchema, BrowserVerifyEmailResponseSchema, UserProfileSchema,
+  AccountDateFormatSchema, AccountLocaleSchema, type DateFormat, type RecipientLocale, RegisterResponseSchema, BrowserSessionSchema, BrowserVerifyEmailResponseSchema, UserProfileSchema,
   type RegisterInput, type LoginInput, type VerifyEmailInput,
   type RegisterResponse, type UserProfile,
   ResendVerificationSchema, CorrectEmailSchema, RequestPasswordResetSchema, ResetPasswordSchema,
@@ -20,7 +20,9 @@ export const register = async (data: RegisterData): Promise<RegisterResponse> =>
 export const login = async (data: LoginData) =>
   decode(BrowserSessionSchema, await apiClient.post<LoginData>("/auth/login", data));
 
-export const logout = async (): Promise<void> => { await apiClient.post("/auth/logout", {}); };
+export const logout = async (scope: "current" | "all"): Promise<void> => {
+  await apiClient.post(scope === "all" ? "/auth/logout" : "/auth/logout/current", {});
+};
 
 export const getCurrentUser = async (): Promise<UserProfile> =>
   decode(UserProfileSchema, await apiClient.get("/auth/profile"));
@@ -42,3 +44,6 @@ export const resetPassword = async (data: ResetPasswordInput) => {
 
 export const saveAccountLocale = async (preferredLocale: RecipientLocale | null) =>
   decode(AccountLocaleSchema, await apiClient.post("/auth/preferences", AccountLocaleSchema.parse({ preferredLocale })));
+
+export const saveAccountDateFormat = async (preferredDateFormat: DateFormat | null) =>
+  decode(AccountDateFormatSchema, await apiClient.post("/auth/preferences/date-format", AccountDateFormatSchema.parse({ preferredDateFormat })));

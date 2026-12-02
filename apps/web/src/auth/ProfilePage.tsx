@@ -1,4 +1,5 @@
 import { AccountLanguage } from "./AccountLanguage";
+import { AccountDateFormat } from "./AccountDateFormat";
 import { useAuth } from "./useAuth";
 import { useTranslation } from "../i18n/useTranslation";
 import { formatInstant } from "../i18n/format";
@@ -23,7 +24,10 @@ export function ProfilePage() {
           {((assignment.role.key === "admin" && assignment.eventId !== null) || (["judge", "moderator"].includes(assignment.role.key) && assignment.eventId === null)) && <p>{t("Shell.unsupportedScope")}</p>}
         </li>)}</ul> : <p>{t("Shell.noRoles")}</p>}
       </section>
-      <AccountLanguage />
+      <div className="workspace-profile-preferences">
+        <AccountLanguage />
+        <AccountDateFormat key={user.id} />
+      </div>
     </div>
   </section>;
 }

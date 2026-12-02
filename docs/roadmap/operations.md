@@ -125,7 +125,13 @@ required operational prerequisite takes priority over the feature queue.
   retries remain. [CI correction evidence](../STAFF_UI_VALIDATION.md#ci-correction-2026-11-14)
   records the failing-before-fix regression, repeated F06 checks and publication
   limits. This bounded correction does not close P9-BROWSER or change P5-ENTRIES priority.
-- [ ] P9-OBSERVABILITY: structured safe logging/correlation IDs, error monitoring, metrics, and health/readiness for database/storage/email as applicable. Redact tokens/contact/birth/billing data under P2-PRIVACY before external operation.
+- [ ] P9-OBSERVABILITY (local request and worker signals delivered, 2026-12-02): the
+  API, public sites and local cohost write privacy-safe JSON request records with
+  correlation IDs, statuses and timings. Bounded database probes cover the API and
+  public listeners. Cleanup failures and email retries have fixed event codes.
+  [Health and operational logs](../STAGING.md#health-and-operational-logs) documents
+  how to read the signals. Hosted collection, alerts, ingress log privacy and
+  asset and email checks on the intended release target remain open.
 - [ ] P9-DEPLOY (user-requested local staging preparation added, 2026-10-25): [STAGING](../STAGING.md), container builds and isolated loopback-only Compose rehearsal are implemented; no hosted account/domain exists. Hosted protected ingress, production configuration, deployment architecture, staging release/migration checklist, and rollback rehearsal before the first external deployment; do not wait for scoring/results.
 - [ ] P9-RECOVERY: backups, restore rehearsal, retention and incident/runbook procedures before production data use; expand manual competition fallback before M5. Review privacy/accessibility/localization against actual implemented journeys at each release.
 
@@ -148,13 +154,14 @@ for screen-by-screen decisions, control coverage and Day/Night requirements.
 2. [ ] **Shell and account foundation (S01/S03/S04).** Deliver actionable role
    landings, the focused shell, compact language and appearance controls, smaller
    Material actions, field focus and inline password visibility. Give temporary
-   access failures a retry path. Decide current-session sign-out in an ADR before
-   changing the contract. The top bar, assignment visibility, applicant landing,
+   access failures a retry path. The top bar, assignment visibility, applicant landing,
    appearance, focus, inline visibility and sign-in retry copy are implemented
    locally. The header preferences use compact disclosures with visibly selected
    options and descriptions for Venue-aware and Match device. The event-local
-   rail and mobile disclosure cover nine organizer destinations. Personal date
-   format remains open.
+   rail and mobile disclosure cover nine organizer destinations. Sign out ends the
+   browser session and Sign out everywhere revokes the account's sessions under
+   [ADR-033](../adr/033-browser-session-sign-out.md). Profile saves the personal
+   date format for event lists, details and registration cutoffs.
 3. [ ] **Venue journeys (S14/S15).** Use the event-scoped organizer route and
    assignment-driven staff views. Prioritize stage controls, sheet entry, status
    and reconnect. The local implementation prioritizes current performance and
@@ -188,8 +195,15 @@ for screen-by-screen decisions, control coverage and Day/Night requirements.
    studio and festival release gates open.
 6. [ ] **Cross-role acceptance.** Complete rendered, behavior, localization,
    keyboard, assistive and real-device reviews in both modes. Record acceptance
-   by workflow owner before closing the redesign. Start with the director's
-   F12 draft, preview and publication on phone and desktop.
+   by workflow owner before closing the redesign. The first local pass exercised
+   the director's F12 draft, preview and publication at phone and desktop widths
+   in Day and Night and corrected the save-to-preview focus handoff. The
+   [local runner](../CONTENT_EDITOR_VALIDATION.md#local-rehearsal-setup) supplies
+   the real workspace, disposable publication and signed-out public pages. The
+   user deferred manual testing. When it resumes, start with the
+   [director rehearsal](../CONTENT_EDITOR_VALIDATION.md#director-rehearsal),
+   then record feedback on the remaining role journeys, including sign-out and
+   the personal date format.
 
 ## Deferred optional scope
 

@@ -135,3 +135,35 @@ staging email, ingress/shared-process limits, fluent-language/screen-reader and
 complete signup/recovery/invitation/application journeys remain open. No library
 was added or downgraded. Next recorded task: P2-SIGNUP, using the existing owner-only
 draft model, eligibility/session/privacy foundations and translated UI patterns.
+
+## Browser sign-out and personal date format (2026-12-02)
+
+[ADR-033](adr/033-browser-session-sign-out.md) records browser and account scope.
+The account menu names both actions and confirms discard before signing out.
+Browser-session revocation and its audit commit together. The date format is
+an independent account preference for event lists, details and registration
+cutoffs. Numeric formats use the event's calendar date in its configured zone.
+
+Migration `20261202000000_browser_sign_out_and_date_format` adds the nullable
+preference and expiry-indexed revocations. Deploy it with the matching API and
+web code. PostgreSQL fresh and upgrade catalog checks verified that existing
+accounts had automatic formatting and no session revocations after migration.
+Focused Chromium cases cover date preference save, reload and reset in ET/EN/RU,
+including an event with a different local and UTC calendar date. Manual review
+remains deferred. [Current checkpoint](../DEVELOPMENT_PLAN.md).
+
+The five-suite Chromium run passed 137 of 140 cases. One CMS test reached Preview
+before the selected language reached the route. Two sign-out assertions expected
+a generic confirmation label. The final targeted run passed all nine cases,
+including those three, date-format reflow at 320 px and explicit discard of an
+unsaved CMS draft. The Russian Automatic option fits at 320 px. The changed
+account components had zero Impeccable detector findings.
+
+Workspace tests, typecheck, lint, build and Prisma generation, validation and
+format checks passed. The fetched target matched local main at `4ff1101`, with
+no open PRs targeting main.
+
+The full disposable PostgreSQL baseline passed in 255.26 seconds. It verified
+preservation of the other browser and bearer sessions after current sign-out,
+account-wide revocation, rollback when audit insertion fails, duplicate requests,
+expired revocation cleanup and self-only date-format persistence and reset.

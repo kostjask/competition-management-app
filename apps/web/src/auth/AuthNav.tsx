@@ -4,9 +4,10 @@ import { useAuth } from "./useAuth";
 import { useTranslation } from "../i18n/useTranslation";
 import { ErrorFeedback } from "../components/ErrorFeedback";
 import { Button } from "../components/ui/Foundation";
+import { SignOutActions } from "./SignOutActions";
 
 export function AuthNav({ hideSignIn = false }: { hideSignIn?: boolean }) {
-  const { user, loading, error, logout, refreshUser } = useAuth(); const { t } = useTranslation(); const navigate = useNavigate();
+  const { user, loading, error, refreshUser } = useAuth(); const { t } = useTranslation(); const navigate = useNavigate();
   const [open, setOpen] = useState(false); const root = useRef<HTMLDivElement>(null); const trigger = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -26,10 +27,7 @@ export function AuthNav({ hideSignIn = false }: { hideSignIn?: boolean }) {
       <Link to="/auth/profile" onClick={() => setOpen(false)}>{t("Shell.profile")}</Link>
       <Link to="/applications" onClick={() => setOpen(false)}>{t("Application.title")}</Link>
       <Link to="/auth/onboarding" onClick={() => setOpen(false)}>{t("Flow.onboarding")}</Link>
-      <ErrorFeedback error={error} />
-      <Button variant="quiet" disabled={loading} onClick={() => {
-        if (window.confirm(t("Shell.logoutConfirm"))) void logout().then(() => { setOpen(false); navigate("/auth/login", { replace: true }); }).catch(() => {});
-      }}>{t("Shell.logout")}</Button>
+      <SignOutActions allowAll onSignedOut={() => { setOpen(false); navigate("/auth/login", { replace: true }); }} />
     </div>}
   </div>;
 }

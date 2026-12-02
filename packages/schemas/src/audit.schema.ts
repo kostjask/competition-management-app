@@ -18,6 +18,7 @@ export const AuditActorSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("SYSTEM") }), z.strictObject({ kind: z.literal("ANONYMOUS") }),
 ]);
 export const AuditMetadataSchema = z.strictObject({
+  sessionScope: z.enum(["browser", "account"]).optional(),
   operationId: z.uuid().optional(), documentId: z.uuid().optional(), revisionId: z.uuid().nullable().optional(), assetId: z.uuid().optional(),
   revision: z.int().positive().optional(),
   reasonCode: z.enum(["CONTACT_ORGANIZER", "INCOMPLETE_DETAILS", "INELIGIBLE", "CAPACITY"]).nullable().optional(),

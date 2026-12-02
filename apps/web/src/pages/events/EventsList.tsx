@@ -4,11 +4,12 @@ import type { Event } from "@dance/schemas";
 import { getEvents } from "../../api/events";
 import { toUiError, type UiError } from "../../api/error";
 import { useTranslation } from "../../i18n/useTranslation";
-import { RoleGate } from "../../auth";
+import { RoleGate, useAuth } from "../../auth";
 import { Button, EmptyState, ErrorSummary, LoadingState } from "../../components/ui/Foundation";
 import { eventDateRange, eventLocality } from "../../features/events/discovery";
 import "./event-discovery.css";
 export default function EventsList() {
+  const { user } = useAuth();
   const { t, locale } = useTranslation(); const [events, setEvents] = useState<Event[]>([]); const [loading, setLoading] = useState(true); const [error, setError] = useState<UiError | null>(null); const [attempt, setAttempt] = useState(0);
   useEffect(() => { let active = true; void getEvents().then(result => { if (active) setEvents(result); }).catch((err: unknown) => { if (active) setError(toUiError(err)); }).finally(() => { if (active) setLoading(false); }); return () => { active = false; }; }, [attempt]);
   return (
@@ -36,7 +37,7 @@ export default function EventsList() {
             <li className="discovery-list-item" key={event.id}>
               <div className="discovery-list-event">
                 <h2>{event.name}</h2>
-                <p className="discovery-date">{eventDateRange(event, locale)}</p>
+                <p className="discovery-date">{eventDateRange(event, locale, user?.preferredDateFormat)}</p>
                 {event.venue && <p>{event.venue}</p>}
                 {(event.city || event.country) && <p>{eventLocality(event, locale)}</p>}
               </div>

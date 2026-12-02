@@ -5,6 +5,7 @@ import { config } from "../config/env";
 import { NotFoundError } from "../errors";
 import type { PrismaClient } from "@prisma/client";
 import { contentTransaction } from "./content";
+import { writeLog } from "../observability/log";
 
 // Separate namespace: never served by the existing /uploads route or a webroot.
 const root = () => path.resolve(config.storage.local.path, "content-private");
@@ -59,6 +60,6 @@ export async function cleanupContentAssets(db: PrismaClient, now = new Date()) {
 }
 export function startContentCleanup(db: PrismaClient) {
   let running = false;
-  const timer = setInterval(() => { if (running) return; running = true; void cleanupContentAssets(db).catch(() => console.error("Content cleanup pending")).finally(() => { running = false; }); }, 60000);
+  const timer = setInterval(() => { if (running) return; running = true; void cleanupContentAssets(db).catch(() => writeLog("warn", { event: "runtime_failure", component: "content_cleanup" })).finally(() => { running = false; }); }, 60000);
   timer.unref(); return () => clearInterval(timer);
 }
