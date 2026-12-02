@@ -67,37 +67,40 @@ accessibility requirements. Target domains are not mounted production routing.
 
 P4-PUBLIC-MODEL defines this contract; P4-PUBLIC-EDITOR implements it locally.
 See [exact delivered boundaries](../api/content.md) and [validation](../CONTENT_EDITOR_VALIDATION.md).
-Use Hallmark app-screen review and the operational Cobalt direction from
-[DESIGN](../../DESIGN.md), not annual festival artwork on working controls.
-The signature is a draft/published revision ledger beside the structured editor,
-with exact revision identity and the next permitted action. No marketing hero,
-stock material, invented totals or silent publication. The director/developer
-audience and maintenance purpose are established by product scope.
+Use Hallmark app-screen review and the workspace Day and Night direction from
+[DESIGN](../../DESIGN.md). The editor leads with the document name, saved draft
+number and publication status. Save draft sits next to the editing status.
+Document details retain the exact draft and published IDs and operation
+receipts. The director/developer audience and maintenance purpose are
+established by product scope.
 
 - Studio view: ordered about, teachers, classes, timetable, joining/contact and
   selected-media sections. Native fields/disclosures keep one editing task in
   view; class/teacher references use stable IDs, never matching by name.
-- Festivals view: a ruled festival/edition index with explicit draft/published
-  state, edition selection and create/copy actions. Edition view separates
-  editorial fields from read-only canonical event facts and links to setup/rules.
-  Public biographies remain distinct from staff assignments.
-- Desktop places revision/readiness alongside the form; phone/tablet stacks it
-  in document order. Preserve a capped measure, tokenized color/type, instant
-  visible focus, 44px hit areas and reduced motion. No color-only state.
+- Festivals view: the portal lists editions with their publication state and
+  offers separate festival and edition creation. Copying an edition reveals its
+  eligible sections. An edition opens its own editor, with canonical facts and
+  links to competition setup and rules. Public biographies remain distinct
+  from staff assignments.
+- Desktop places preview and publication next to the form. Phone and tablet
+  place the editor and save status first. Document tools hold history,
+  images and rights, linking, and archive. Preserve a capped measure,
+  tokenized color/type, instant visible focus and 44px control targets.
 - URL retains selected edition, section and preview language through validated
   nonsecret IDs/keys. Fields stay mounted in component state; no draft text,
   secrets or media bytes in query strings/browser persistence.
-- Source language and ET/EN/RU translations are explicit. Preview all locales
-  with actual-language fallback notices and HTML lang. Optional translations
-  can be cleared. Interface/error/confirmation copy uses all three dictionaries;
-  language choice grants no permission.
+- Source, translation and preview controls use full language names. Preview
+  shows fallback notices and marks the actual language in HTML. Optional
+  translations can be cleared. Changing the preview language requires a new
+  preview before publishing. Interface, error and confirmation copy is
+  available in ET/EN/RU.
 
 | State/action | Observable behavior |
 | --- | --- |
 | Loading / empty / error | Form/index-shaped loading placeholders; missing content explains one create/edit action; translated error and explicit retry without losing work |
 | Edit / save | Mark unsaved work; Save announces the acknowledged draft revision; current published revision remains visible |
 | Preview | Authorized saved revision only; Save first for unsaved fields; private/noindex notice and viewport/language selection; no preview capability tokens in public links |
-| Publish | Exact saved revision, canonical facts, readiness and impact; disabled reasons link to fields; explicit confirmation publishes no unsaved fields |
+| Publish | Readiness links to fields. Confirmation identifies the selected document, saved revision, preview language and public impact. Preview shows current canonical facts for linked editions. |
 | Unpublish / rollback / retire | Explain affected URLs/media; explicit confirmation; acknowledge receipt and refresh live state; rollback rechecks policy/rights |
 | Conflict | Retain local fields beside server revision; compare/reload/manual reconciliation; no automatic overwrite or merge |
 | Uncertain response | Retain operation ID/body; reconcile receipt/current version before explicit same-operation retry; superseded receipt never claims current publication |

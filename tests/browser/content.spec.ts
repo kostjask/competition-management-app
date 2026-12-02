@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { CmsPayloadSchema, CmsIndexSchema, CmsEditionCreateSchema, emptyCmsPayload, cmsReadiness, cmsText, type CmsDocument, type CmsPayload, type CmsPublic, type UserProfile } from "../../packages/schemas/src/index";
 import { contentTranslations, type ContentKey } from "../../apps/web/src/i18n/contentTranslations";
 import { getTranslation } from "../../apps/web/src/i18n/translations";
-import type { Locale } from "../../apps/web/src/i18n/locale";
+import { languageNames, type Locale } from "../../apps/web/src/i18n/locale";
 const id = "11111111-1111-4111-8111-111111111111"; const portalId = "22222222-2222-4222-8222-222222222222";
 const label = (key: ContentKey, locale: Locale = "en") => contentTranslations[key][locale];
 const profile = (admin = true): UserProfile => ({ id: "admin", name: "Synthetic director", email: "director@example.invalid", preferredLocale: null, createdAt: "2026-01-01T00:00:00.000Z", isAdmin: admin, roles: [], permissions: [] });
@@ -14,7 +14,7 @@ function cmsDocument(kind: CmsPayload["kind"], documentId: string): CmsDocument 
 }
 async function install(page: Page, locale: Locale = "en", width = 390) {
   await page.setViewportSize({ width, height: 950 }); await page.addInitScript(value => localStorage.setItem("app-language", value), locale);
-  const state = { ...CmsIndexSchema.parse({ documents: [cmsDocument("STUDIO_SITE", id), cmsDocument("FESTIVAL_PORTAL", portalId)], festivals: [] }), admin: true, valid: true, writes: [] as Record<string, unknown>[], lost: false, conflict: false, failRead: false, receipts: new Map<string, unknown>(), publishCount: 0, policyDigest: 'a'.repeat(64) };
+  const state = { ...CmsIndexSchema.parse({ documents: [cmsDocument("STUDIO_SITE", id), cmsDocument("FESTIVAL_PORTAL", portalId)], festivals: [] }), admin: true, valid: true, writes: [] as Record<string, unknown>[], lost: false, conflict: false, failRead: false, receipts: new Map<string, unknown>(), revisions: new Map<string, CmsDocument["draft"]>(), publishCount: 0, policyDigest: 'a'.repeat(64) };
   await page.route("**/api/v1/**", async route => {
     const url = new URL(route.request().url()); const path = url.pathname; const method = route.request().method();
     const failure = (status: number, reason: string) => route.fulfill({ status, json: { code: "ERROR", reason, issues: [], params: {} } });
@@ -34,11 +34,17 @@ async function install(page: Page, locale: Locale = "en", width = 390) {
     if (path.includes("/operations/")) { const value = state.receipts.get(path.split("/").at(-1)!); return value ? route.fulfill({ json: value }) : failure(404, "recordNotFound"); }
     if (path.endsWith("/preview")) {
       const requestedLocale = url.searchParams.get("locale") === "ru" ? "ru" : url.searchParams.get("locale") === "en" ? "en" : "et";
-      const payload = doc.draft.payload;
-      const content: CmsPublic = { kind: payload.kind, identity: null, revisionId: doc.draft.id, publishedAt: doc.draft.createdAt, requestedLocale, primaryLocale: "et", fields: ["title", "introduction"].flatMap(key => { const text = key === "title" ? payload.title : payload.introduction; return text ? [{ path: key, value: cmsText(text, requestedLocale) }] : []; }), images: [], links: [], facts: null, policyChanged: false, contact: { email: payload.contact.email, phone: null }, action: { kind: "contact", email: payload.contact.email, phone: null }, timetable: [], profiles: [], classes: [], brand: null, startsOn: null, endsOn: null };
+      const revisionId = url.searchParams.get("revisionId");
+      const revision = revisionId === doc.draft.id ? doc.draft : state.revisions.get(doc.id);
+      if (!revision || revision.id !== revisionId) return failure(404, "recordNotFound");
+      const payload = revision.payload;
+      const content: CmsPublic = { kind: payload.kind, identity: null, revisionId: revision.id, publishedAt: revision.createdAt, requestedLocale, primaryLocale: "et", fields: ["title", "introduction"].flatMap(key => { const text = key === "title" ? payload.title : payload.introduction; return text ? [{ path: key, value: cmsText(text, requestedLocale) }] : []; }), images: [], links: [], facts: null, policyChanged: false, contact: { email: payload.contact.email, phone: null }, action: { kind: "contact", email: payload.contact.email, phone: null }, timetable: [], profiles: [], classes: [], brand: null, startsOn: null, endsOn: null };
       return route.fulfill({ json: { content, issues: cmsReadiness(payload), policyDigest: state.policyDigest, facts: doc.facts } });
     }
-    if (path.endsWith("/revisions") && method === "GET") return route.fulfill({ json: [doc.draft] });
+    if (path.endsWith("/revisions") && method === "GET") {
+      const previous = state.revisions.get(doc.id);
+      return route.fulfill({ json: previous ? [doc.draft, previous] : [doc.draft] });
+    }
     if (method === "GET") return route.fulfill({ json: doc });
     const body: Record<string, unknown> = route.request().postDataJSON(); state.writes.push(body);
     if (state.conflict) return failure(409, "concurrentChange");
@@ -52,27 +58,110 @@ async function install(page: Page, locale: Locale = "en", width = 390) {
     if (state.lost) { state.lost = false; return route.abort(); } return route.fulfill({ json: receipt });
   }); return state;
 }
-for (const locale of ["et", "en", "ru"] as const) for (const width of [320, 390, 768, 1440]) {
-  test(`${locale} S20 save preview publish and keyboard at ${width}px`, async ({ page }, info) => {
-    const state = await install(page, locale, width); await page.goto("/app/content/studio"); await expect(page.locator("#cms-title-sourceText")).toHaveValue("Stuudio");
+for (const locale of ["et", "en", "ru"] as const) for (const width of [320, 390, 768, 1440, 1920]) for (const mode of ["day", "night"] as const) {
+  test(`${locale} S20 save preview publish and keyboard at ${width}px in ${mode}`, async ({ page }, info) => {
+    const state = await install(page, locale, width);
+    await page.addInitScript(value => localStorage.setItem("workspace-appearance", value), mode);
+    await page.goto("/app/content/studio");
+    const source = page.locator("#cms-title-sourceText");
+    await expect(source).toHaveValue("Stuudio");
+    await expect(page.locator("html")).toHaveAttribute("data-workspace-mode", mode);
+    await expect(page.getByRole("heading", { name: label("studio", locale), level: 1 })).toBeVisible();
+    const sourceLanguage = page.getByLabel(label("sourceLocale", locale));
+    await expect(sourceLanguage.locator("option:checked")).toHaveText(languageNames.et);
+    const previewLanguage = page.getByLabel(label("previewLanguage", locale));
+    await expect(previewLanguage.locator("option")).toHaveText(Object.values(languageNames));
+    if (width <= 768) {
+      const editorBox = await source.boundingBox();
+      const publicationBox = await page.locator(".cms-publication").boundingBox();
+      expect(editorBox!.y + editorBox!.height).toBeLessThan(publicationBox!.y);
+    }
     await page.locator("#cms-title-sourceText").fill("Muudetud"); await expect(page.getByText(label("unsaved",locale),{exact:true})).toBeVisible();
+    if ((locale === "en" && width === 1440) || (locale === "ru" && width === 320)) {
+      await page.screenshot({ path: info.outputPath(`content-draft-${locale}-${width}-${mode}.png`), fullPage: true });
+    }
     await expect(page.getByRole("button", { name: label("preview",locale),exact:true })).toBeDisabled();
     await page.getByRole("button",{name:label("save",locale),exact:true}).click(); await expect(page.getByText(label("saved",locale),{exact:true})).toBeVisible(); expect(state.writes).toHaveLength(1); expect(state.publishCount).toBe(0);
     await page.locator("#cms-preview-locale").selectOption("ru"); await page.getByRole("button",{name:label("preview",locale),exact:true}).click();
     await expect(page.locator('.cms-preview h2[lang="et"]')).toHaveText("Muudetud"); await expect(page.locator('.cms-preview p[lang="et"]').filter({hasText:"<script>literal</script>"})).toBeVisible(); await expect(page.locator(".cms-preview script")).toHaveCount(0);
     await expect(page.getByRole("region", { name: label("preview", locale), exact: true })).toBeFocused();
-    if (locale === "en" && width === 390) await page.screenshot({ path: info.outputPath("content-preview-390.png"), fullPage: true });
+    if (locale === "en" && width === 390) await page.screenshot({ path: info.outputPath(`content-preview-390-${mode}.png`), fullPage: true });
     await page.getByRole("button", { name: label("backToEditor", locale), exact: true }).click();
     await expect(page.getByRole("button", { name: label("preview", locale), exact: true })).toBeFocused();
+    await expect(page.getByRole("region", { name: label("preview", locale), exact: true })).toHaveCount(0);
     await page.getByRole("button",{name:label("publish",locale),exact:true}).click(); const region = page.locator(".cms-confirm"); await expect(region).toBeFocused(); await region.getByRole("button",{name:label("cancel",locale),exact:true}).click(); await expect(page.getByRole("button",{name:label("publish",locale),exact:true})).toBeFocused(); expect(state.publishCount).toBe(0);
-    await page.getByRole("button",{name:label("publish",locale),exact:true}).click(); await region.getByRole("checkbox").check(); await region.getByRole("button",{name:label("confirm",locale),exact:true}).click(); await expect(page.getByText(label("saved",locale),{exact:true})).toBeVisible(); expect(state.publishCount).toBe(1);
+    await page.getByRole("button",{name:label("publish",locale),exact:true}).click();
+    await expect(region).toContainText(label("studio", locale));
+    await expect(region).toContainText("#2");
+    await expect(region).toContainText(languageNames.ru);
+    await expect(region).toContainText(label("publishImpact", locale));
+    await region.getByRole("checkbox", { name: label("publishConfirm", locale) }).check();
+    await region.getByRole("button",{name:label("confirm",locale),exact:true}).click();
+    await expect(page.getByText(label("saved",locale),{exact:true})).toBeFocused();
+    expect(state.writes[1]?.revisionId).toBe(state.documents[0]?.draft.id);
+    expect(state.publishCount).toBe(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await page.screenshot({path:info.outputPath(`content-${locale}-${width}.png`),fullPage:true});
   });
 }
+
+test("S20 history pins publication to the reviewed revision and changing preview language requires a new review", async ({ page }) => {
+  const state = await install(page);
+  const document = state.documents[0]!;
+  const earlier = structuredClone(document.draft);
+  earlier.payload.title!.sourceText = "Earlier studio";
+  state.revisions.set(document.id, earlier);
+  document.draft = { ...document.draft, id: randomUUID(), number: 2 };
+  await page.goto("/app/content/studio");
+  await page.locator("summary").filter({ hasText: label("history") }).click();
+  const olderRow = page.locator(".cms-history-row").filter({ hasText: "#1" });
+  const historyPreview = olderRow.getByRole("button", { name: label("rollback") });
+  await historyPreview.click();
+  await expect(page.locator(".cms-preview h2")).toHaveText("Earlier studio");
+  const publish = page.getByRole("button", { name: label("publish"), exact: true });
+  await publish.click();
+  await expect(page.locator(".cms-confirm")).toContainText("#1");
+  await page.getByLabel(label("previewLanguage")).selectOption("ru");
+  await expect(page.locator(".cms-confirm")).toHaveCount(0);
+  await expect(publish).toBeDisabled();
+  await historyPreview.click();
+  await expect(page.locator(".cms-preview h2")).toHaveText("Earlier studio");
+  await publish.click();
+  await page.locator(".cms-confirm").getByRole("checkbox").check();
+  await page.locator(".cms-confirm").getByRole("button", { name: label("confirm"), exact: true }).click();
+  await expect(page.getByText(label("saved"), { exact: true })).toBeVisible();
+  expect(state.writes).toHaveLength(1);
+  expect(state.writes[0]?.revisionId).toBe(earlier.id);
+  expect(document.publishedRevisionId).toBe(earlier.id);
+});
+
+test("S20 declining discard from the workspace menu retains the section and draft", async ({ page }) => {
+  const state = await install(page);
+  await page.goto("/app/content/studio?section=introduction");
+  const field = page.locator("#cms-introduction-sourceText");
+  await field.fill("Draft retained after declining");
+  await page.getByRole("button", { name: getTranslation("Shell.menu", "en"), exact: true }).click();
+  const festival = page.getByRole("navigation", { name: getTranslation("Shell.navigation", "en") }).getByRole("link", { name: label("festivals"), exact: true });
+  page.once("dialog", async dialog => {
+    expect(dialog.message()).toBe(label("leave"));
+    await dialog.dismiss();
+  });
+  await festival.click();
+  await expect(page).toHaveURL(/studio\?section=introduction$/);
+  await expect(field).toHaveValue("Draft retained after declining");
+  await page.locator("#cms-section").selectOption("title");
+  await page.locator("#cms-section").selectOption("introduction");
+  await expect(field).toHaveValue("Draft retained after declining");
+  expect(state.writes).toHaveLength(0);
+});
 test("S20 lost acknowledgement reconciles receipt without replay and retains local work", async ({page}) => {
   const state = await install(page); await page.goto("/app/content/studio"); await page.locator("#cms-title-sourceText").fill("Saved but uncertain"); state.lost = true;
   await page.getByRole("button",{name:label("save"),exact:true}).click(); await expect(page.getByRole("button",{name:label("reconcile"),exact:true})).toBeVisible(); await expect(page.locator("#cms-title-sourceText")).toHaveValue("Saved but uncertain"); await expect(page.locator("#cms-title-sourceText")).toBeDisabled();
+  page.once("dialog", async dialog => {
+    expect(dialog.message()).toBe(label("leavePending"));
+    await dialog.dismiss();
+  });
+  await page.locator(".cms-mast").getByRole("link", { name: label("festivals"), exact: true }).click();
+  await expect(page).toHaveURL(/\/content\/studio$/);
   state.failRead = true; await page.getByRole("button",{name:label("reconcile"),exact:true}).click(); await expect(page.locator(".cms-error-summary")).toBeVisible(); state.failRead = false;
   await page.getByRole("button",{name:label("reconcile"),exact:true}).click(); await expect(page.getByText(label("server"),{exact:true})).toBeVisible(); expect(state.writes).toHaveLength(1); await expect(page.getByRole("button",{name:label("retrySame"),exact:true})).toBeDisabled();
   await page.getByRole("button",{name:label("useServer"),exact:true}).click(); await expect(page.locator("#cms-title-sourceText")).toBeEnabled(); expect(state.writes).toHaveLength(1);
@@ -163,7 +252,7 @@ for (const outcome of ["success", "failure"] as const) test(`S20 delayed preview
   expect(state.writes).toHaveLength(0);
 });
 
-test("S20 festival copy selection and canonical edition facts stay separate", async ({ page }, info) => {
+test("S20 festival copy and publication stay scoped to the selected edition", async ({ page }, info) => {
   const state = await install(page, "en", 768);
   const festivalId = randomUUID();
   state.festivals.push({ id: festivalId, name: "Synthetic festival", slug: "synthetic" });
@@ -189,14 +278,37 @@ test("S20 festival copy selection and canonical edition facts stay separate", as
   await expect(page.locator(".cms-index").getByRole("link", { name: "Synthetic festival / 2028", exact: true })).toBeVisible();
   expect(state.writes[0]).toMatchObject({ festivalId, slug: "2028", copyDocumentId: source.id, sections: ["rules"], expectedVersion: 1 });
   await page.locator(".cms-index").getByRole("link", { name: source.label, exact: true }).click();
+  await expect(page.getByRole("heading", { name: source.label, level: 1 })).toBeVisible();
+  await expect(page.locator(".cms-index")).toHaveCount(0);
   await expect(page.locator(".cms-facts")).toContainText("Canonical hall");
   await expect(page.locator(".cms-facts").getByRole("link", { name: label("setup"), exact: true })).toHaveAttribute("href", "/app/admin/events/synthetic-event/setup");
   await page.locator("#cms-section").selectOption("startsOn");
   await expect(page.locator("#cms-startsOn")).toBeDisabled();
+  await page.locator("#cms-section").selectOption("title");
+  await page.locator("#cms-title-sourceText").fill("Revised synthetic edition");
+  await page.getByRole("button", { name: label("save"), exact: true }).click();
+  await expect(page.getByText(label("saved"), { exact: true })).toBeVisible();
   source.facts.venue = "Updated canonical hall";
   await page.getByRole("button", { name: label("preview"), exact: true }).click();
   await expect(page.locator(".cms-facts")).toContainText("Updated canonical hall");
+  await expect(page.locator(".cms-preview h2")).toHaveText("Revised synthetic edition");
   await page.screenshot({ path: info.outputPath("content-edition-canonical-768.png"), fullPage: true });
+  const confirmation = page.locator(".cms-confirm");
+  await page.getByRole("button", { name: label("publish"), exact: true }).click();
+  await expect(confirmation).toContainText(source.label);
+  await confirmation.getByRole("checkbox").check();
+  await confirmation.getByRole("button", { name: label("confirm"), exact: true }).click();
+  await expect(page.getByText(label("saved"), { exact: true })).toBeVisible();
+  expect(source.publishedRevisionId).toBe(source.draft.id);
+  expect(state.documents.filter(row => row.id !== source.id).every(row => row.publishedRevisionId === null)).toBe(true);
+
+  const withdraw = page.getByRole("button", { name: label("unpublish"), exact: true });
+  await withdraw.click();
+  await expect(confirmation).toContainText(label("impact"));
+  await confirmation.getByRole("checkbox").check();
+  await confirmation.getByRole("button", { name: label("confirm"), exact: true }).click();
+  await expect(withdraw).toHaveCount(0);
+  expect(source.publishedRevisionId).toBeNull();
 });
 test("S20 ordinary users receive denied navigation and no CMS requests", async ({page}) => {
   const state = await install(page);

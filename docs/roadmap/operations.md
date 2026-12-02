@@ -182,11 +182,14 @@ for screen-by-screen decisions, control coverage and Day/Night requirements.
    linked class and timetable details, direct joining contacts and script-free
    Day and Night. S19/F02 shows distinct edition lists and opens each edition
    with its facts and current published handoff. Approved archives retain their
-   edition, date and language. Continue with S20 draft, preview and publication
-   in content administration. Keep the separate studio and festival release gates.
+   edition, date and language. S20/F12 is implemented locally with editing
+   first, full language names, exact-revision preview and publication, and
+   edition-specific settings. Keep director acceptance and the separate
+   studio and festival release gates open.
 6. [ ] **Cross-role acceptance.** Complete rendered, behavior, localization,
    keyboard, assistive and real-device reviews in both modes. Record acceptance
-   by workflow owner before closing the redesign.
+   by workflow owner before closing the redesign. Start with the director's
+   F12 draft, preview and publication on phone and desktop.
 
 ## Deferred optional scope
 

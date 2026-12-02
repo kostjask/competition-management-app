@@ -1,6 +1,6 @@
 # Development checkpoint
 
-Updated: 2026-12-01. This file owns current priority, state summary and release
+Updated: 2026-12-02. This file owns current priority, state summary and release
 gates. [Product scope](docs/PRODUCT_SCOPE.md) owns audiences/features; roadmaps own
 task checkboxes. [The map](docs/README.md) routes selected work to its docs/source.
 
@@ -158,10 +158,22 @@ review used Playwright recaptures. Documentation checks passed with ignored
 Hallmark scratch files excluded. The target recheck matched local main at
 `6ac0c66` and found no open PRs.
 
-**Next action.** Redesign S20 content administration, starting with the
-studio and festival draft, preview and publication journeys. Continue step 5 of the
+S20 content administration is redesigned locally. The Studio website and
+each festival document lead with their saved draft, publication state and
+section editor. Source, translation and preview use full language names.
+Publication review names the document, exact saved revision, preview language
+and public impact. Linked edition facts appear in preview. An edition opens
+directly into its editor, and the festival index owns the create and copy
+actions. The workspace prompts before leaving unsaved or unconfirmed work.
+[CMS validation](docs/CONTENT_EDITOR_VALIDATION.md#s20-redesign-2026-12-02)
+records local checks. Director acceptance and the two public release gates
+remain open.
+
+**Next action.** Begin step 6 of the
 [redesign queue](docs/roadmap/operations.md#app-redesign-delivery-order).
-Current-session sign-out remains an ADR decision.
+Review the director's F12 draft-to-publication journey on phone and desktop
+in Day and Night, then record workflow-owner, language and assistive feedback
+across the redesigned journeys. Current-session sign-out remains an ADR decision.
 
 Local sign-in returned HTTP 500 while the development PostgreSQL service was
 down. Starting Docker Desktop restored the existing database. Verified API
@@ -529,7 +541,7 @@ complete by the replan. Select the first actionable unchecked task by default.
 | 8 | P6-LIVE-MODEL/P6-SCHEDULE with S13 and P6-SCORING-MODEL/TEMPLATES — complete locally | ADR-030/004 queues, exact scoring and organizer rubric/panel setup pass full local checks |
 | 9 | P6-JUDGE/S15 and judge-side P6-RECOVERY — complete locally | Own exact rubric and acknowledged scoring; ADR-031 owns read-first recovery |
 | 10 | P6-MODERATOR/S14 — complete locally | Scoped queue and frozen-panel counts, acknowledged controls and reasoned exceptions |
-| 11 | P9-UI-REDESIGN — active | S09–S13, scoring setup, S16 private results, S17 staff and S18–S19 public discovery are implemented locally. Continue with S20 content administration through the [redesign queue](docs/roadmap/operations.md#app-redesign-delivery-order). |
+| 11 | P9-UI-REDESIGN — active | S09–S13, scoring setup, S16 private results, S17 staff and S18–S20 public discovery and editing are implemented locally. Begin cross-role acceptance through the [redesign queue](docs/roadmap/operations.md#app-redesign-delivery-order). |
 | 12 | P7-CALCULATE and private S16 finalization — complete locally | ADR-032 consumes frozen submitted sheets and finalizes one reviewed revision with atomic event state. |
 | 13 | P6-RECOVERY — local preparation delivered, venue acceptance open | Rehearse F07–F09 on the intended devices and network before M5 acceptance. |
 | 14 | P7-PUBLISH / P7-EXPORT — deferred | The user requested private results. Confirm a public projection, correction policy and release scope before resuming. |

@@ -5,6 +5,29 @@ design. This is local technical evidence, not a public-site launch, content-righ
 approval, staging deployment or human visual/language/assistive acceptance.
 [Implemented contract](api/content.md) · [Roadmap](roadmap/website.md).
 
+## S20 redesign (2026-12-02)
+
+The studio and festival editors put the selected document and saved draft
+ahead of publication. Full language names distinguish translation and
+preview from the interface language. Publication shows the exact reviewed
+revision and language, including when republishing from history. The festival
+index owns creation and selective copy. Edition preview includes current
+linked competition facts. Leaving an unconfirmed operation warns that the
+server may have applied it.
+
+| Check | Result |
+| --- | --- |
+| `pnpm test:focus browser content.spec.ts` | All 44 Chromium cases passed in the final run. The matrix covers ET/EN/RU and Day and Night at 320, 390, 768, 1440 and 1920 px. Additional cases cover historical revision review, edition copy/publish/unpublish, draft navigation, denied access, conflict and receipt recovery, and late preview responses. |
+| `node scripts/test-baseline.cjs --content-only` | Passed on an isolated PostgreSQL database. The suite exercised authority, revision and policy conflicts, retries, audit rollback, copy exclusions, real published reads and media withdrawal. |
+| Workspace and Prisma | Build, workspace tests, typecheck, lint, Prisma generate, validate and format check passed. |
+| Visual review | Hallmark source sweep returned zero Floor, Reflex or warning findings. The renderer lacked Puppeteer, so the visual review used Playwright captures of the studio editor and preview in both modes and the linked edition preview. The literal before/after source comparison flagged restructured callbacks. The browser suite exercised the affected behavior. Impeccable reported no findings. |
+| Repository | The fetched target matched local main at `9506943`. There were no open PRs. Markdown checks passed with the pre-existing ignored Hallmark scratch files excluded. |
+
+The redesign is local to the workspace. Director acceptance, fluent
+language and assistive review, and the separate public release gates remain
+open. [S20 composition](ui/public.md#s20-composition-and-recovery-contract) ·
+[Redesign queue](roadmap/operations.md#app-redesign-delivery-order).
+
 ## Continuation and revalidation (2026-11-17)
 
 The clean checkout was main/upstream origin/main at `04f3ccd`. Authorized fetch

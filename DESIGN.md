@@ -83,6 +83,14 @@ published organizer contacts. The results archive lists each document with
 its edition, date and language. The public festival follows the device's Day
 or Night preference and uses the published edition accent in both modes.
 
+Website content leads with the selected document and its saved and published
+revisions. The section editor puts Save draft beside the draft status. The
+publication panel follows the editor on phones and sits beside it on wider
+screens. Preview opens the saved revision in the chosen language and shows
+the competition facts used in review. Confirmation names the document,
+revision, language and public impact. History, media rights and edition
+settings are available below the editing and publication controls.
+
 ### Previous implementation
 
 On 2026-11-25 the user chose Material Studio as the base with parts of
