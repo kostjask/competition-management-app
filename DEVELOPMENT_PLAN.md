@@ -1,6 +1,6 @@
 # Development checkpoint
 
-Updated: 2026-12-03. This file owns current priority, state summary and release
+Updated: 2026-12-04. This file owns current priority, state summary and release
 gates. [Product scope](docs/PRODUCT_SCOPE.md) owns audiences/features; roadmaps own
 task checkboxes. [The map](docs/README.md) routes selected work to its docs/source.
 
@@ -246,9 +246,47 @@ consumes the exact reservation. Existing storage URLs continue to use the canoni
 path. On the intended volume, verify hard-link support under `STORAGE_PATH`.
 [Crash recovery evidence](docs/IMAGE_BOUNDARIES_VALIDATION.md#recoverable-upload-staging-on-2026-12-03).
 
-**Next local action.** Audit environment and generated Prisma client inputs under
-P9-TEST-SPEED before proposing hosted Turbo caching. Legacy file and token cleanup
-remains subject to a retention decision under P8-DELIVERY-HARDENING.
+**P9-TEST-SPEED cache inputs audited locally.** Turbo now tracks the web
+build's Vite environment files, the API test's local dotenv file and the shared
+TypeScript configuration. Prisma generation remains an explicit prerequisite.
+A Vite environment-file change rebuilt the bundle with the new API URL, and a
+repeat build reused it. [Cache input audit](docs/TESTING.md#turbo-cache-input-audit-2026-12-04).
+
+**P9-TEST-SPEED cold measurement prepared locally.** A manual CI input gives the
+workspace job a fresh pnpm store. Existing runs confirmed cache misses and hits
+on different revisions. Collect the matched cold and warm pair after the input
+is published. [Timing procedure](docs/TESTING.md#pnpm-store-timing).
+
+**P9-TEST-SPEED migration fixture parallelism.** The baseline fixture map records
+shared tables, triggers, documents and sweeps. The four schema-isolated
+historical migration checks now run concurrently. Two paired local rounds
+took 33–34 seconds in parallel and 52–61 seconds in sequence. The HTTP checks
+still run in order. [Fixture dependencies and timing](docs/TESTING.md#baseline-fixture-dependencies).
+
+**Next local quality action.** Measure the existing content-only baseline as
+the first candidate for an independent HTTP group, including its extra migration
+and seed cost. Legacy file and token cleanup remains subject to a retention
+decision under P8-DELIVERY-HARDENING.
+
+**P3-STUDIO-NAMES delivered locally.** Independently owned studios can share a
+display name in the same event. Migration 53 removes global name uniqueness.
+Application review searches by name, location or studio reference, and entry
+owner choices keep the exact studio ID. Full disposable PostgreSQL, migration
+parity and 122 focused Chromium checks passed.
+[Policy](docs/adr/034-studio-display-names.md) and [validation](docs/TESTING.md#studio-display-name-checks).
+
+**P3-STUDIO-IDENTITY preparation delivered locally.** Shared roster edits must
+honor every affected active event lock under [ADR-035](docs/adr/035-shared-roster-locks.md).
+The aggregate preflight found no contradictory studio relationships in the
+disposable local database. Migration 54 backfills only unregistered studios as
+pending and preserves existing decisions. Private music rejects contradictory
+legacy registrations. [Migration and access checks](docs/TESTING.md#studio-identity-preflight).
+
+**Next major development action.** Move event-scoped studio consumers to the
+exact registration, and wire protected history reads to captured values under
+[P3-STUDIO-IDENTITY](docs/roadmap/registration.md#phase-3--registration-and-entry-data-foundations).
+Implement the shared lock checks and replace `Studio.eventId` after the access
+paths and retained foreign-key relationships pass their migration checks.
 
 **Next release action.** Once hosting ownership and access are authorized,
 identify the protected WEB-STUDIO staging target under
@@ -635,8 +673,8 @@ and continue the first actionable local participant task; do not wait on account
 or bypass release criteria. P4-STUDIO-PAGES and P4-PUBLIC-PAGES share model/editor
 prerequisites but each has independent acceptance. P4-STAFF remains locally
 complete; future member/reuse work retains its own policy and identity gates.
-P3-STUDIO-NAMES/IDENTITY with P5-REUSE precede cross-event shared-roster reuse;
-indexes/data hygiene follow actual queries/invariants. Phase 3 stays open.
+P3-STUDIO-NAMES is complete locally. P3-STUDIO-IDENTITY precedes cross-event
+shared-roster reuse under P5-REUSE. Phase 3 stays open.
 
 Attach existing authorization/audit, ET/EN/RU, component/browser/recovery and
 rendered/Hallmark acceptance to each slice. Cross-cutting UI/QA tasks are

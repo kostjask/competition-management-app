@@ -30,8 +30,6 @@ try {
     }
     $expectedSql = Get-Content -Raw -LiteralPath $expectedSqlPath
     $expectedSql = $expectedSql.Replace('CREATE SCHEMA IF NOT EXISTS "public";', '')
-    $studioSql = Get-Content -Raw apps/api/prisma/migrations/20260219175019_studio_approval_status_and_soft_delete_name_rule/migration.sql
-    $expectedSql += "`n" + ((($studioSql -split "`n") | Where-Object { $_ -match '^CREATE UNIQUE INDEX' }) -join "`n")
     # Prisma cannot express these partial/null-safe indexes. Compare their exact
     # definitions as well, rather than excluding them from the parity inventory.
     $scopeSql = Get-Content -Raw apps/api/prisma/migrations/20261025000000_scope_integrity/migration.sql
@@ -136,6 +134,18 @@ INSERT INTO "StudioEventRegistration" (id, "studioId", "eventId", status, "updat
 UPDATE "Event" SET description = E'  Retained organizer prose\nSecond line  ' WHERE id = 'event';
 '@
             }
+            if ($testSchema -eq $upgradeSchema -and $migration.Name -eq '20261204000000_studio_display_names') {
+                $sql += @'
+INSERT INTO "Studio" (id, "eventId", name, "approvalStatus", "deletedAt") VALUES
+    ('legacy-unregistered', 'event', 'Legacy unregistered fixture', 'APPROVED', NULL),
+    ('legacy-archived', 'event', 'Legacy archived fixture', 'REJECTED', '2026-01-03'),
+    ('legacy-ambiguous', 'event', 'Legacy ambiguous fixture', 'APPROVED', NULL);
+INSERT INTO "StudioEventRegistration" (id, "studioId", "eventId", status, "canEditDuringReview", "updatedAt")
+VALUES ('legacy-other-only', 'legacy-ambiguous', 'APPROVED', 'APPROVED', true, '2026-01-02');
+CREATE TEMP TABLE studio_identity_before AS SELECT id, to_jsonb(s) AS record FROM "Studio" s;
+CREATE TEMP TABLE studio_registration_before AS SELECT id, to_jsonb(r) AS record FROM "StudioEventRegistration" r;
+'@
+            }
             # Separate transactions permit use of enum values added by earlier migrations.
             $migrationSql = Get-Content -Raw (Join-Path $migration.FullName 'migration.sql')
             # Each migration gets one transaction even when it declares its own.
@@ -228,7 +238,7 @@ END $$;
         }
     }
     # Compare tables/columns, enum labels, constraints and indexes with schema-derived DDL.
-    # The extra partial index is intentional SQL-only behavior and is exercised by the fixture.
+    # Include the SQL-only guards, including the remaining partial indexes.
     $sql += @"
 SET search_path TO public;
 CREATE TEMP VIEW migration_signatures AS
@@ -279,6 +289,14 @@ END `$`$;
     Invoke-TestSql "CREATE DATABASE $testDatabase;" -TargetDatabase $Database
     $databaseCreated = $true
     Invoke-TestSql $sql
+    $studioAudit = Get-Content -Raw scripts/audit-studio-identity.sql
+    $findings = Invoke-TestSql "\pset format unaligned`n\pset tuples_only on`nSET search_path TO $upgradeSchema;`n$studioAudit"
+    foreach ($expected in @('studios_without_any_registration|1', 'studios_missing_expected_registration_with_other_events|1',
+            'studios_with_registrations_for_other_events|2', 'registrations_for_other_events|4',
+            'other_registrations_with_review_allowance|1', 'performance_owner_mismatches|0',
+            'participant_studio_mismatches|0', 'studio_invitation_scope_mismatches|0')) {
+        if ($findings -notcontains $expected) { throw "Studio identity preflight did not report $expected" }
+    }
     Write-Output 'PASS: fresh migration history, existing-data upgrade, status/default preservation, partial uniqueness and schema parity.'
 } finally {
     $env:DATABASE_URL = $previousDatabaseUrl

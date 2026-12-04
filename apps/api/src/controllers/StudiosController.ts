@@ -46,16 +46,6 @@ function serialize(studio: StudioRecord) {
 }
 
 export class StudiosController extends BaseController {
-  private async transaction<T>(work: (db: Prisma.TransactionClient) => Promise<T>): Promise<T> {
-    try { return await registrationTransaction(this.prisma, work); }
-    catch (error) {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-        throw new ConflictError("Studio with this name already exists", undefined, "duplicateName");
-      }
-      throw error;
-    }
-  }
-
   private async requireAccess(req: Request, db: Prisma.TransactionClient, studioId: string, write = false, allowPendingCorrection = false) {
     const studio = await db.studio.findFirst({
       where: { id: studioId, deletedAt: null },
@@ -98,20 +88,13 @@ export class StudiosController extends BaseController {
   async update(req: Request, res: Response): Promise<void> {
     const { studioId } = StudioIdParamsSchema.parse(req.params);
     const body = UpdateStudioBodySchema.parse(req.body);
-    const result = await this.transaction(async (db) => {
+    const result = await registrationTransaction(this.prisma, async (db) => {
       const studio = await this.requireAccess(req, db, studioId, true, true);
       const receipt = studio.registrations.find(r => r.eventId === studio.eventId);
       if (body.expectedRevision !== undefined && receipt?.revision !== body.expectedRevision) {
         const matches = Object.entries(body).every(([key, value]) => key === "expectedRevision" || value === undefined || isDeepStrictEqual(Reflect.get(studio, key), value));
         if (receipt?.revision === body.expectedRevision + 1 && matches) return serialize(studio);
         throw new ConflictError("Reload application", undefined, "concurrentChange");
-      }
-      const name = body.name ?? studio.name;
-      // Match the SQL-only global partial unique index on active studio names.
-      if (name !== studio.name && await db.studio.findFirst({
-        where: { id: { not: studioId }, name, deletedAt: null }, select: { id: true },
-      })) {
-        throw new ConflictError("Studio with this name already exists", undefined, "duplicateName");
       }
       const pending = studio.registrations.find(r => r.eventId === studio.eventId && r.status === "PENDING");
       const editingReceipt = pending ?? (body.expectedRevision !== undefined ? receipt : undefined);
@@ -141,7 +124,7 @@ export class StudiosController extends BaseController {
   async delete(req: Request, res: Response): Promise<void> {
     const { studioId } = StudioIdParamsSchema.parse(req.params);
     const actorId = this.getUserId(req);
-    await this.transaction(async (db) => {
+    await registrationTransaction(this.prisma, async (db) => {
       const studio = await this.requireAccess(req, db, studioId, true);
       const result = await db.studio.updateMany({
         where: { id: studioId, deletedAt: null }, data: { deletedAt: new Date(), deletedBy: actorId },
@@ -157,7 +140,7 @@ export class StudiosController extends BaseController {
   async updateRepresentative(req: Request, res: Response): Promise<void> {
     const { studioId, representativeId } = StudioIdRepIdParamsSchema.parse(req.params);
     const body = UpdateRepresentativeBodySchema.parse(req.body);
-    const result = await this.transaction(async (db) => {
+    const result = await registrationTransaction(this.prisma, async (db) => {
       const studio = await this.requireAccess(req, db, studioId, true, true);
       const rep = await db.studioRepresentative.findFirst({
         where: { id: representativeId, studioId, active: true }, select: representativeSelect,
@@ -187,7 +170,7 @@ export class StudiosController extends BaseController {
     if (!this.isAdmin(req)) throw new ForbiddenError("Only admins can approve or decline studios");
     const { studioId } = StudioIdParamsSchema.parse(req.params);
     const body = UpdateStudioApprovalBodySchema.parse(req.body);
-    const result = await this.transaction(async (db) => {
+    const result = await registrationTransaction(this.prisma, async (db) => {
       const current = await this.requireAccess(req, db, studioId);
       const registration = current.registrations.find(row => row.eventId === current.eventId);
       if (!registration) throw new NotFoundError("Registration");

@@ -30,7 +30,7 @@ or change either approval. [Contract](../api/registrations.md#planning-estimates
 - **Primary action:** submit application, inspect status or save permitted profile changes.
 - **Data:** selected event, studio fields, representative contact, separate approvals, profile edit authority; optional invoice details private.
 - **Sections / components:** required studio/contact/day estimates first, optional studio details in a disclosure. The selected studio's status leads with both approvals, the relevant next action and contact. Correction links focus the profile heading, and supporting form saves focus the acknowledged receipt.
-- **States:** no application/form; uncertain create result reconciled via owned lists; duplicate-name conflict without other studio identity; locked profile explanation; missing/denied.
+- **States:** no application/form; uncertain create result reconciled via owned lists; same-name owned studios show location and studio reference; locked profile explanation; missing/denied.
 - **Responsive / accessibility:** stacked labeled forms; desktop paired optional fields; explain required versus optional and cancellation consequences.
 - **API:** registration POST/list/DELETE and `/review` history/status; studio GET/PATCH and self representative PATCH. Pending active owners may correct profile/self-contact during the application window without a role. Profile correction resets organization verification and revision; UI always supplies expectedRevision. Additional-member invitation is S17.
 - **Acceptance:** no accidental duplicate retry, no auto-merge by name, contact email never changes account identity; approved-entry permissions are separate. F03/F04.

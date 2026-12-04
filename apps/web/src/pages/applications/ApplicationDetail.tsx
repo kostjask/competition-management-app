@@ -8,6 +8,7 @@ import { Button, Alert, ErrorSummary } from "../../components/ui/Foundation";
 import { useTranslation } from "../../i18n/useTranslation";
 import { useAuth } from "../../auth/useAuth";
 import { eventDate } from "../../features/events/setup";
+import { studioDisplayLabel, type StudioIdentity } from "../../features/studios/labels";
 import { Confirmation } from "./Confirmation";
 import { DecisionForm } from "./DecisionForm";
 import { ApplicationHistory } from "./ApplicationHistory";
@@ -18,8 +19,8 @@ import { applicationOpen, reviewOpen, statusKey, reasonKey } from "./policy";
 
 type Snapshot = { studio: Studio; row: StudioRegistration; review: ApplicationReview; event: Event };
 type Command = { execute: () => Promise<unknown>; target: string; effect: string };
-export function ApplicationDetail({ event, row, admin, priority = "ORGANIZATION", onChanged }: {
-  event: Event; row: StudioRegistration; admin: boolean; priority?: "ORGANIZATION" | "EVENT"; onChanged: () => void;
+export function ApplicationDetail({ event, row, studios, admin, priority = "ORGANIZATION", onChanged }: {
+  event: Event; row: StudioRegistration; studios: readonly StudioIdentity[]; admin: boolean; priority?: "ORGANIZATION" | "EVENT"; onChanged: () => void;
 }) {
   const { t, locale } = useTranslation(); const { user } = useAuth();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -84,8 +85,9 @@ export function ApplicationDetail({ event, row, admin, priority = "ORGANIZATION"
   const music = `/events/${event.id}/studios/${current.studioId}/music`;
   const disabled = busy || !!command || readbackFailed;
   const savedTone = readbackFailed ? "warning" : "success";
+  const studioLabel = studioDisplayLabel(current.studio, studios);
   const decision = (axis: "ORGANIZATION" | "EVENT", body: UpdateStudioRegistrationInput) => setConfirmation({
-    target: `${t(axis === "ORGANIZATION" ? "Application.organization" : "Application.event")}: ${current.studio.name} (${t(statusKey[body.status])})`, effect: t("Application.decisionEffect"),
+    target: `${t(axis === "ORGANIZATION" ? "Application.organization" : "Application.event")}: ${studioLabel} (${t(statusKey[body.status])})`, effect: t("Application.decisionEffect"),
     execute: () => axis === "ORGANIZATION" ? updateStudioApproval(current.studioId, body) : updateStudioRegistration(event.id, current.studioId, body),
   });
   const checkServer = <Button variant="quiet" disabled={busy} onClick={() => { void compare(); }}>{t("Application.compare")}</Button>;
@@ -94,7 +96,7 @@ export function ApplicationDetail({ event, row, admin, priority = "ORGANIZATION"
     current.nextActor === "NONE" ? "Application.noNext" : current.nextActor === "ORGANIZER" ? "Registration.organizerNext" : "Application.helpNext";
   return <article aria-busy={busy}>
     <header className="application-detail-heading">
-      <h2 ref={heading} tabIndex={-1}>{current.studio.name}</h2>
+      <h2 ref={heading} tabIndex={-1}>{studioLabel}</h2>
       <ApprovalStates organization={current.studio} event={current} showReasons />
       {admin && <p className="ui-help">{t("Application.independent")}</p>}
     </header>
@@ -102,7 +104,7 @@ export function ApplicationDetail({ event, row, admin, priority = "ORGANIZATION"
     {saved && <div className="application-receipt" ref={receipt} tabIndex={-1}><Alert tone={savedTone}>{t(readbackFailed ? "Application.readbackFailed" : "Application.saved")}</Alert></div>}
     {command && <Alert tone="warning"><p>{t("Application.uncertain")}</p><Button variant="secondary" pending={busy} onClick={() => { void execute(command); }}>{t("Setup.retrySame")}</Button></Alert>}
     {showRecovery && <div className="application-actions">{checkServer}</div>}
-    {comparison && <section className="application-compare"><h3 ref={comparisonHeading} tabIndex={-1}>{t("Setup.serverCopy")}</h3><p>{comparison.studio.name}</p>
+    {comparison && <section className="application-compare"><h3 ref={comparisonHeading} tabIndex={-1}>{t("Setup.serverCopy")}</h3><p>{studioDisplayLabel(comparison.studio, studios)}</p>
       <p>{t("Application.organization")}: {t(statusKey[comparison.row.studio.approvalStatus])}</p>
       {comparison.row.studio.approvalReason && <p>{t(reasonKey[comparison.row.studio.approvalReason])}</p>}
       <p>{t("Application.event")}: {t(statusKey[comparison.row.status])}</p>
@@ -152,7 +154,7 @@ export function ApplicationDetail({ event, row, admin, priority = "ORGANIZATION"
         onChanged={review => setSnapshot(value => value ? { ...value, review } : value)} />
       <div className="application-actions">
         {!showRecovery && checkServer}
-        {!admin && current.status === "PENDING" && reviewAllowed && <Button variant="quiet" disabled={disabled} onClick={() => setConfirmation({ target: `${t("Application.cancel")}: ${current.studio.name}`, effect: t("Application.cancelEffect"), execute: () => cancelStudioRegistration(event.id, current.studioId, current.revision) })}>{t("Application.cancel")}</Button>}
+        {!admin && current.status === "PENDING" && reviewAllowed && <Button variant="quiet" disabled={disabled} onClick={() => setConfirmation({ target: `${t("Application.cancel")}: ${studioLabel}`, effect: t("Application.cancelEffect"), execute: () => cancelStudioRegistration(event.id, current.studioId, current.revision) })}>{t("Application.cancel")}</Button>}
       </div>
     </>}
     {confirmation && <Confirmation target={confirmation.target} effect={confirmation.effect} busy={busy} fallbackFocus={heading} onCancel={() => setConfirmation(null)} onConfirm={() => { void execute(confirmation); }} />}

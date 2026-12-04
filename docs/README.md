@@ -98,6 +98,8 @@ retains dated source/probe results; planning does not imply implementation fixes
 | [031](adr/031-live-scoring-reconnect.md) | Acknowledged HTTP judge drafts, read-only stale/offline state and exact-operation reconciliation |
 | [032](adr/032-private-results.md) | Grouped results from frozen scores, private revision review and atomic event finalization |
 | [033](adr/033-browser-session-sign-out.md) | Browser-session revocation and explicit account-wide sign-out |
+| [034](adr/034-studio-display-names.md) | Shared studio display names, stable references and scoped duplicate review |
+| [035](adr/035-shared-roster-locks.md) | Shared roster locks and the reusable studio migration sequence |
 
 ADR-003 and ADR-030 cover the application and session-queue lifecycles. ADR-004
 governs the implemented scoring setup and judge workflow. ADR-031 covers judge

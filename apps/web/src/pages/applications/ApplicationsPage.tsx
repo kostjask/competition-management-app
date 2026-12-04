@@ -9,6 +9,7 @@ import { toUiError, type UiError } from "../../api/error";
 import { Alert, Button, EmptyState, ErrorSummary, LoadingState, StatusBadge } from "../../components/ui/Foundation";
 import { useTranslation } from "../../i18n/useTranslation";
 import { useAuth } from "../../auth/useAuth";
+import { studioDisplayLabel } from "../../features/studios/labels";
 import { ApprovalStates } from "./ApprovalStates";
 import { applicationOpen } from "./policy";
 import "./application.css";
@@ -53,13 +54,14 @@ function OwnedApplications({ userId, admin }: { userId: string; admin: boolean }
           <Link className="ui-button ui-button-primary" to={draftTarget}>{t("Application.resume")}</Link>
         </li>}
         {value.studios.map(studio => {
+          const label = studioDisplayLabel(studio, value.studios);
           const registration = studio.registrations.find(row => row.eventId === studio.eventId);
           const needsAction = studio.approvalStatus === "REJECTED" || registration?.status === "REJECTED" || registration?.status === "CANCELLED";
           return <li key={studio.id}>
-            <div><h2>{studio.name}</h2><p>{value.events.find(event => event.id === studio.eventId)?.name}</p></div>
+            <div><h2>{label}</h2><p>{value.events.find(event => event.id === studio.eventId)?.name}</p></div>
             <ApprovalStates organization={studio} event={registration} />
             <Link className={`ui-button ${needsAction ? "ui-button-primary" : "ui-button-secondary"}`} to={`/events/${encodeURIComponent(studio.eventId)}/studio?studio=${encodeURIComponent(studio.id)}`}
-              aria-label={needsAction ? t("Application.nextStepsFor", { studio: studio.name }) : t("Application.viewStatusFor", { studio: studio.name })}>
+              aria-label={needsAction ? t("Application.nextStepsFor", { studio: label }) : t("Application.viewStatusFor", { studio: label })}>
               {t(needsAction ? "Application.nextSteps" : "Application.viewStatus")}
             </Link>
           </li>;

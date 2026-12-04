@@ -372,11 +372,13 @@ async function main() {
 
     // 8. Create a test studio with representative
     console.log("Creating test studio...");
-    const existingStudio = await prisma.studio.findFirst({
-      where: { eventId: event.id, name: "Tallinn Dance Academy", deletedAt: null },
+    const studioId = "test-studio-2026";
+    const existingStudio = await prisma.studio.findUnique({
+      where: { id: studioId },
     });
     await (existingStudio ?? prisma.studio.create({
       data: {
+        id: studioId,
         eventId: event.id,
         name: "Tallinn Dance Academy",
         country: "Estonia",

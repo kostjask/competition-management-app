@@ -5,7 +5,7 @@ import { getTranslation } from "../../apps/web/src/i18n/translations";
 import type { Locale } from "../../apps/web/src/i18n/locale";
 
 const instant = "2026-01-01T00:00:00.000Z";
-async function fixture(page: Page, locale: Locale = "en", width = 390) {
+async function fixture(page: Page, locale: Locale = "en", width = 390, otherStudioName = "Other studio") {
   await page.setViewportSize({ width, height: 950 });
   await page.addInitScript(value => localStorage.setItem("app-language", value), locale);
   const state = { admin: true, failed: false, denied: false, empty: false, expired: false, reads: 0, filter: "", hold: Promise.resolve(), historyFailed: false, historyEmpty: false, historyHold: Promise.resolve(),
@@ -13,7 +13,7 @@ async function fixture(page: Page, locale: Locale = "en", width = 390) {
   const user = (): UserProfile => ({ id: "organizer", name: "Synthetic organizer", email: "organizer@example.invalid", isAdmin: state.admin, roles: [], permissions: [], preferredLocale: null, createdAt: instant });
   const event = EventSchema.parse({ id: "e", name: "Synthetic competition", startsAt: instant, endsAt: instant, createdAt: instant, stage: "REGISTRATION_OPEN", timeZone: "Europe/Tallinn", registrationDeadline: null, organizerEmail: null, organizerPhone: null, venue: null, country: null, city: null, description: null, unclassifiedDescription: null, revision: 1, maxStudios: null, maxPerformances: null, imageUrl: null });
   const registration = (id: string, name: string) => StudioRegistrationSchema.parse({ id: `r-${id}`, eventId: "e", studioId: id, status: "APPROVED", revision: 1, decisionReason: null, nextActor: "NONE", canEditDuringReview: false, createdAt: instant, updatedAt: instant, studio: { id, name, approvalStatus: "APPROVED", country: null, city: null } });
-  const studios = [registration("s", "Synthetic studio"), registration("empty", "Other studio")];
+  const studios = [registration("s", "Synthetic studio"), registration("empty", otherStudioName)];
   const performance = PerformanceSchema.parse({ revision: 1, id: "p", eventId: "e", studioId: "s", registrationId: "r-s", title: "Synthetic performance <script>literal</script>", durationSec: 60, orderOnStage: 1, categoryId: "c", ageGroupId: "a", formatId: "f", participants: [] });
   const history = PerformanceHistorySchema.parse([{ revision: 1, origin: "LEGACY_BASELINE", actorKind: "MIGRATION", capturedAt: instant,
     snapshot: { policyVersion: 1, eventId: "e", studioId: "s", registrationId: "r-s", studioName: "Studio at capture", title: "Title at capture <script>literal</script>", durationSec: 60, orderOnStage: 1, timeZone: "Europe/Tallinn", ageDate: "2025-12-31", archived: false,
@@ -186,6 +186,20 @@ for (const locale of ["et", "en", "ru"] as const) for (const width of [320, 375,
     await page.reload(); await expect(page.getByRole("rowheader")).toContainText(getTranslation("Performance.untitled", locale));
   });
 }
+
+test("same-named studios have distinct filters and draft owners", async ({ page }) => {
+  const state = await fixture(page, "en", 320, "Synthetic studio");
+  await page.goto("/app/admin/events/e/performances");
+  const filter = page.getByLabel(getTranslation("Performance.filter", "en"), { exact: true });
+  const owner = page.getByLabel(getTranslation("Performance.draftOwner", "en"), { exact: true });
+  await expect(filter.locator("option")).toHaveText([getTranslation("Performance.all", "en"), "Synthetic studio (s)", "Synthetic studio (empty)"]);
+  await filter.selectOption({ label: "Synthetic studio (empty)" });
+  await expect(page).toHaveURL(/studio=empty/);
+  await expect(page.getByRole("heading", { name: getTranslation("Performance.noMatch", "en") })).toBeVisible();
+  await owner.selectOption({ label: "Synthetic studio (empty)" });
+  await page.getByRole("button", { name: getTranslation("Performance.saveDraft", "en"), exact: true }).click();
+  await expect.poll(() => state.creates).toEqual([expect.objectContaining({ studioId: "empty" })]);
+});
 
 test("uncertain draft saves preserve one operation across filters and expired sessions", async ({ page }, info) => {
   const state = await fixture(page); state.loseCreateResponse = true;

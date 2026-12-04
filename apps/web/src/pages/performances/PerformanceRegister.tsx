@@ -7,6 +7,7 @@ import { getStudios } from "../../api/studios";
 import { toUiError, type UiError } from "../../api/error";
 import { Button, EmptyState, ErrorSummary, Field, Input } from "../../components/ui/Foundation";
 import { useTranslation } from "../../i18n/useTranslation";
+import { studioDisplayLabel } from "../../features/studios/labels";
 import "./performance-register.css";
 import PerformanceHistory from "./PerformanceHistory";
 import PerformanceDraftForm from "./PerformanceDraftForm";
@@ -37,6 +38,8 @@ function Register({ eventId, studioId }: { eventId: string; studioId: string }) 
   const value = data?.key === requestKey ? data : null;
   const issue = error?.key === requestKey ? error.error : null;
   const studios = data?.event.id === eventId ? data.studios : [];
+  const identities = studios.map(row => row.studio);
+  const studioLabels = new Map(identities.map(studio => [studio.id, studioDisplayLabel(studio, identities)]));
   const search = params.get("q") ?? "";
   const rows = value?.rows.filter(row => (row.title ?? t("Performance.untitled")).toLocaleLowerCase(locale).includes(search.trim().toLocaleLowerCase(locale))) ?? [];
   function changeFilter(key: string, value: string) {
@@ -75,7 +78,7 @@ function Register({ eventId, studioId }: { eventId: string; studioId: string }) 
         onChange={event => changeFilter("studio", event.target.value)}>
         <option value="">{t("Performance.all")}</option>
         {studioId && !studios.some(row => row.studioId === studioId) && <option value={studioId}>{t("Performance.unavailable")}</option>}
-        {studios.map(row => <option key={row.id} value={row.studioId}>{row.studio.name}</option>)}
+        {studios.map(row => <option key={row.id} value={row.studioId}>{studioLabels.get(row.studioId)}</option>)}
       </select>}</Field>
       {(studioId || search || state === "withdrawn") && <Button variant="quiet" onClick={() => {
         document.getElementById("performance-search")?.focus();
@@ -105,7 +108,8 @@ function Register({ eventId, studioId }: { eventId: string; studioId: string }) 
                 <span className="performance-row-action"><Button id={`history-${row.id}`} variant="quiet" aria-expanded={selected === row.id} aria-controls={selected === row.id ? historyRegionId : undefined}
                 onClick={() => setParams(params => { const next = new URLSearchParams(params); next.set("performance", row.id); return next; })}>{t("Performance.history")} {new Intl.NumberFormat(locale).format(row.revision)}</Button></span></th>
               <td data-label={t("Performance.owner")}><Link to={`/admin/events/${encodeURIComponent(eventId)}/applications?studio=${encodeURIComponent(row.studioId)}`}>
-                {value.studios.find(studio => studio.id === row.registrationId && studio.studioId === row.studioId)?.studio.name ?? t("Performance.unavailable")}
+                {value.studios.some(studio => studio.id === row.registrationId && studio.studioId === row.studioId)
+                  ? studioLabels.get(row.studioId) : t("Performance.unavailable")}
               </Link></td>
               <td data-label={t("Performance.participants")}>{new Intl.NumberFormat(locale).format(row.participants.length)}</td>
             </tr>)}</tbody>

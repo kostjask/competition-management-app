@@ -8,6 +8,7 @@ import { readOnboarding } from "../../api/onboarding";
 import { toUiError, type UiError } from "../../api/error";
 import { useTranslation } from "../../i18n/useTranslation";
 import { useAuth } from "../../auth/useAuth";
+import { studioDisplayLabel } from "../../features/studios/labels";
 import { Button, Alert, ErrorSummary } from "../../components/ui/Foundation";
 import { ApplicationDetail } from "./ApplicationDetail";
 import { ApplyForm } from "./ApplyForm";
@@ -25,6 +26,7 @@ function EventApplication({ id }: { id: string }) {
   const changed = useCallback(() => { void getStudios(id).then(rows => setValue(value => value ? { ...value, rows } : null)).catch(() => { /* Detail owns readback recovery. */ }); }, [id]);
   const selected = params.get("studio");
   const row = value?.rows.find(row => row.studioId === selected) ?? (!selected ? value?.rows[0] : undefined);
+  const studios = value?.rows.map(row => row.studio) ?? [];
   const draft = value?.onboarding.draft?.status === "DRAFT" ? value.onboarding.draft : null;
   const wrongDraft = draft?.intendedEventId && draft.intendedEventId !== id ? draft.intendedEventId : null;
   return <div className="event-workbench application-studio"><Link className="ui-button ui-button-quiet application-back" to="/applications">{t("Application.title")}</Link><header className="event-masthead application-page-heading"><h1>{value?.event.name ?? t("Application.apply")}</h1><Link to={`/events/${encodeURIComponent(id)}`}>{t("Staff.eventDetails")}</Link></header>
@@ -33,8 +35,8 @@ function EventApplication({ id }: { id: string }) {
     {created && <Alert tone="success">{t("Application.saved")}</Alert>}
     {value && !error && <>
       {!row && <dl className="setup-grid application-event-facts"><div><dt>{t("Setup.timeZone")}</dt><dd>{value.event.timeZone}</dd></div><div><dt>{t("Setup.cutoff")}</dt><dd>{value.event.registrationDeadline ? eventDate(value.event.registrationDeadline, locale, value.event.timeZone) : t("Setup.noCutoff")}</dd></div></dl>}
-      {value.rows.length > 1 && <ul className="application-queue">{value.rows.map(value => <li key={value.id}><Link to={`?studio=${encodeURIComponent(value.studioId)}`} aria-current={value.id === row?.id || undefined}>{value.studio.name}</Link></li>)}</ul>}
-      {selected && !row ? <Alert tone="danger">{t("Shell.notFound")}</Alert> : row ? <ApplicationDetail key={row.studioId} event={value.event} row={row} admin={false} onChanged={changed} /> : user?.isAdmin ? <Link className="ui-button ui-button-primary" to={`/admin/events/${encodeURIComponent(id)}/applications`}>{t("Application.review")}</Link> : wrongDraft ? <Alert><p>{t("Application.otherDraft")}</p><Link className="ui-button ui-button-secondary" to={`/events/${encodeURIComponent(wrongDraft)}/register`}>{t("Application.resume")}</Link></Alert> : <>
+      {value.rows.length > 1 && <ul className="application-queue">{value.rows.map(value => <li key={value.id}><Link to={`?studio=${encodeURIComponent(value.studioId)}`} aria-current={value.id === row?.id || undefined}>{studioDisplayLabel(value.studio, studios)}</Link></li>)}</ul>}
+      {selected && !row ? <Alert tone="danger">{t("Shell.notFound")}</Alert> : row ? <ApplicationDetail key={row.studioId} event={value.event} row={row} studios={studios} admin={false} onChanged={changed} /> : user?.isAdmin ? <Link className="ui-button ui-button-primary" to={`/admin/events/${encodeURIComponent(id)}/applications`}>{t("Application.review")}</Link> : wrongDraft ? <Alert><p>{t("Application.otherDraft")}</p><Link className="ui-button ui-button-secondary" to={`/events/${encodeURIComponent(wrongDraft)}/register`}>{t("Application.resume")}</Link></Alert> : <>
         {!applicationOpen(value.event, now) && <Alert>{t("Setup.windowClosed")}</Alert>}
         <ApplyForm event={value.event} draft={draft} disabled={!applicationOpen(value.event, now)} onRefresh={async () => { const [event, rows] = await Promise.all([getEvent(id), getStudios(id)]); setValue(current => current ? { ...current, event, rows } : null); }} onCreated={row => { setValue({ ...value, rows: [...value.rows, row] }); setParams({ studio: row.studioId }, { replace: true }); setCreated(true); }} />
       </>}

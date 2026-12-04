@@ -1,14 +1,15 @@
 const assert = require('node:assert/strict');
-const { spawn, spawnSync } = require('node:child_process');
+const { execFile, spawn, spawnSync } = require('node:child_process');
 const { randomUUID, randomBytes } = require('node:crypto');
 const { once } = require('node:events');
 const net = require('node:net');
 const path = require('node:path');
-const { isDeepStrictEqual } = require('node:util');
+const { isDeepStrictEqual, promisify } = require('node:util');
 const { PrismaClient } = require('@prisma/client');
 const { PrismaPg } = require('@prisma/adapter-pg');
 
 const root = path.resolve(__dirname, '..');
+const execFileAsync = promisify(execFile);
 const registrationOnly = process.argv.includes('--registration-only');
 const eventSetupOnly = process.argv.includes('--event-setup-only');
 const entryFoundationsOnly = process.argv.includes('--entry-foundations-only');
@@ -30,6 +31,22 @@ async function timed(name, run) {
 async function check(name, context) {
   return timed(name, () => require(`./${name}.cjs`)(context));
 }
+
+async function checkHistoricalMigrations(database) {
+  const suites = ['check-scope-upgrade', 'check-email-upgrade', 'check-token-upgrade', 'check-token-constraints'];
+  // These suites each own their PostgreSQL schemas and use synchronous Docker calls.
+  const results = await Promise.allSettled(suites.map(name => timed(name, async () => {
+    const suitePath = path.join(__dirname, `${name}.cjs`);
+    const { stdout } = await execFileAsync(process.execPath, [
+      '-e', 'require(process.argv[1])(process.argv[2])', suitePath, database,
+    ], { cwd: root });
+    process.stdout.write(stdout);
+  })));
+  // Wait for every child before propagating failure to the shared database cleanup.
+  const failed = suites.filter((_, index) => results[index].status === 'rejected');
+  if (failed.length) throw new Error(`Historical migration checks failed: ${failed.join(', ')}`);
+}
+
 const database = `dance_baseline_${randomUUID().replaceAll('-', '')}`;
 // Only the checked-in Compose fixture is used, never application .env credentials.
 const env = {
@@ -100,12 +117,7 @@ async function main() {
     psql(`CREATE DATABASE ${database};`);
     created = true;
     pnpm('db:migrate');
-    if (!focused) {
-      await check('check-scope-upgrade', database);
-      await check('check-email-upgrade', database);
-      await check('check-token-upgrade', database);
-      await check('check-token-constraints', database);
-    }
+    if (!focused) await timed('historical migration checks', () => checkHistoricalMigrations(database));
     client = new PrismaClient({ adapter: new PrismaPg({ connectionString: env.DATABASE_URL }) });
     const migrations = await client.$queryRaw`SELECT count(*)::int AS count FROM "_prisma_migrations" WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL`;
     const { readdirSync } = require('node:fs');
@@ -125,6 +137,7 @@ async function main() {
     await client.studioEventRegistration.updateMany({ data: { status: 'LOCKED', canEditDuringReview: true } });
     await client.ageGroup.updateMany({ where: { minAge: 6 }, data: { minAge: 7 } });
     if (!focused) {
+      await client.studio.update({ where: { id: 'test-studio-2026' }, data: { name: 'Renamed demonstration studio' } });
       const first = await snapshot();
       // Counts alone would miss credential/status resets or replacements.
       pnpm('seed');

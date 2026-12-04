@@ -341,7 +341,7 @@
         "permission": "registration mutations reject wrong event scope",
         "crossParent": "registration mutations reject wrong event scope",
         "inactiveRecord": "registration lists require active ownership",
-        "conflict": "registration creation maps database uniqueness"
+        "conflict": "registration creation maps a concurrent operation conflict"
       }
     },
     {

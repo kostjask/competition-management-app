@@ -60,8 +60,9 @@ operation. It cannot register another event's studio or merge by name.
 New applications may supply a UUID operationId. Its private creator/request digest
 binds retries to the same normalized request and event; reuse with different input
 or identity conflicts. Without it, callers must reconcile GET before retrying.
-Clients generate and retain it across uncertain responses. The global active-name
-index remains unchanged. Durable audit records creation, pending profile corrections, decisions, cancellation,
+Clients generate and retain it across uncertain responses. Display-name policy
+follows [ADR-034](034-studio-display-names.md). Durable audit records creation,
+pending profile corrections, decisions, cancellation,
 reapplication and event updates in the same serializable transaction. Conflicting
 transactions return 409; audit failure rolls all changes back.
 [ADR-021](021-m2-review-notifications.md) extends organization review revisions,

@@ -334,20 +334,20 @@ test('admin registration obeys closed stages and never becomes a representative'
   assert.equal(data.approvalStatus, 'PENDING');
 });
 
-test('registration creation maps database uniqueness failures to a private global conflict response', async (t) => {
+test('registration creation maps a concurrent operation conflict without exposing database details', async (t) => {
   const { request, prisma } = await registrationFixture(t);
   const { Prisma } = require('@prisma/client');
   prisma.studio.create = async () => {
     throw new Prisma.PrismaClientKnownRequestError('Private database/index details', {
-      code: 'P2002', clientVersion: '7.10.1', meta: { target: ['name'] },
+      code: 'P2002', clientVersion: '7.10.1', meta: { target: ['operationId'] },
     });
   };
   for (const user of ['applicant', 'admin']) {
-    const result = await request(registrationPath, { user, method: 'POST', body: application });
+    const result = await request(registrationPath, { user, method: 'POST', body: { ...application, operationId: '00000000-0000-4000-8000-000000000001' } });
     assert.equal(result.status, 409);
     assert.equal(result.body.code, 'CONFLICT');
     assert.equal(result.body.statusCode, 409);
-    assert.equal(result.body.error, 'Studio with this name already exists');
+    assert.equal(result.body.reason, 'concurrentChange');
     assert.ok(Number.isFinite(Date.parse(result.body.timestamp)));
     assert.equal(JSON.stringify(result.body).includes('Private'), false);
     assert.equal(JSON.stringify(result.body).includes('target'), false);
@@ -834,19 +834,15 @@ test('studio PATCH trims text, preserves omitted values, permits explicit cleari
     { approvalStatus: 'APPROVED' }, { representatives: [] }, { logoUrl: 'url' }, { deletedAt: null }, { invoiceDetails: [] }]) {
     const result = await patch(body); assert.equal(result.status, 400); assert.equal(result.body.code, 'VALIDATION_ERROR');
   }
-  const find = prisma.studio.findFirst;
-  let collisionWhere;
-  prisma.studio.findFirst = async (args) => {
-    if (typeof args.where.id === 'object') { collisionWhere = args.where; return { id: 'collision' }; }
-    return find(args);
-  };
-  assert.equal((await patch({ name: 'Collision' })).status, 409);
-  assert.deepEqual(collisionWhere, { id: { not: 's' }, name: 'Collision', deletedAt: null });
-  prisma.studio.findFirst = find;
+  const rename = await patch({ name: ' Display name ' });
+  assert.equal(rename.status, 200);
+  assert.equal(rename.body.name, 'Display name');
   prisma.studio.update = async () => { throw new (require('@prisma/client').Prisma.PrismaClientKnownRequestError)(
-    'Fixture uniqueness race', { code: 'P2002', clientVersion: '7.10.1' },
+    'Private conflicting record', { code: 'P2002', clientVersion: '7.10.1' },
   ); };
-  assert.equal((await patch({ name: 'Concurrent rename' })).status, 409);
+  const conflict = await patch({ name: 'Another display name' });
+  assert.equal(conflict.status, 409);
+  assert.equal(conflict.body.reason, 'conflict');
 });
 
 test('studio representative and approval operations enforce active parents, self ownership and strict inputs', async (t) => {

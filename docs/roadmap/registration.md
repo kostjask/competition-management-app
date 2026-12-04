@@ -59,8 +59,23 @@ Music remains independently gated. No whole M3 or external release is claimed.
   acceptance remains open.
 
 - [x] P3-REGISTRATION (local technical scope, 2026-11-09): ADR-003 M2 state/action/actor/timezone/deadline/DST/correction/reason/retry/audit matrix accepted; migration 30, shared DTOs, canonical API/current clients and tests pass. Independent decisions derive access only when both approvals qualify; pending profile correction increments revision and returns organization approval to pending. Required reapply slice below passes. Live transitions remain P6-LIVE-MODEL; application/review screens and notifications remain P4/P5. See [evidence](../REGISTRATION_LIFECYCLE_VALIDATION.md).
-- [ ] P3-STUDIO-IDENTITY: implement ADR-001 with data audit/backfill/preservation tests and a new migration; define shared studio/roster edit rules across event locks and historical entries before removing Studio.eventId. Never infer approval or auto-merge by name; flag contradictory participant/registration relationships. Multi-event reuse must not ship before this gate.
-- [ ] P3-STUDIO-NAMES: decide/document display-name identity and duplicate-review policy before altering the global active-name index. Recommended target permits unrelated studios to share display names and uses stable IDs for identity; never auto-merge or add unique dancer name/birth-date identity keys. Audit existing records, search/disambiguation, rename/restore conflicts, canonical contracts, and index preservation/removal tests. Current case-sensitive global uniqueness remains until an explicit new migration; do not weaken it opportunistically in P1.
+- [ ] P3-STUDIO-IDENTITY: [ADR-035](../adr/035-shared-roster-locks.md) records the
+  accepted rule that shared roster edits honor every affected active event lock.
+  The [aggregate preflight and migration 54](../TESTING.md#studio-identity-preflight)
+  preserve retained decisions and backfill unregistered studios as pending.
+  Private music now denies access through a contradictory legacy registration.
+  Next, make the requested registration explicit across event-scoped consumers,
+  wire historical reads to captured sources, and implement shared write checks
+  before replacing the remaining event column and foreign keys under ADR-001.
+  P5-REUSE follows the completed schema and access migration.
+- [x] P3-STUDIO-NAMES (local technical scope, 2026-12-04):
+  [ADR-034](../adr/034-studio-display-names.md) defines shared display names and
+  review by stable studio ID. Migration 53 removes the global unique-name index.
+  Organizer search, application selection and entry-owner controls distinguish
+  same-name studios. HTTP and migration tests cover shared names, ownership,
+  concurrent retry, profile renames and retained records. Studio restoration
+  authority and reusable studios have separate policy gates.
+  [Validation](../TESTING.md#studio-display-name-checks).
 - [x] P3-PERFORMANCE-OWNER (local technical scope, 2026-11-11): ADR-022/migration 33 store immutable studio/event-registration ownership and event-consistent keys. Controllers/DTOs/clients use canonical explicit ownership, including empty participant reads; current active membership/approval/stage checks remain enforced. Migration audits all retained performances, backfills only unambiguous owners and atomically refuses empty/mixed/missing/cross-event legacy relationships for reviewed repair, preserving IDs/participants/scores. The owning read-only Cobalt organizer register, ET/EN/RU, negative ownership, database and browser checks pass. Single-studio entries remain the target; full draft editing stays gated. [Evidence](../PERFORMANCE_OWNERSHIP_VALIDATION.md).
 - [x] P3-CONSTRAINTS (local technical scope, 2026-11-11): ADR-022/migration 33 validate existing data and add row CHECKs for event dates/positive limits, positive durations/counts and age/format bounds, plus compound category/age-group/format/owner and participant membership keys. Active checks run in serializable API write transactions; CHECKs query no other tables. Direct SQL/API violations, rollback, concurrent conflicts, preservation, invalid-upgrade refusal and fresh/upgrade parity pass with the organizer register's browser scope. Score/judge event constraints remain P6-SCORING-MODEL. [Evidence](../PERFORMANCE_OWNERSHIP_VALIDATION.md).
 - [x] P3-HISTORY (local technical scope, 2026-11-14): ADR-023/migration 35 foundations and ADR-025/migration 38 consumers implement immutable privacy-minimal source snapshots, migration/user/CHECKPOINT provenance, optimistic revisions, exact manifest receipts and atomic audit. Concurrent submission, current-version acceptance, scoped correction/resubmission, lost-response retries, SQL immutability/ownership and rollback checks cover the consumers. Organizer history and checkpoint acknowledgements preserve ET/EN/RU and recovery. [Foundation evidence](../ENTRY_HISTORY_CALENDAR_VALIDATION.md), [consumer evidence](../ENTRY_CHECKPOINT_VALIDATION.md). The verified local application database is now reset/reseeded; external release gates remain open.
@@ -83,7 +98,7 @@ Music remains independently gated. No whole M3 or external release is claimed.
 - [x] P3-ENTRIES-DRAFT (bounded local prerequisite, 2026-11-12): ADR-024/migration 36 retain one identity/immutable owner through nullable unscheduled create, completion, clearing and archive. Supplied relationships/values remain validated; current access/revisions, atomic snapshots/audit and actor/event-bound creation retry recovery apply. The Cobalt organizer inline owner/title form, missing-field/unscheduled summaries and nullable history support ET/EN/RU, keyboard and filter/session recovery. [Evidence](../ENTRY_DRAFT_VALIDATION.md). This closes the draft prerequisite; subsequent checkpoint/history and reversible recovery complete the parent data scope above. Representative UI remains P5.
 - [x] P3-MUSIC-MODEL (local model scope, 2026-11-18): ADR-028/migration 44 define immutable registration ownership, optional exact-owner performance association, private validated version metadata/current-version isolation and immutable operation history. Strict shared DTO/command/state contracts separate confirmation, organizer acceptance and reopening; bytes stay outside PostgreSQL. PostgreSQL constraints, invalid metadata/foreign pointers/history and transition tests plus fresh/upgrade parity pass; [evidence](../APPLICATION_ESTIMATES_MUSIC_VALIDATION.md). No upload/playback endpoint or control is enabled: configured limits/private staging/access/replacement/cleanup remain P8-MEDIA, and S11/organizer consumers remain P5-MUSIC.
 
-- [x] P3-REGISTRATION-REAPPLY (local technical scope, 2026-11-09; required slice of P3-REGISTRATION): canonical POST accepts same-studio/event reapplication, retaining studio/registration IDs, memberships and audit history. Revisioned cancellation stores CANCELLED; stale/lost-response/concurrent create/cancel/reapply, wrong owner/event, inactive membership, deadline/admin/closed-stage denial and audit rollback pass in HTTP/PostgreSQL. Global active-name uniqueness remains; no multi-event reuse/merge/new-studio workaround. P5-APPLICATION owns browser recovery. See [evidence](../REGISTRATION_LIFECYCLE_VALIDATION.md).
+- [x] P3-REGISTRATION-REAPPLY (local technical scope, 2026-11-09; required slice of P3-REGISTRATION): canonical POST accepts same-studio/event reapplication, retaining studio/registration IDs, memberships and audit history. Revisioned cancellation stores CANCELLED; stale/lost-response/concurrent create/cancel/reapply, wrong owner/event, inactive membership, deadline/admin/closed-stage denial and audit rollback pass in HTTP/PostgreSQL. Reapplication uses the exact studio and event. P5-APPLICATION owns browser recovery. See [evidence](../REGISTRATION_LIFECYCLE_VALIDATION.md).
 
 Exit for M2 subset: P3-REGISTRATION including REGISTRATION-REAPPLY and relevant migration invariants pass on empty
 and representative databases. P3-STUDIO-IDENTITY must pass before multi-event reuse;
@@ -99,9 +114,9 @@ P3-ENTRIES. Event timezone/deadline semantics already belong in P3-REGISTRATION;
 the remaining dancer date/age work must not delay M2. P3-MUSIC-MODEL precedes
 P8-MEDIA/P5-MUSIC; scheduling and scoring remain later consumers.
 
-P3-STUDIO-NAMES policy must precede any name-index change. P3-STUDIO-IDENTITY
-must precede P5-REUSE and shared cross-event edits; coordinate its migrations with
-the name and history decisions when that extension is selected. Neither global
+ADR-034 governs display names. P3-STUDIO-IDENTITY must precede P5-REUSE and
+shared cross-event edits. Coordinate its migration with the name and history
+decisions. Neither global
 reuse nor that migration is required for the single-event M2 workflow or a
 single-event M3 entry, provided ownership/history invariants are satisfied.
 P3-INDEXES uses the actual queries delivered by each workflow; P3-DATA-HYGIENE's

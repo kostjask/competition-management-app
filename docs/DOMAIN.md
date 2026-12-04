@@ -38,7 +38,7 @@ Event scoping is not a claim of multi-organizer isolation.
 | --- | --- | --- |
 | Account | Studio-intent signup retains an owner-proven draft and creates a roleless unverified user; active/verified login required | Application completion/approval remains separate; no spectator signup (ADR-006/017) |
 | Browser session | One sign-in in a browser profile, shared by its tabs. It can end independently. | Account-wide sign-out ends browser and native sessions under [ADR-033](adr/033-browser-session-sign-out.md). |
-| Studio | Event-owned organization with case-sensitive globally unique active names. Archival retains the studio and its records, reconciles the derived event role and records the actor. | Reusable identity (ADR-001); name and access policy before studio restoration or index changes |
+| Studio | Event-owned organization with a stable ID and a display name that can be shared. Archival retains the studio and its records, reconciles the derived event role and records the actor. | [Display names and duplicate review](adr/034-studio-display-names.md); reusable identity (ADR-001) will honor [shared roster locks](adr/035-shared-roster-locks.md) |
 | Organization approval | PENDING / APPROVED / REJECTED | Separate from every event application |
 | Event registration | Unique studio/event pair with revisioned retained M2 transitions under ADR-003; PENDING / APPROVED / REJECTED / LOCKED / CANCELLED; application/review UI delivered locally | External M2 release evidence remains open |
 | Representative | Active membership grants studio relationship; both approvals derive event access | Additional members need studio-bound invitations; contact email never grants ownership |

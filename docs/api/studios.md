@@ -32,13 +32,11 @@ not studio profiles. Admins bypass membership/permission/stage gates; active
 parent/child checks still apply. These rules use the current event-owned schema;
 cross-event organization locks remain an ADR-001 migration prerequisite.
 
-The existing SQL-only partial index makes active studio names globally unique,
-case-sensitively, regardless of event, country, or city. Profile rename prechecks
-now follow that index; database uniqueness conflicts (including competing
-renames) return 409 through the global envelope. Archived names can be reused.
-This repairs the previous location-dependent precheck; it adds no index or
-migration. Registration creation now maps database uniqueness conflicts to the
-same global 409 response.
+Active and archived studios can share display names. An authorized rename
+updates the selected studio by ID and retains the current revision, approval
+and audit rules for profile correction. List results sort by name and ID.
+Authorized lists can show a location and studio reference for same-name rows.
+[Studio display-name policy](../adr/034-studio-display-names.md).
 
 `DELETE /api/v1/studios/:studioId` returns 204 after recording `deletedAt` and
 `deletedBy`, reconciling affected representative roles, and appending a
@@ -47,7 +45,7 @@ keeps derived event access while another active, approved studio qualifies for
 that event. The archived studio retains its memberships, registrations, dancers
 and performances. Archived studio and representative operations return 404.
 Use the registration DELETE endpoint to cancel a pending application. Studio
-restoration requires a separate policy covering name, ownership and access review.
+restoration requires a separate policy covering ownership and access review.
 
 `PATCH /api/v1/studios/:studioId/representatives/:representativeId` updates a
 nonempty subset of trimmed `name` and valid `email`. Non-admins may update only

@@ -65,11 +65,17 @@ module.exports = async function checkStudios({ client, baseUrl, adminToken, logi
   // Clearing uses SQL NULL, while JSON null inside an object is preserved.
   const nulls = await client.$queryRaw`SELECT "invoiceDetails" IS NULL AS cleared FROM "Studio" WHERE id = ${studio.id}`;
   assert.equal(nulls[0].cleared, true);
-  assert.equal((await request(item, ownerToken, 'PATCH', { name: ' Collision ' })).status, 409, 'Active names are globally unique even at a different location');
+  const beforeSibling = await client.studio.findUniqueOrThrow({ where: { id: sibling.id } });
+  const sharedName = await request(item, ownerToken, 'PATCH', { name: ' Collision ', city: 'Tartu' });
+  assert.equal(sharedName.status, 200);
+  assert.equal(sharedName.body.id, studio.id);
+  assert.equal(sharedName.body.name, sibling.name);
+  assert.deepEqual(await client.studio.findUniqueOrThrow({ where: { id: sibling.id } }), beforeSibling);
+  assert.equal((await request(`/studios/${sibling.id}`, ownerToken)).status, 403);
   assert.equal((await request(item, ownerToken, 'PATCH', { name: ' Renamed profile ' })).status, 200);
   assert.equal((await request(item, ownerToken, 'PATCH', { city: 'Tartu' })).status, 200);
-  const afterConflict = await client.studio.findUniqueOrThrow({ where: { id: studio.id } });
-  assert.equal(afterConflict.name, 'Renamed profile'); assert.equal(afterConflict.city, 'Tartu');
+  const renamed = await client.studio.findUniqueOrThrow({ where: { id: studio.id } });
+  assert.equal(renamed.name, 'Renamed profile'); assert.equal(renamed.city, 'Tartu');
   assert.equal((await request(item, ownerToken, 'PATCH', { country: null, city: null })).status, 200);
   assert.equal((await request(item)).body.country, null);
   for (const body of [{}, { name: ' ' }, { name: null }, { eventId: otherEvent.id }, { approvalStatus: 'APPROVED' },
@@ -80,8 +86,9 @@ module.exports = async function checkStudios({ client, baseUrl, adminToken, logi
   await client.userRole.create({ data: { userId: owner.id, roleId: role.id, eventId: null } });
   assert.equal((await request(`/studios/${otherStudio.id}`, ownerToken, 'PATCH', { name: 'Global permission edit' })).status, 200);
   const competing = await Promise.all([sibling, otherStudio].map((s) => request(`/studios/${s.id}`, adminToken, 'PATCH', { name: 'Concurrent profile name' })));
-  assert.deepEqual(competing.map((r) => r.status).sort(), [200, 409]);
-  assert.equal(await client.studio.count({ where: { name: 'Concurrent profile name', deletedAt: null } }), 1);
+  assert.deepEqual(competing.map((r) => r.status).sort(), [200, 200]);
+  const matches = await client.studio.findMany({ where: { name: 'Concurrent profile name', deletedAt: null }, select: { id: true } });
+  assert.deepEqual(new Set(matches.map(row => row.id)), new Set([sibling.id, otherStudio.id]));
   const repResult = await request(repItem, ownerToken, 'PATCH', { name: ' Updated contact ', email: 'contact@example.invalid' });
   assert.equal(repResult.status, 200); assert.equal(StudioRepresentativeSchema.parse(repResult.body).name, 'Updated contact');
   const unchangedAccount = await client.user.findUniqueOrThrow({ where: { id: owner.id } });

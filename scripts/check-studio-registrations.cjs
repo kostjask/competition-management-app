@@ -137,52 +137,60 @@ module.exports = async function checkStudioRegistrations({ client, baseUrl, admi
   assert.equal(adminCreated.status, 201);
   assert.equal(adminCreated.body.status, 'PENDING');
   assert.equal(await client.studioRepresentative.count({ where: { studioId: adminCreated.body.studioId } }), 0);
-  // The SQL-only partial index is global across event/location, not an application
-  // precheck. A rejected nested write must leave every existing record unchanged.
-  const snapshot = async () => Promise.all([
-    client.studio.findMany({ orderBy: { id: 'asc' } }),
-    client.studioRepresentative.findMany({ orderBy: { id: 'asc' } }),
-    client.studioEventRegistration.findMany({ orderBy: { id: 'asc' } }),
-    client.userRole.findMany({ orderBy: { id: 'asc' } }),
-  ]);
-  const beforeConflict = await snapshot();
-  for (const token of [applicantToken, adminToken]) {
-    for (const route of [root, `/events/${otherEvent.id}/studio-registrations`]) {
-      const duplicate = await request(route, token, 'POST', {
-        ...application, name: ' Applicant studio ', country: 'FI', city: 'Helsinki',
-      });
-      assert.equal(duplicate.status, 409);
-      assert.equal(duplicate.body.code, 'CONFLICT');
-      assert.equal(duplicate.body.error, 'Studio with this name already exists');
-      assert.deepEqual(await snapshot(), beforeConflict);
-    }
-  }
+  const secondOwner = await client.user.create({ data: {
+    email: 'same-name-applicant@example.invalid', name: 'Other applicant',
+    emailVerified: true, password: authUser.password,
+  } });
+  const secondToken = await login(baseUrl, secondOwner.email);
+  const original = await client.studioEventRegistration.findUniqueOrThrow({ where: { id: registration.id } });
+  const sameNameBody = { ...application, name: ' Applicant studio ', representativeEmail: secondOwner.email, operationId: randomUUID() };
+  const sameNamed = await request(root, secondToken, 'POST', sameNameBody);
+  assert.equal(sameNamed.status, 201, 'A separate studio may use the same display name in the same event');
+  const otherRegistration = StudioRegistrationSchema.parse(sameNamed.body);
+  assert.equal(otherRegistration.studio.name, registration.studio.name);
+  assert.notEqual(otherRegistration.studioId, studioId);
+  assert.equal(otherRegistration.status, 'PENDING');
+  assert.deepEqual((await request(root, applicantToken)).body.map(row => row.studioId), [studioId]);
+  assert.deepEqual((await request(root, secondToken)).body.map(row => row.studioId), [otherRegistration.studioId]);
+  assert.equal((await request(`/studios/${otherRegistration.studioId}`, applicantToken)).status, 403);
+  assert.equal((await request(`${root}/${otherRegistration.studioId}`, applicantToken, 'DELETE')).status, 403);
+  assert.equal((await request(root, secondToken, 'POST', sameNameBody)).body.id, otherRegistration.id);
+  assert.equal((await request(root, applicantToken, 'POST', sameNameBody)).status, 409);
+  assert.deepEqual((await request(root, adminToken)).body.filter(row => row.studio.name === application.name).map(row => row.studioId),
+    [studioId, otherRegistration.studioId].sort());
+  assert.deepEqual(await client.studioEventRegistration.findUniqueOrThrow({ where: { id: registration.id } }), original);
+
+  const createdElsewhere = await request(`/events/${otherEvent.id}/studio-registrations`, adminToken, 'POST', { name: application.name });
+  assert.equal(createdElsewhere.status, 201);
+  assert.equal((await request(`${root}/${createdElsewhere.body.studioId}`, adminToken, 'PATCH', { revision: 1, status: 'APPROVED' })).status, 404);
   const counts = async () => Promise.all([
     client.studio.count(), client.studioRepresentative.count(), client.studioEventRegistration.count(),
   ]);
   const beforeRace = await counts();
-  const raceBody = { ...application, name: 'Concurrent registration studio' };
+  const raceBody = { ...application, name: 'Concurrent registration studio', operationId: randomUUID() };
   const raced = await Promise.all([
     request(root, applicantToken, 'POST', raceBody),
     request(root, applicantToken, 'POST', raceBody),
   ]);
-  assert.deepEqual(raced.map((r) => r.status).sort(), [201, 409]);
+  assert.ok(raced.some(row => row.status === 201) && raced.every(row => [201, 409].includes(row.status)));
+  for (const conflict of raced.filter(row => row.status === 409)) assert.equal(conflict.body.reason, 'concurrentChange');
   const winner = StudioRegistrationSchema.parse(raced.find((r) => r.status === 201).body);
+  assert.equal((await request(root, applicantToken, 'POST', raceBody)).body.id, winner.id);
   assert.deepEqual(await counts(), beforeRace.map((n) => n + 1), 'Only one complete nested creation persists');
   const archived = await client.studio.update({
     where: { id: winner.studioId }, data: { deletedAt: new Date(), deletedBy: authUser.id },
   });
-  const reused = await request(root, applicantToken, 'POST', raceBody);
+  const reused = await request(root, applicantToken, 'POST', { ...raceBody, operationId: randomUUID() });
   assert.equal(reused.status, 201, 'Archived studio names are reusable');
   assert.notEqual(reused.body.studioId, winner.studioId);
   assert.deepEqual(await client.studio.findUnique({ where: { id: winner.studioId } }), archived);
   assert.equal(await client.studioRepresentative.count({ where: { studioId: winner.studioId } }), 1);
   assert.equal(await client.studioEventRegistration.count({ where: { studioId: winner.studioId } }), 1);
   assert.equal((await request(root, applicantToken, 'POST', { ...application, name: 'applicant studio' })).status, 201,
-    'Name uniqueness remains case-sensitive');
+    'Case variants are also permitted');
 
   await client.event.update({ where: { id: event.id }, data: { stage: 'DATA_REVIEW' } });
   assert.equal((await request(root, applicantToken, 'POST', application)).status, 403);
   assert.equal((await request(root, applicantToken, 'POST', { ...application, studioId })).status, 400);
-  console.log('PASS: registration HTTP/database creation, DTOs, ownership/event scope, approval/role atomicity, rollback, active records, pending-only cancellation, duplicate-name conflicts, concurrent creation and archived-name reuse.');
+  console.log('PASS: registration creation, DTOs, ownership/event scope, approval/role atomicity, rollback, active records, pending cancellation, shared display names and concurrent operation retries.');
 };

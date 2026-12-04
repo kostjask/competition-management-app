@@ -4,6 +4,7 @@ import { createPerformance } from "../../api/performances";
 import { ApiError, toUiError, type UiError } from "../../api/error";
 import { Button, ErrorSummary, Field, Input } from "../../components/ui/Foundation";
 import { useTranslation } from "../../i18n/useTranslation";
+import { studioDisplayLabel } from "../../features/studios/labels";
 
 export default function PerformanceDraftForm({ eventId, studios, ready, saved, withdrawnView = false }: {
   eventId: string; studios: StudioRegistration[]; ready: boolean; saved: (performance: Performance) => void; withdrawnView?: boolean;
@@ -17,6 +18,7 @@ export default function PerformanceDraftForm({ eventId, studios, ready, saved, w
   const [error, setError] = useState<UiError | null>(null);
   const [acknowledged, setAcknowledged] = useState(false);
   const eligible = studios.filter(row => row.status === "APPROVED" && row.studio.approvalStatus === "APPROVED");
+  const identities = studios.map(row => row.studio);
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy.current) return;
@@ -43,7 +45,7 @@ export default function PerformanceDraftForm({ eventId, studios, ready, saved, w
         <Field id="draft-owner" label={t("Performance.draftOwner")} required>{attrs => <select {...attrs} className="ui-input" value={studioId}
           disabled={pending || frozen !== null} onChange={event => { setStudioId(event.target.value); setAcknowledged(false); }}>
           <option value="">{t("Performance.chooseOwner")}</option>
-          {eligible.map(row => <option key={row.id} value={row.studioId}>{row.studio.name}</option>)}
+          {eligible.map(row => <option key={row.id} value={row.studioId}>{studioDisplayLabel(row.studio, identities)}</option>)}
         </select>}</Field>
         <Field id="draft-title" label={t("Performance.optionalTitle")}>{attrs => <Input {...attrs} value={title} maxLength={500}
           disabled={pending || frozen !== null} onChange={event => { setTitle(event.target.value); setAcknowledged(false); }} />}</Field>

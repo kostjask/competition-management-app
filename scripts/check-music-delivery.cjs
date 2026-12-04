@@ -25,6 +25,19 @@ module.exports = async function checkMusicDelivery({ client, baseUrl, adminToken
   assert.equal((await request(base, token, 'POST', create)).status, 409);
   assert.equal((await request(policyPath, token, 'PUT', { expectedRevision: 0, policy })).status, 403);
   assert.equal((await request(policyPath, adminToken, 'PUT', { expectedRevision: 0, policy })).status, 200);
+  const legacyEvent = await client.event.create({ data: {
+    name: 'Historical mismatched music event', startsAt: event.startsAt, endsAt: event.endsAt,
+  } });
+  const contradictory = await client.studioEventRegistration.create({ data: {
+    studioId: studio.id, eventId: legacyEvent.id, status: 'APPROVED',
+  } });
+  assert.equal((await request(`/events/${legacyEvent.id}/music-configuration`, adminToken, 'PUT', { expectedRevision: 0, policy })).status, 200);
+  const legacyWorkspace = `/events/${legacyEvent.id}/studios/${studio.id}/music`;
+  for (const actor of [token, adminToken]) {
+    assert.equal((await request(legacyWorkspace, actor)).status, 404);
+    assert.equal((await request(legacyWorkspace, actor, 'POST', create)).status, 404);
+  }
+  assert.equal(await client.musicTrack.count({ where: { registrationId: contradictory.id } }), 0);
   assert.equal((await request(policyPath, adminToken, 'PUT', { expectedRevision: 0, policy })).status, 409);
   assert.equal((await request(policyPath, adminToken, 'PUT', { expectedRevision: 1, policy: { ...policy, maxBytes: 0 } })).status, 400);
   assert.equal((await request(base, token, 'POST', { ...create, actorId: owner.id })).status, 400);

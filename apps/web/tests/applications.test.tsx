@@ -2,6 +2,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { UpdateStudioApprovalBodySchema, UpdateStudioBodySchema, NewStudioRegistrationBodySchema, ApplicationReviewSchema, safeReturnPath, EventSchema } from "@dance/schemas";
 import { applicationOpen, reviewOpen } from "../src/pages/applications/policy";
+import { studioDisplayLabel } from "../src/features/studios/labels";
+
+test("same-name labels distinguish colliding short studio references", () => {
+  const first = { id: "one-12345678", name: "Studio", city: null, country: null };
+  const second = { ...first, id: "two-12345678", name: "STUDIO" };
+  assert.equal(studioDisplayLabel(first, [first]), "Studio");
+  assert.equal(studioDisplayLabel(first, [first, second]), "Studio (one-12345678)");
+  assert.equal(studioDisplayLabel(second, [first, second]), "STUDIO (two-12345678)");
+});
 
 test("application and review affordances obey stage and exact cutoff independently", () => {
   const event = EventSchema.parse({ id: "e", name: "Fixture", startsAt: "2099-01-02T00:00:00.000Z", endsAt: "2099-01-03T00:00:00.000Z", createdAt: "2026-01-01T00:00:00.000Z", stage: "REGISTRATION_OPEN", timeZone: "Europe/Tallinn", registrationDeadline: "2099-01-01T00:00:00.000Z", organizerEmail: null, organizerPhone: null, venue: null, country: null, city: null, description: null, unclassifiedDescription: null, maxStudios: null, maxPerformances: null, imageUrl: null, revision: 1 });

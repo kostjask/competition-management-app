@@ -62,6 +62,8 @@ Active exact-studio membership authorizes PENDING/APPROVED preparation, even
 without representative role/roster grants. Active global admin can review/configure;
 scoped admins, judges and moderators have no role-only bypass. Rejected/cancelled/
 locked applications, archived studios/performances and removed members fail closed.
+During the event-owned studio model, a retained registration for another event
+cannot authorize music workspace reads or writes.
 Every replay rechecks current access before returning an actor/body-bound receipt.
 
 ## Delivery and recovery

@@ -43,13 +43,10 @@ Choose reusable studios, as recommended in the development plan.
 
 ## Database review follow-up (2026-10-24)
 
-The reusable identity decision above remains accepted. The current SQL-only
-active-studio-name index is globally unique and case-sensitive; it can block
-unrelated studios with the same display name. P3-STUDIO-NAMES must record the
-display-name/duplicate-review policy before changing that index. The recommended
-target permits shared display names and disambiguates studios through stable IDs
-and authorized context; this ADR does not itself remove uniqueness or authorize
-identity merging. Applied migrations remain immutable.
+The original SQL-only index required globally unique active display names.
+[ADR-034](034-studio-display-names.md) owns the later display-name change and
+duplicate review by stable studio ID and authorized context. Applied migrations
+remain immutable.
 
 [ADR-022](022-performance-ownership-and-constraints.md) now defines explicit
 studio/event-registration performance ownership, implemented with audited
@@ -70,9 +67,9 @@ and the [development plan](../../DEVELOPMENT_PLAN.md). ADR-001's reusable-studio
 2. Phase 3 audits existing data before migration: missing registrations,
    registrations for other events, approval/lock/review values, and participant
    relationships. Preserve every existing registration and its status. Backfill a
-   missing `(studioId, Studio.eventId)` registration as `PENDING`, never approved.
-   Flag contradictory relationships for explicit resolution instead of deleting
-   data or guessing their intended event.
+   missing `(studioId, Studio.eventId)` registration as `PENDING` when a studio
+   has no registrations. Flag studios with other-event rows for explicit
+   provenance review and preserve the original records and decisions.
 3. Replace all authorization/query/seed dependencies on `Studio.eventId` with
    explicit registration/event scope. Before enabling multi-event reuse, define
    how global profile and dancer edits interact with multiple event locks and
@@ -85,6 +82,11 @@ and the [development plan](../../DEVELOPMENT_PLAN.md). ADR-001's reusable-studio
 5. Enable registration of an existing owned studio in another event only after
    the schema/access migration. Duplicate registration is a conflict, not an
    implicit approval reset.
+
+Migration 54 prepares the unambiguous registration backfill. The read-only
+[preflight](../TESTING.md#studio-identity-preflight) flags legacy associations
+that still need provenance review. [ADR-035](035-shared-roster-locks.md) records
+the accepted cross-event roster lock decision and remaining access work.
 
 Dropping the event column is not safely reversible once a studio has multiple
 registrations. Rehearse on an isolated representative database, take a backup,

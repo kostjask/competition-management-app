@@ -74,10 +74,12 @@ same normalized payload/event/creator return the current saved registration,
 including after a later cancellation; they never create another identity. Changed
 input or another creator conflicts without revealing identities. The operation
 binding and request digest are private. Concurrent first requests may yield 409;
-GET or retry the same operation to reconcile. Without operationId creation is not
-retry-safe: GET owned registrations before retrying. Name matching never merges
-studios. The case-sensitive global active-name index remains authoritative;
-duplicate names return private 409 duplicateName. Archived names can be reused.
+GET or retry the same operation to reconcile. Without an operation ID, reconcile
+against owned registrations before retrying. Distinct creates can use the same
+studio name and retain separate IDs and approval decisions. List results sort
+by display name and studio ID. Organizers can find and distinguish same-name
+applications in the event queue using authorized location and studio references.
+[Studio display-name policy](../adr/034-studio-display-names.md).
 
 Reapplication uses the same canonical POST with only:
 

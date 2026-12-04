@@ -176,6 +176,49 @@ test("organizer dashboard shows independent pending counts and keeps selected fi
   await expect(page.getByRole("link", { name: "Synthetic studio", exact: true })).toBeVisible();
 });
 
+for (const locale of ["et", "en", "ru"] as const) for (const width of [320, 1440]) {
+  test(`${locale} organizer finds and confirms the exact same-named studio at ${width}px`, async ({ page }, info) => {
+    const state = await fixture(page, { admin: true, locale, width });
+    const original = registration();
+    const otherId = "same-name-peer-studio";
+    const other = StudioRegistrationSchema.parse({ ...original, id: "other-registration", studioId: otherId,
+      studio: { ...original.studio, id: otherId } });
+    await page.route("**/api/v1/events/e/studio-registrations", route => route.request().method() === "GET"
+      ? route.fulfill({ json: [state.row, other] }) : route.fallback());
+    await page.addInitScript(appearance => localStorage.setItem("workspace-appearance", appearance), width === 320 ? "night" : "day");
+    await page.goto("/app/admin/events/e/applications");
+
+    const firstLabel = "Synthetic studio (Tallinn, EE, s)";
+    const secondLabel = `Synthetic studio (Tallinn, EE, ${otherId.slice(-8)})`;
+    const first = page.getByRole("link", { name: firstLabel, exact: true });
+    const second = page.getByRole("link", { name: secondLabel, exact: true });
+    const search = page.getByRole("searchbox", { name: label("Application.searchStudio", locale), exact: true });
+    await search.fill("Tallinn");
+    await expect(first).toBeVisible();
+    await expect(second).toBeVisible();
+    await page.screenshot({ path: info.outputPath("same-name-review-queue.png"), fullPage: true });
+    await search.fill(otherId);
+    await expect(first).toHaveCount(0);
+    await expect(second).toBeVisible();
+    await search.fill("missing-location");
+    await expect(page.getByRole("heading", { name: label("Application.noMatch", locale), exact: true })).toBeVisible();
+    await page.getByRole("button", { name: label("Application.showAll", locale), exact: true }).click();
+    await expect(search).toHaveValue("");
+    await expect(search).toBeFocused();
+    await first.click();
+    await expect(page).toHaveURL(/[?&]studio=s(?:&|$)/);
+    await expect(page.getByRole("heading", { name: firstLabel, exact: true })).toBeFocused();
+    await page.locator("#organization-status").selectOption("APPROVED");
+    await page.locator("form").filter({ has: page.locator("#organization-status") }).getByRole("button").click();
+    await expect(page.getByRole("dialog")).toContainText(firstLabel);
+    await expect(page.getByRole("dialog")).not.toContainText(secondLabel);
+    await page.screenshot({ path: info.outputPath("same-name-confirmation.png"), fullPage: true });
+    await page.getByRole("dialog").getByRole("button", { name: label("Application.confirm", locale), exact: true }).click();
+    await expect(page.locator("#organization-status")).toHaveValue("APPROVED");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}
+
 test("phone review opens the selected studio and returns to the same filtered queue", async ({ page }, info) => {
   await fixture(page, { admin: true, width: 320 });
   await page.addInitScript(() => localStorage.setItem("workspace-appearance", "night"));

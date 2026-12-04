@@ -51,9 +51,15 @@ introduce new test libraries only for a concrete need.
   validation is recorded in [TESTING](../TESTING.md#test-runner-validation-2026-11-10).
   The focused registration baseline passed in 23.99s and full baseline in 154.11s;
   tooling tests, selected browser checks, workspace/Prisma/docs and actionlint passed.
-  Full acceptance gates remain required. Next: collect hosted cold/warm cache
-  timing, audit environment/generated-client inputs before hosted Turbo caching,
-  and isolate shared baseline fixtures before attempting suite parallelism.
+  The local [cache input audit](../TESTING.md#turbo-cache-input-audit-2026-12-04)
+  corrected Vite and API test dotenv inputs and the shared TypeScript input. It
+  verified that the API consumes a separately generated Prisma client. Full
+  acceptance gates remain required. The manual [pnpm store timing input](../TESTING.md#pnpm-store-timing)
+  is prepared locally. Collect a matched hosted pair after publication and
+  before a build-cache pilot. The [fixture dependency map](../TESTING.md#baseline-fixture-dependencies)
+  identifies shared HTTP state. Only the four schema-isolated historical migration
+  checks now run concurrently. Next, measure the existing content-only baseline
+  as a candidate for the first independent HTTP group.
   Keep browser workers at two pending repeated comparative measurements.
   The inherited coverage-inventory recognition mismatch is corrected (2026-11-11):
   awaited timed/direct suites count; comments, strings and unused imports do not.

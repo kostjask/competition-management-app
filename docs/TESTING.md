@@ -186,10 +186,11 @@ pnpm exec playwright test tests/browser/event-setup.spec.ts --workers=4
 
 Keep the default two workers until repeated measurements show a reliable benefit
 without failures. Browser invocations must run sequentially because they own port
-4177 and the output directory. Baseline child suites remain sequential because
-they share mutable fixtures; isolate those fixtures before parallelizing them.
-Hosted Turbo caching is deferred until environment and generated-client inputs
-are audited; cached test success must not hide configuration changes.
+4177 and the output directory. See the [baseline fixture dependencies](#baseline-fixture-dependencies)
+before changing database suite order or concurrency.
+Hosted Turbo caching remains pending the matched CI timing pair and a verified
+build artifact restore. The [input audit](#turbo-cache-input-audit-2026-12-04)
+records the current environment and generated-client behavior.
 `pnpm test:tooling` checks focused-runner selection and rejection behavior and is
 included in `pnpm test`.
 
@@ -230,6 +231,44 @@ other validation work running, rather than a controlled before/after benchmark.
 Hosted cache behavior, repeated browser worker comparisons and isolated database
 suite parallelism remain follow-up work under P9-TEST-SPEED. The next product
 task remains P4-REVIEW.
+
+## Turbo cache input audit (2026-12-04)
+
+Turbo 2.11.10 inferred the shell's `VITE_*` variables, including `VITE_API_URL`.
+Its default file inputs skipped ignored dotenv files and the root compiler
+settings. `web#build` now hashes `.env` and `.env.*` for Vite's default and
+custom modes. `api#test` hashes `apps/api/.env` because the public listener test
+starts the dotenv-loading API entry point. The root `tsconfig.base.json` is a
+global input because the API and shared packages extend it. Turbo's cache outputs
+remain the declared `dist` directories and task logs. The default strict
+environment mode still applies. [Turbo environment variables](https://turborepo.dev/docs/crafting-your-repository/using-environment-variables)
+and [Vite environment modes](https://vite.dev/guide/env-and-mode) explain how the
+shell and file inputs enter the build.
+
+Turbo reports the checked-in Prisma schema and configuration as API task inputs.
+The legacy `prisma-client-js` generator writes its client under `node_modules`,
+outside the API build inputs and outputs. CI and Docker generate it after the
+frozen install and before Turbo runs. Do the same locally after a clean install
+or a schema change. `pnpm db:generate` can use a nonconnecting placeholder URL
+when running outside the development environment. The local generated schema
+matched the checked-in schema. [Prisma generate](https://www.prisma.io/docs/cli/v7/generate).
+
+The tooling regression failed before the fix and passed afterward. A local
+production-mode web build embedded the value from a synthetic
+`.env.production.local`. Changing the value caused a cache miss and updated the
+bundle. The repeat hit the cache and retained the updated bundle. Turbo reported
+9.59 s, 6.37 s and 120 ms for those runs. Only the repeated build restored all
+three tasks, so these timings describe this local check.
+Workspace build, typecheck, lint and tests passed, along with Prisma generation,
+validation and format checks.
+
+The next CI measurement is a [cold and warm pair](#pnpm-store-timing) on the
+same revision and runner configuration. If the timings justify a hosted pilot,
+start with Linux/Node 24 build artifacts. Keep the frozen install and generation steps
+ahead of cache restore, then compare clean build and restored outputs. API test
+cache sharing needs environment-independent fixtures or a separate verified
+cache scope. Browser, tooling and PostgreSQL test commands already run outside
+Turbo.
 
 ## Development database and disposable data
 
@@ -301,6 +340,94 @@ fixtures cover invalid-upgrade refusal, unchanged denied records, history,
 concurrency, rollback, expiry/replay and current authorization. Specific dated
 results are in the [evidence index](DEVELOPMENT_HISTORY.md#evidence-index).
 
+### Baseline fixture dependencies
+
+Each baseline invocation owns one disposable database, one primary API server
+and two storage roots. The child checks share those resources unless they
+explicitly create a narrower fixture. The primary API starts after the seed
+and stays available through the HTTP checks.
+
+| Checks | Fixture dependency |
+| --- | --- |
+| Scope upgrade, email upgrade, token upgrade and token constraints | Each scenario creates a random schema, sets `search_path` to it and drops it in `finally`. The checks replay fixed historical migrations. Their schemas are separate from the migrated `public` schema and from each other. |
+| Migration catalog, seed preservation and HTTP smoke | The full-record snapshots bracket seed rerun, production refusal and migration redeploy. Keep that chain ahead of the suites that write to the seeded database. |
+| CMS, public pages and content cleanup | CMS initializes the studio and festival documents. Public pages use those documents, and content cleanup requires the initialized studio document. These checks use the same content storage root. |
+| Registration, event setup, entries, schedule and scoring | Unique records still share tables. Rollback checks install triggers on `AuditLog`, `ReviewNotice` and `StudioRepresentative`. Concurrent writers could trip another suite's trigger or wait on its DDL. |
+| Staff, invitations and identity | Staff access snapshots entire tables, invitations compare the total audit count, and foundation updates pending mail rows across the fixture. The separate API processes still use the baseline database. |
+| Music and operational images | The music check expires all upload rows and loads cleanup code with fixture-specific process environment values. Operational image checks stop the main API first because the main listener also runs background cleanup. |
+
+The full baseline runs the four historical migration checks in separate
+processes after migration deployment and before seeding. Each uses synchronous
+Docker commands within its child process. The runner waits for every child to
+exit before reporting failures and dropping the database. Focused runs skip the
+historical checks. HTTP suites still run in sequence. Move a group to its own
+database, API process and storage roots before running it alongside the other
+HTTP suites. [PostgreSQL schema search paths](https://www.postgresql.org/docs/16/ddl-schemas.html#DDL-SCHEMAS-PATH).
+
+On 2026-12-04 the four historical checks ran twice in each mode on the same
+disposable PostgreSQL 16 target. Serial runs took 52.29 s and 60.98 s. Parallel
+runs took 33.59 s and 32.84 s. Each run passed and removed all of its fixture
+schemas. These timings cover just the historical checks and cleanup verification.
+The integrated full baseline passed in 160.09 s. An injected token-upgrade
+failure confirmed that the other three checks finished before cleanup ran.
+The baseline skipped seeding, reported the failed check and dropped its database.
+
+### Studio display-name checks
+
+On 2026-12-04 the disposable development database contained one active studio
+and no archived studios, exact active-name duplicate groups or trimmed,
+case-folded active-name duplicate groups. The audit used read-only aggregate
+counts. Migration 53 was exercised in separate disposable test databases.
+
+`pnpm test:registration` checks shared names in one event and across events,
+separate ownership, denied substitution, deterministic listing and operation
+retries. Before migration 53 the same-event create returned 409. It returns 201
+for a distinct studio after the migration. The full baseline also exercises
+shared-name profile renames and verifies seed preservation after a demo studio
+rename. Fresh/upgrade catalog parity checks removal of the unique index and
+preservation of the retained studio and its relationships.
+
+`applications.spec.ts` verifies name/location/reference search, exact selection,
+confirmation and focus at 320 and 1440 px in ET/EN/RU. `performances.spec.ts`
+checks that same-name labels still select and submit the exact studio ID. All 122
+cases in the two Chromium specs passed. The full PostgreSQL baseline and
+fresh/upgrade catalog checks passed. See
+[ADR-034](adr/034-studio-display-names.md) for rollback implications.
+
+### Studio identity preflight
+
+Run the aggregate audit against the verified deployment before the reusable
+studio schema change. For the disposable local Compose database, use PowerShell.
+
+```powershell
+Get-Content -Raw scripts/audit-studio-identity.sql |
+  docker compose -f docker/docker-compose.yml exec -T postgres psql -X -v ON_ERROR_STOP=1 -U dance_user -d dance_comp
+```
+
+The audit reports active and archived studios, missing registrations, other-event
+relationships, approval and review states, and owner mismatches. It emits counts
+only. On 2026-12-04 the verified local database contained one active studio with
+its expected pending registration and zero flagged relationships.
+
+Migration 54 adds a pending application when a studio has no registration rows.
+It also preserves archived studios and leaves other-event records available for
+explicit review. The fresh/upgrade suite verifies stable IDs and exact retained
+registration fields, including approval, lock and review values. Its fixture
+covers two safe backfills, contradictory records, and UTC timestamps under a
+Pacific/Kiritimati database session. The backfill assertion failed before the
+migration and passed afterward. Recheck the intended deployment and approve
+resolution of any flagged relationships before removing the legacy event key.
+
+The focused music authority and registration checks verify that a contradictory
+historical registration cannot grant studio workspace access or create a private
+music track. The workspace returned 200 for the mismatched registration before
+the guard. The owner and organizer now receive 404, and the check confirms zero
+track writes for that registration.
+The focused registration checks and full PostgreSQL baseline passed. Workspace
+tests, typecheck, lint and Prisma checks passed.
+The shared roster scenarios for the subsequent access migration are recorded in
+[ADR-035](adr/035-shared-roster-locks.md).
+
 For reproducible schema suitability and synthetic query-plan evidence, run
 `node scripts/audit-schema-fixture.cjs` with the Compose PostgreSQL service running.
 It creates a random schema in the checked-in dance_comp fixture database, applies
@@ -314,8 +441,8 @@ checked-in Compose fixture and uses three random schemas within it. Starting
 empty prevents an existing public schema from masking cross-schema catalog
 lookups. The optional Database/DatabaseUser parameters select the maintenance
 connection used to create/drop the fixture, not a database to reset. The suite checks
-fresh and existing-data upgrades, status/default/data preservation, the partial
-active-studio-name index and exact schema parity, reports actual/expected catalog
+fresh and existing-data upgrades, status/default/data preservation, shared
+studio names and exact schema parity, reports actual/expected catalog
 differences on failure, and removes its database/temp SQL even after failure.
 These commands fail if Docker/PostgreSQL is unavailable; there is no skip-success
 path. They do not reset the application database or use its credentials.
@@ -391,8 +518,27 @@ is desired; workflow creation does not change repository settings.
 Local workflow validation uses the official
 [actionlint](https://github.com/rhysd/actionlint) release, plus docker compose
 config --quiet for the merged files. A passing local check is not evidence of a
-hosted run. The initial hosted run and branch-protection configuration remain
-operator follow-up after the workflow is published.
+hosted run. Validate changes on GitHub Actions after publication.
+
+### pnpm store timing
+
+Once the input is available on the hosted workflow, run CI twice at the same
+revision with the same runner image and Node and pnpm versions. Enable
+`cold_pnpm_store` for the cold run. The Workspace checks job skips cache restore
+and installs into a freshly created runner directory. Leave the input off for
+the warm run and confirm the store restore in the setup log. The workspace
+checks run in both modes. The database job uses its regular store cache.
+
+For each Workspace checks run, record the setup-node and frozen install step
+durations, the cache status and the revision. Add the two durations to include
+the cost of restoring the cache. Record downstream CI failures separately from
+a successful install. GitHub lists timings in each run's job details.
+
+The cache miss on `ee0bf72` took 1 s for Workspace setup-node and 6 s for
+install. The cache hit on `6997a53` took 6 s and 3 s respectively. These runs
+used different revisions, so they cannot establish a cache benefit. The newer
+run's browser step failed after installation. [Cache miss run](https://github.com/kostjask/competition-management-app/actions/runs/44144556465)
+and [cache hit run](https://github.com/kostjask/competition-management-app/actions/runs/46933338066).
 
 ## Phase 1 coverage and localization gate
 

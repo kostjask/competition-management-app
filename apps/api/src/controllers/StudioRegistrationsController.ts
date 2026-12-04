@@ -93,8 +93,8 @@ export class StudioRegistrationsController extends BaseController {
         targetType: "REGISTRATION", targetId: registration.id, eventId, studioId: registration.studioId, metadata: { revision: registration.revision } });
       return serialize(registration);
     }).catch((error: unknown) => {
-      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-        throw new ConflictError("Studio with this name already exists", undefined, "duplicateName");
+      if (body.operationId && error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        throw new ConflictError("Retry the same operation", undefined, "concurrentChange");
       }
       throw error;
     });
@@ -106,7 +106,7 @@ export class StudioRegistrationsController extends BaseController {
     if (!await this.prisma.event.findUnique({ where: { id: eventId }, select: { id: true } })) throw new NotFoundError("Event");
     const rows = await this.prisma.studioEventRegistration.findMany({ where: { eventId, studio: { eventId, deletedAt: null,
       ...(!this.isAdmin(req) && { representatives: { some: { userId: this.getUserId(req), active: true } } }),
-    } }, select: registrationSelect, orderBy: { studio: { name: "asc" } } });
+    } }, select: registrationSelect, orderBy: [{ studio: { name: "asc" } }, { studioId: "asc" }] });
     res.json(rows.map(serialize));
   }
 

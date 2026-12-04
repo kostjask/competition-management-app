@@ -1,5 +1,17 @@
 DO $$
 BEGIN
+    IF EXISTS (SELECT FROM studio_identity_before b LEFT JOIN "Studio" s USING (id) WHERE to_jsonb(s) IS DISTINCT FROM b.record)
+       OR EXISTS (SELECT FROM studio_registration_before b LEFT JOIN "StudioEventRegistration" r USING (id) WHERE to_jsonb(r) IS DISTINCT FROM b.record) THEN
+        RAISE EXCEPTION 'Studio registration preparation changed a retained identity or application';
+    END IF;
+    IF (SELECT count(*) FROM "StudioEventRegistration" WHERE "studioId" IN ('legacy-unregistered', 'legacy-archived')
+        AND "eventId" = 'event' AND status = 'PENDING' AND NOT "canEditDuringReview" AND revision = 1
+        AND "createdBy" IS NULL AND "operationId" IS NULL AND "createdAt" = "updatedAt"
+        AND "createdAt" BETWEEN (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') - INTERVAL '1 minute'
+        AND (CURRENT_TIMESTAMP AT TIME ZONE 'UTC') + INTERVAL '1 minute') <> 2
+       OR (SELECT count(*) FROM "StudioEventRegistration") <> (SELECT count(*) + 2 FROM studio_registration_before) THEN
+        RAISE EXCEPTION 'Studio registration preparation must add only the two unambiguous pending applications';
+    END IF;
     IF NOT EXISTS (SELECT FROM "Performance" WHERE id = 'performance' AND "studioId" = 'studio' AND "registrationId" = 'registration' AND "eventId" = 'event' AND title = 'Fixture' AND "durationSec" = 60 AND "orderOnStage" = 1)
        OR NOT EXISTS (SELECT FROM "PerformanceParticipant" WHERE "performanceId" = 'performance' AND "dancerId" = 'dancer' AND "studioId" = 'studio')
        OR NOT EXISTS (SELECT FROM "Score" WHERE id = 'ownership-score' AND "performanceId" = 'performance' AND "judgeId" = 'ownership-judge' AND criterion = 'Fixture' AND value = 5) THEN
@@ -25,7 +37,7 @@ BEGIN
     IF NOT EXISTS (SELECT FROM "StudioEventRegistration" WHERE id = 'registration' AND "canEditDuringReview" AND "updatedAt" = '2026-01-01') THEN
         RAISE EXCEPTION 'Registration metadata was changed';
     END IF;
-    IF NOT EXISTS (SELECT FROM "Studio" WHERE id = 'studio' AND "approvalStatus" = 'PENDING' AND "deletedBy" IS NULL)
+    IF NOT EXISTS (SELECT FROM "Studio" WHERE id = 'studio' AND name = 'Fixture studio' AND "approvalStatus" = 'PENDING' AND "deletedBy" IS NULL)
        OR NOT EXISTS (SELECT FROM "User" WHERE id = 'user' AND "deactivatedBy" IS NULL)
        OR NOT EXISTS (SELECT FROM "StudioRepresentative" WHERE id = 'rep' AND active AND "deactivatedBy" IS NULL)
        OR NOT EXISTS (SELECT FROM "Dancer" WHERE id = 'dancer' AND "deletedBy" IS NULL)
@@ -42,16 +54,10 @@ BEGIN
     IF (SELECT status::text FROM "StudioEventRegistration" WHERE id = 'default-registration') <> 'PENDING' THEN
         RAISE EXCEPTION 'PENDING registration default was lost';
     END IF;
-    BEGIN
-        INSERT INTO "Studio" (id, "eventId", name) VALUES ('duplicate', 'event', 'Fixture studio');
-        RAISE EXCEPTION 'Duplicate active studio name was accepted';
-    EXCEPTION WHEN unique_violation THEN NULL;
-    END;
-    UPDATE "Studio" SET "deletedAt" = now(), "deletedBy" = 'user' WHERE id = 'studio';
-    INSERT INTO "Studio" (id, "eventId", name) VALUES ('replacement', 'event', 'Fixture studio');
-    BEGIN
-        UPDATE "Studio" SET "deletedAt" = NULL WHERE id = 'studio';
-        RAISE EXCEPTION 'Restoring conflicting studio name was accepted';
-    EXCEPTION WHEN unique_violation THEN NULL;
-    END;
+    INSERT INTO "Studio" (id, "eventId", name) VALUES ('same-name', 'event', 'Fixture studio');
+    UPDATE "Studio" SET "deletedAt" = now() WHERE id = 'same-name';
+    UPDATE "Studio" SET "deletedAt" = NULL WHERE id = 'same-name';
+    IF (SELECT count(*) FROM "Studio" WHERE "eventId" = 'event' AND name = 'Fixture studio' AND "deletedAt" IS NULL) <> 2 THEN
+        RAISE EXCEPTION 'Shared display name must preserve distinct active studios';
+    END IF;
 END $$;
