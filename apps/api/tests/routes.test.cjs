@@ -748,8 +748,10 @@ async function studioFixture(t) {
     event: { stage: 'REGISTRATION_OPEN' } };
   prisma.userRole.findMany = async ({ where }) => where.userId === 'admin'
     ? [{ eventId: null, role: { key: 'admin', permissions: [] } }]
-    : where.userId === 'applicant' ? [] : [{ eventId: where.userId === 'wrong-event' ? 'other' : where.userId === 'global' ? null : 'e',
+    : where.userId === 'applicant' || where.roleId ? [] : [{ eventId: where.userId === 'wrong-event' ? 'other' : where.userId === 'global' ? null : 'e',
       role: { key: 'representative', permissions: [{ permission: { key: 'studio.manage' } }] } }];
+  prisma.role = { findUnique: async () => ({ id: 'representative-role' }) };
+  prisma.auditLog.create = async ({ data }) => { calls.push({ name: 'studio-audit', data }); return data; };
   prisma.studio.findFirst = async ({ where }) => {
     calls.push({ name: 'studio-find', where });
     return where.id === 's' ? studio : null;
@@ -874,6 +876,9 @@ test('studio delete archives with actor and returns 204; missing/deleted resourc
   const archived = calls.find(({ name }) => name === 'studio-archive').args;
   assert.deepEqual(archived.where, { id: 's', deletedAt: null });
   assert.equal(archived.data.deletedBy, 'owner'); assert.ok(archived.data.deletedAt instanceof Date);
+  assert.deepEqual(calls.find(({ name }) => name === 'studio-audit').data, {
+    action: 'STUDIO_ARCHIVED', actorKind: 'USER', actorId: 'owner', targetType: 'STUDIO', targetId: 's', eventId: 'e', studioId: 's', metadata: {},
+  });
   prisma.studio.findFirst = async () => null;
   for (const [method, body] of [['GET', undefined], ['PATCH', { name: 'x' }], ['DELETE', undefined]])
     assert.equal((await request(studioPath, { user: 'admin', method, body })).status, 404);
@@ -1617,14 +1622,21 @@ test('all image routes use strict DTOs and standard input/error contracts with s
   const sharp = require('sharp');
   const png = await sharp({ create: { width: 2, height: 2, channels: 3, background: 'red' } }).png().toBuffer();
   const actions = [];
-  setStorageProvider({ uploadFile: async (file, directory, filename) => {
+  prisma.operationalImageCleanup = {
+    create: async () => { actions.push('reserve'); },
+    deleteMany: async () => { actions.push('consume'); return { count: 1 }; },
+    upsert: async ({ where }) => { actions.push('queue:' + where.key); },
+    updateMany: async () => { actions.push('release-check'); return { count: 0 }; },
+  };
+  setStorageProvider({ prepareUpload: async () => { actions.push('prepare'); }, uploadFile: async (file, key) => {
     assert.equal((await sharp(file.buffer).metadata()).format, 'webp'); assert.equal(file.mimetype, 'image/webp');
-    assert.match(filename, /^[0-9a-f-]+\.webp$/); actions.push('upload'); return directory + '/new.webp';
+    assert.match(key, /^[a-z]+\/[0-9a-f-]+\.webp$/); actions.push('upload');
   }, getFileUrl: key => '/uploads/' + key, deleteFile: async key => { actions.push('delete:' + key); } });
   const form = (field, type = 'image/png', bytes = png, name = 'fixture.png') => { const value = new FormData(); value.set(field, new Blob([bytes], { type }), name); return value; };
   for (const [resource, delegate, field, prefix, schema] of [['events', 'event', 'image', 'image', 'ImageUploadResponseSchema'], ['users', 'user', 'photo', 'photo', 'PhotoUploadResponseSchema'], ['dancers', 'dancer', 'photo', 'photo', 'PhotoUploadResponseSchema'], ['studios', 'studio', 'logo', 'logo', 'LogoUploadResponseSchema']]) {
     let active = true; let archived = false;
-    const record = () => active && !archived ? { id: 'id', active: true, studioId: 's', eventId: 'e', [prefix + 'Path']: 'old.png', event: { stage: 'REGISTRATION_OPEN' }, representatives: [], registrations: [] } : null;
+    const oldKey = `${resource}/00000000-0000-4000-8000-000000000001.webp`;
+    const record = () => active && !archived ? { id: 'id', active: true, studioId: 's', eventId: 'e', [prefix + 'Path']: oldKey, event: { stage: 'REGISTRATION_OPEN' }, representatives: [], registrations: [] } : null;
     prisma[delegate].findUnique = async () => record();
     if (['dancers', 'studios'].includes(resource)) prisma[delegate].findFirst = async () => record();
     if (resource === 'dancers') prisma.studio.findFirst = async () => ({ eventId: 'e', event: { stage: 'REGISTRATION_OPEN' }, representatives: [], registrations: [] });
@@ -1640,14 +1652,14 @@ test('all image routes use strict DTOs and standard input/error contracts with s
     }
     const result = await request(url, { user: 'admin', method: 'POST', form: form(field) });
     assert.equal(result.status, 200); require('@dance/schemas')[schema].parse(result.body); assert.equal(result.body[prefix + 'Path'], undefined);
-    assert.deepEqual(actions, ['upload', 'update', 'delete:old.png']);
+    assert.deepEqual(actions, ['prepare', 'reserve', 'upload', 'consume', 'update', 'queue:' + oldKey]);
     active = false; assert.equal((await request(url, { user: 'admin', method: 'POST', form: form(field) })).status, 404);
     active = true;
     if (['dancers', 'studios'].includes(resource)) { archived = true; assert.equal((await request(url, { user: 'admin', method: 'POST', form: form(field) })).status, 404); archived = false; }
     actions.length = 0;
     prisma[delegate].update = async () => { throw new Error('Private storage details'); };
     const failed = await request(url, { user: 'admin', method: 'POST', form: form(field) }); assert.equal(failed.status, 500); assert.equal(failed.body.reason, 'unexpected');
-    assert.deepEqual(actions, ['upload', 'delete:' + resource + '/new.webp']); assert.ok(!JSON.stringify(failed.body).includes('Private'));
+    assert.deepEqual(actions, ['prepare', 'reserve', 'upload', 'consume', 'release-check']); assert.ok(!JSON.stringify(failed.body).includes('Private'));
   }
 });
 

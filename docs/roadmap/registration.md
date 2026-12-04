@@ -7,10 +7,10 @@ scope; milestone and release gates still apply. Task IDs are stable.
 ## Phase 3 — Registration and entry data foundations
 
 P5-ENTRIES/S09/S10 and P5-APPLICATION-ESTIMATES consume these foundations locally.
-P3-MUSIC-MODEL now feeds P8-MEDIA/P5-MUSIC private delivery and S11. The checkpoint
-selects P5-SUBMISSION/S12 next; external public-site transition gates remain open. Dated delivery
-notes below do not override it. Participating studios and rosters are unrelated
-to the new public studio site's classes/teacher content.
+The private music and studio checkpoint consumers are also delivered locally in
+S11 and S12. The checkpoint owns current priority and release gates.
+Participating studios and rosters belong to festival entry data. The public
+studio site's classes and teacher content are maintained through the CMS.
 
 Local implementation entry: the relevant Phase 2 security, onboarding, audit and
 contract foundations pass; their local technical scope is recorded as complete.
@@ -48,13 +48,15 @@ registration begins. [Validation](../ENTRY_CHECKPOINT_VALIDATION.md) owns exact
 results and the completed, explicitly authorized local database reset/reseed.
 Music remains independently gated. No whole M3 or external release is claimed.
 
-P3-UX-CONTRACTS is a cross-cutting contract checklist, not a separate all-domain
-gate. Its M2 application/time/approval portion belongs with P3-REGISTRATION;
-draft/history/selector portions belong with their M3 model tasks. Keep the umbrella
-open until its delivered portions are complete. No scoring/live schema is needed
-for M2, and P3-ENTRIES is an M3 prerequisite, not an M2 gate.
-
-- [ ] P3-UX-CONTRACTS (M2 application/time/approval portion complete locally 2026-11-09 under ADR-003; M3 draft/history/selector/eligibility scope remains open): within existing model tasks, resolve UX-D05–D07 and record state/action/permission matrices and UI-ready DTOs for deadlines/timezone, both approvals, draft revisions, validation, receipts and corrections. Add authorized representative category/age-group/format option reads before S10 selectors: current setup reads require event.manage; do not grant management permission just to populate a form. Contract exit includes localized status/action examples, calendar/DST cases and explicit next actor/recovery rules. Approved models do not claim implemented screens.
+- [x] P3-UX-CONTRACTS (M2/M3 local technical scope, 2026-12-03): UX-D05–D07
+  are covered by the [application approvals and cutoff](../api/registrations.md#established-application-lifecycle),
+  [scoped editor options and eligibility date](../api/entry-context.md), and
+  [checkpoint statuses, actors, receipts and correction rules](../api/entry-workflow.md#checkpoint-status-and-next-action).
+  The disposable API tests verify event-specific option IDs across identical
+  labels, no setup permission, correct options while locked, loss of membership
+  and either approval, and the event-local date across UTC midnight. The stage,
+  DST, revision and retry checks remain with their model tasks. External M2/M3
+  acceptance remains open.
 
 - [x] P3-REGISTRATION (local technical scope, 2026-11-09): ADR-003 M2 state/action/actor/timezone/deadline/DST/correction/reason/retry/audit matrix accepted; migration 30, shared DTOs, canonical API/current clients and tests pass. Independent decisions derive access only when both approvals qualify; pending profile correction increments revision and returns organization approval to pending. Required reapply slice below passes. Live transitions remain P6-LIVE-MODEL; application/review screens and notifications remain P4/P5. See [evidence](../REGISTRATION_LIFECYCLE_VALIDATION.md).
 - [ ] P3-STUDIO-IDENTITY: implement ADR-001 with data audit/backfill/preservation tests and a new migration; define shared studio/roster edit rules across event locks and historical entries before removing Studio.eventId. Never infer approval or auto-merge by name; flag contradictory participant/registration relationships. Multi-event reuse must not ship before this gate.
@@ -63,8 +65,20 @@ for M2, and P3-ENTRIES is an M3 prerequisite, not an M2 gate.
 - [x] P3-CONSTRAINTS (local technical scope, 2026-11-11): ADR-022/migration 33 validate existing data and add row CHECKs for event dates/positive limits, positive durations/counts and age/format bounds, plus compound category/age-group/format/owner and participant membership keys. Active checks run in serializable API write transactions; CHECKs query no other tables. Direct SQL/API violations, rollback, concurrent conflicts, preservation, invalid-upgrade refusal and fresh/upgrade parity pass with the organizer register's browser scope. Score/judge event constraints remain P6-SCORING-MODEL. [Evidence](../PERFORMANCE_OWNERSHIP_VALIDATION.md).
 - [x] P3-HISTORY (local technical scope, 2026-11-14): ADR-023/migration 35 foundations and ADR-025/migration 38 consumers implement immutable privacy-minimal source snapshots, migration/user/CHECKPOINT provenance, optimistic revisions, exact manifest receipts and atomic audit. Concurrent submission, current-version acceptance, scoped correction/resubmission, lost-response retries, SQL immutability/ownership and rollback checks cover the consumers. Organizer history and checkpoint acknowledgements preserve ET/EN/RU and recovery. [Foundation evidence](../ENTRY_HISTORY_CALENDAR_VALIDATION.md), [consumer evidence](../ENTRY_CHECKPOINT_VALIDATION.md). The verified local application database is now reset/reseeded; external release gates remain open.
 - [x] P3-CALENDAR-DATES (local technical scope, 2026-11-11): ADR-023/migration 34 audit all retained timestamps, refuse unsupported/non-midnight values for reviewed repair and preserve existing UTC calendar days in native DATE. Shared completed-age calculation uses the event-local start date; February 29 advances on March 1 in non-leap years. UTC HTTP/Prisma mapping, leap/day/DST/session-zone and migration parity/refusal checks pass with the organizer reference-date/history UI. ADR-003/020 event/deadline instant semantics remain unchanged. Submit-time eligibility enforcement belongs to P3-ENTRIES. [Evidence](../ENTRY_HISTORY_CALENDAR_VALIDATION.md).
-- [ ] P3-INDEXES: review actual event registration/approval queues, studio rosters, memberships by user, judges by event, participants by dancer and active-record queries using representative EXPLAIN plans. Add only useful missing FK/filter/order indexes, respecting existing composite-index prefixes and SQL-only objects. Verify migration parity and performance; FK declarations do not index their referencing columns automatically. P2-SCHEMA-AUDIT [initial plans](../SCHEMA_SUITABILITY_AUDIT.md#query-driven-index-review) confirm reverse-key scan candidates; recheck actual projections/joins/order and workload distributions here before selecting indexes. No performance index was added early.
-- [ ] P3-DATA-HYGIENE: add needed mutable-entity timestamps, intentional referential actions/indexes, consistent active filters and deletedBy/deactivatedBy actor fields. Define restore policy. Audit legacy birth-date timezone interpretation before converting values; current UTC calendar serialization does not rewrite stored dates. Retain historical data under P2-PRIVACY.
+- [x] P3-INDEXES (local technical scope, 2026-12-03): migration 50 adds indexes
+  for registrations and judges by event, memberships by user and dancers by
+  studio. The measured controller queries preserve their DTOs and use fewer
+  buffers on the larger fixture. The roster and representative membership
+  paths also improve on the smaller fixture. Existing participant reads use
+  the performance-first key. Fresh/upgrade catalog parity passes.
+  [Plans, index sizes and rollout](../SCHEMA_SUITABILITY_AUDIT.md#entry-read-indexes-on-2026-12-03).
+- [x] P3-DATA-HYGIENE (delivered studio/roster/entry scope, 2026-12-03). Studio
+  archival records the actor and durable audit and reconciles event access in the
+  same transaction. Active studio and roster reads exclude archived records.
+  Retained participants, registrations and receipts preserve authorized history.
+  ADR-023 covers the audited native calendar conversion. ADR-025 governs
+  performance restore. Studio and dancer restoration and membership offboarding
+  need their own policy before new commands can ship. [Studio contract](../api/studios.md).
 - [x] P3-ENTRIES (local technical scope, 2026-11-14): ADR-024 drafts feed ADR-025 studio-wide basic/final checkpoints with receipts, independent acceptance, actor-bound retries, revision conflicts, early/deadline locks, scoped reopening, organizer exceptions, category-specific nominations, any-older eligibility, freeze and credits. Migration 39 completes same-identity withdrawal/restore/resubmission and organizer recovery: immutable operation/actor/reason, current access, structural locks, active participants, fresh acceptance and retained receipts/scores/order. [Checkpoint evidence](../ENTRY_CHECKPOINT_VALIDATION.md) and [recovery evidence](../ENTRY_RECOVERY_VALIDATION.md) record full workspace/PostgreSQL/migration/browser checks and limits. P4-ENTRY-CONFIG and P5-ENTRIES/S09/S10 consumers are complete locally. Initial estimates and the music model are now delivered; P8-MEDIA/P5-MUSIC and representative submission retain their gates. Studio approval, entry review and music acceptance stay distinct. Phase 3/M3 release remains open.
 - [x] P3-ENTRIES-DRAFT (bounded local prerequisite, 2026-11-12): ADR-024/migration 36 retain one identity/immutable owner through nullable unscheduled create, completion, clearing and archive. Supplied relationships/values remain validated; current access/revisions, atomic snapshots/audit and actor/event-bound creation retry recovery apply. The Cobalt organizer inline owner/title form, missing-field/unscheduled summaries and nullable history support ET/EN/RU, keyboard and filter/session recovery. [Evidence](../ENTRY_DRAFT_VALIDATION.md). This closes the draft prerequisite; subsequent checkpoint/history and reversible recovery complete the parent data scope above. Representative UI remains P5.
 - [x] P3-MUSIC-MODEL (local model scope, 2026-11-18): ADR-028/migration 44 define immutable registration ownership, optional exact-owner performance association, private validated version metadata/current-version isolation and immutable operation history. Strict shared DTO/command/state contracts separate confirmation, organizer acceptance and reopening; bytes stay outside PostgreSQL. PostgreSQL constraints, invalid metadata/foreign pointers/history and transition tests plus fresh/upgrade parity pass; [evidence](../APPLICATION_ESTIMATES_MUSIC_VALIDATION.md). No upload/playback endpoint or control is enabled: configured limits/private staging/access/replacement/cleanup remain P8-MEDIA, and S11/organizer consumers remain P5-MUSIC.

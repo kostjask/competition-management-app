@@ -131,6 +131,13 @@ model ContentAssetCleanup {
   @@index([completedAt, dueAt])
 }
 
+model OperationalImageCleanup {
+  key   String   @id
+  dueAt DateTime @default(now())
+
+  @@index([dueAt, key])
+}
+
 enum EventStage {
   PRE_REGISTRATION
   REGISTRATION_OPEN
@@ -340,6 +347,7 @@ model StudioRepresentative {
   user   User   @relation(fields: [userId], references: [id])
 
   @@unique([studioId, userId])
+  @@index([userId])
 }
 
 model StudioEventRegistration {
@@ -367,6 +375,7 @@ model StudioEventRegistration {
 
   @@unique([studioId, eventId])
   @@unique([id, studioId, eventId])
+  @@index([eventId])
 }
 
 model ApplicationEstimateRevision {
@@ -403,6 +412,7 @@ model Dancer {
   operations              DancerOperation[]
 
   @@unique([id, studioId])
+  @@index([studioId])
 }
 
 model DancerOperation {
@@ -702,6 +712,7 @@ model Judge {
 
   @@unique([userId, eventId])
   @@unique([id, eventId])
+  @@index([eventId])
 }
 
 model ScoringSetup {

@@ -10,5 +10,5 @@ export type PublicSiteOptions = z.infer<typeof PublicSiteOptionsSchema>;
 export function publicServerConfig() {
   const options = PublicSiteOptionsSchema.parse({ surface: process.env.PUBLIC_SURFACE, origins: { studio: process.env.PUBLIC_STUDIO_ORIGIN, festival: process.env.PUBLIC_FESTIVAL_ORIGIN } });
   const port = z.coerce.number().int().min(1).max(65535).parse(process.env.PUBLIC_PORT);
-  return { ...options, port };
+  return { options, port };
 }

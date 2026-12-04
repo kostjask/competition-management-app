@@ -27,11 +27,11 @@ maxParticipants (null means no upper eligibility bound). Minimum count still com
 from the selected format. A nonempty list restricts submissions to listed
 combinations. An empty list uses existing event combinations/base format limits.
 
-The organizer form can apply the supplied Dance Express age/credit settings;
-that button does not create a complete category/age/format preset. The nomination
-editor uses existing event options. Full option creation, reusable complete
-presets, application per-day estimates and representative screens retain their
-owning follow-up scope. There is no arbitrary form/workflow engine.
+The organizer form can apply the supplied Dance Express age/credit settings.
+The nomination editor uses saved event options and can save new categories, age
+groups and formats through the optional `options` alongside `settings` before
+the policy freezes. Options and policy commit together. Representatives use
+the [scoped editor context](entry-context.md) to read options for their event.
 
 Once registration exists, nomination policy and referenced category/age/format
 records are frozen. Only basic/final deadline instants can be adjusted. Event
@@ -44,8 +44,9 @@ started. Existing unconfigured events retain legacy draft behavior.
 
 Deadline null means no automatic cutoff. At the exact configured instant normal
 representative writes close. Explicit future correction grants can extend that
-window. Organizer entry correction/exception authority remains independent of
-event stage; frozen competition rules cannot be bypassed by that authority.
+window. Global administrators can make corrections outside representative windows
+while the competition rules stay frozen. During SCHEDULED or LIVE, return to
+data review before changing checkpoint sources.
 
 ## Completeness and eligibility
 
@@ -121,6 +122,20 @@ use serializable transactions. SQL prevents receipt edits/deletion and checks
 that every manifest snapshot equals an immutable saved revision of its studio.
 Source changes cannot silently change an older receipt. Save/capture/audit failure
 rolls everything back.
+
+### Checkpoint status and next action
+
+| `status` | ET | EN | RU | Next actor |
+| --- | --- | --- | --- | --- |
+| `DRAFT` | Mustand | Draft | Черновик | The representative resolves `issues`, then explicitly submits when `enabled` and `canSubmit` permit. If locked, the representative contacts the organizer about reopening. |
+| `REVIEW_PENDING` | Kontrolli ootel | Review pending | Ожидает проверки | The global administrator reviews the acknowledged submission and accepts it or reopens the required scope. |
+| `ACCEPTED` | Kontrollitud ja vastu võetud | Checked and accepted | Проверено и принято | The representative can review the receipt. The global administrator can reopen if a correction is needed. |
+| `REQUIRES_CHANGES` | Vajab muudatusi | Requires changes | Требуются изменения | The representative edits only the granted fields and entries before `grant.until`, then confirms the corresponding checkpoint again. When the scope expires, the organizer must reopen it. |
+
+Use the latest authorized read for the next action. After an interrupted
+submission, preserve the original operation and reconcile the latest checkpoint
+and visible receipts. A source conflict requires a new comparison and explicit
+confirmation. Authentication or approval loss requires a fresh authorized read.
 
 ## Owning UI and submission
 

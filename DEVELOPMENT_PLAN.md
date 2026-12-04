@@ -1,12 +1,12 @@
 # Development checkpoint
 
-Updated: 2026-12-02. This file owns current priority, state summary and release
+Updated: 2026-12-03. This file owns current priority, state summary and release
 gates. [Product scope](docs/PRODUCT_SCOPE.md) owns audiences/features; roadmaps own
 task checkboxes. [The map](docs/README.md) routes selected work to its docs/source.
 
 ## Next action
 
-**Active task: full app redesign (P9-UI-REDESIGN).** The user rejected the
+**Local redesign delivery (P9-UI-REDESIGN).** The user rejected the
 rendered Material Studio and Backstage implementation. The
 [app-wide UX audit and redesign plan](docs/UX_REDESIGN_PLAN.md) records
 source and rendered findings, control decisions and acceptance by role.
@@ -196,8 +196,64 @@ failure classification where available. Database health probes have a response
 deadline, and worker failures and mail retries have structured events. Hosted
 collection and alerts remain open. [Health and operational logs](docs/STAGING.md#health-and-operational-logs).
 
-**Next development action.** Rehearse backup and restore for the first release
-scope under [P9-RECOVERY](docs/roadmap/operations.md#phase-9--expanded-quality-and-production-operations).
+**WEB-STUDIO local recovery rehearsal passed.** An isolated PostgreSQL 16 target
+restored the database and upload snapshot. Verification covered 49 migrations,
+published ET/EN/RU pages, the original public raster bytes and the newer private
+draft. The rehearsal also surfaced and corrected startup on the public and
+cohost listeners. [Procedure and evidence](docs/STAGING.md#studio-website-recovery-runbook).
+
+**WEB-STUDIO staging packaging verified locally.** The Linux build installs all
+six workspace projects in the frozen install layer and excludes local artifacts
+and private music. Fresh Compose volumes passed the migration, workspace/guest
+and published studio checks. The user deferred controlled CMS administrator
+provisioning. [Staging evidence](docs/STAGING.md#container-build-inputs).
+
+**P3-UX-CONTRACTS passed locally.** The scoped editor endpoint already supplies
+the selected event's option IDs. Integration checks verify event/studio access,
+setup denial, both approvals, locked options and the event-local date. The
+contract now records the localized checkpoint statuses and who acts after each
+receipt or correction. The focused and full PostgreSQL baselines, six
+calendar/registration checks and 17 Chromium receipt, correction and recovery
+cases passed.
+[Registration and entry roadmap](docs/roadmap/registration.md#phase-3--registration-and-entry-data-foundations).
+
+**P3-INDEXES verified locally.** Migration 50 adds four indexes for the
+registration, roster, membership and judge reads. On the 120-event synthetic
+fixture, the roster call fell from 2,467 to 14 shared buffers and the
+representative registration queue from 206 to 34. Controller responses matched
+before and after. Fresh and existing-data migration parity passed.
+[Plans and rollout](docs/SCHEMA_SUITABILITY_AUDIT.md#entry-read-indexes-on-2026-12-03).
+
+**P3-DATA-HYGIENE verified locally.** Studio archival now records
+`STUDIO_ARCHIVED` and reconciles representative event access atomically. The
+last qualifying studio removes the derived event role. Another qualifying studio
+keeps it. Archived studios, dancers and their relationships remain retained, and
+performance restore follows ADR-025. The API fixture verified history and role
+preservation, cross-event access and rollback on audit failure. [Studio contract](docs/api/studios.md).
+
+**Operational image cleanup delivered locally under P8-DELIVERY-HARDENING.**
+Replacement commits the old key's cleanup job with the new reference and audit.
+The worker retries failed unlinks and preserves keys still referenced by retained
+rows. [Validation](docs/IMAGE_BOUNDARIES_VALIDATION.md#superseded-image-cleanup-on-2026-12-03).
+
+**Lifecycle and scoring decision documentation is complete.** The documentation
+roadmap links the accepted registration, queue, scoring, reconnect and private
+results ADRs. Venue acceptance and public results remain separate decisions.
+
+**Operational image staging verified locally.** New uploads reserve the key before
+writing bytes. Cleanup removes expired staging paths first and the image update
+consumes the exact reservation. Existing storage URLs continue to use the canonical
+path. On the intended volume, verify hard-link support under `STORAGE_PATH`.
+[Crash recovery evidence](docs/IMAGE_BOUNDARIES_VALIDATION.md#recoverable-upload-staging-on-2026-12-03).
+
+**Next local action.** Audit environment and generated Prisma client inputs under
+P9-TEST-SPEED before proposing hosted Turbo caching. Legacy file and token cleanup
+remains subject to a retention decision under P8-DELIVERY-HARDENING.
+
+**Next release action.** Once hosting ownership and access are authorized,
+identify the protected WEB-STUDIO staging target under
+[P9-DEPLOY and P9-RECOVERY](docs/roadmap/operations.md#phase-9--expanded-quality-and-production-operations).
+Record backup and retention settings and repeat the restore on that target.
 The user deferred manual testing. Keep the
 [director rehearsal](docs/CONTENT_EDITOR_VALIDATION.md#director-rehearsal),
 cross-role acceptance and venue rehearsal open for their release gates.
@@ -273,7 +329,7 @@ locally and add source-pinned private S16 finalization. The organizer
 reviews category/age/format ranks and outstanding sheets, saves a calculation
 and confirms the selected revision. P7-PUBLISH, P7-EXPORT and the public portion
 of S16 remain open. Resume public work after an agreed release and correction
-policy. The venue rehearsal remains the first actionable operational task.
+policy. The venue rehearsal remains open for M5.
 
 S16 browser verification covered ET/EN/RU at 320–1920 px, focus return,
 session recovery and exact receipt reconciliation. The full browser run
@@ -503,7 +559,8 @@ their dates; no hosted or application-database state is inferred.
   It also records that the studio representative saw “Access denied” immediately
   after signing in and found the event list and detail pages unintuitive. The
   discovery rebuild covers the application action, visible fields and local date
-  presentation. P9-UI-REDESIGN is the active implementation task.
+  presentation. Local redesign implementation is delivered and human acceptance
+  remains open.
 - External blockers remain intended-target assignment provenance, real staging
   inbox delivery, hosted CI/ingress/shared limits, deploy/rollback/restore,
   observability and delivered-scope human ET/EN/RU/assistive review. Public launches

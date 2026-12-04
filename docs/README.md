@@ -99,12 +99,13 @@ retains dated source/probe results; planning does not imply implementation fixes
 | [032](adr/032-private-results.md) | Grouped results from frozen scores, private revision review and atomic event finalization |
 | [033](adr/033-browser-session-sign-out.md) | Browser-session revocation and explicit account-wide sign-out |
 
-ADR-003/030 accept registration and session-queue lifecycle mappings; actual live
-operation remains gated on scoring and its rehearsal.
-ADR-004 scoring was accepted on 2026-11-21. [DOMAIN](DOMAIN.md#pending-model-decisions)
-and [the scoring contract](api/scoring.md) distinguish the implemented model/setup
-from S15 scoring and the downstream S14/P7 work. The [decision brief](SCORING_MODEL_DECISIONS.md)
-retains alternatives and the P6-SCORING-MODEL → P6-TEMPLATES organizer-UI boundary.
+ADR-003 and ADR-030 cover the application and session-queue lifecycles. ADR-004
+governs the implemented scoring setup and judge workflow. ADR-031 covers judge
+and moderator reconnect, and ADR-032 covers private results and finalization.
+The [domain guide](DOMAIN.md#pending-model-decisions) and
+[competition roadmap](roadmap/competition.md) track venue acceptance and the
+remaining public-results decision. The [scoring decision brief](SCORING_MODEL_DECISIONS.md)
+records the alternatives considered before ADR-004.
 
 ## History and compatibility
 

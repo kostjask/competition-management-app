@@ -50,6 +50,13 @@ let created = false;
 let client;
 let server;
 
+async function stopServer() {
+  if (!server || server.exitCode !== null || server.signalCode !== null) return;
+  const stopped = once(server, 'exit');
+  server.kill();
+  await stopped;
+}
+
 function psql(sql) {
   const result = spawnSync('docker', ['compose', '-f', 'docker/docker-compose.yml', 'exec', '-T', 'postgres',
     'psql', '-X', '-q', '-v', 'ON_ERROR_STOP=1', '-U', 'dance_user', '-d', 'postgres'],
@@ -207,14 +214,12 @@ async function main() {
     await check('check-dev-auth', { client, serverEnv: env });
     await check('check-auth-recovery', { serverEnv: env });
     await check('check-foundation', { serverEnv: env });
+    // The standalone image fixture owns its storage root and cleanup sweeps.
+    await stopServer();
     await check('check-image-boundaries', { serverEnv: env });
     console.log('PASS: empty-database Prisma deployment, full-record seed idempotency, migration redeployment, built API health/login/profile and authorization smoke checks.');
   } finally {
-    if (server && server.exitCode === null) {
-      const stopped = once(server, 'exit');
-      server.kill();
-      await stopped;
-    }
+    await stopServer();
     if (client) await client.$disconnect();
     if (created) {
       if (!/^dance_baseline_[a-f0-9]{32}$/.test(database)) throw new Error('Invalid test database cleanup target');

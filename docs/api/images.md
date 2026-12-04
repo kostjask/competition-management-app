@@ -31,12 +31,15 @@ per edge. Paths use server UUID filenames and .webp, never client filenames. SVG
 HTML and MIME/extension/content mismatches fail before storage.
 
 Success remains exactly success:true, messageId:saved and the appropriate
-imageUrl/photoUrl/logoUrl; private storage paths are omitted. Replacement and a
-privacy-safe IMAGE_REPLACED audit commit together. Transaction/audit/access failure
-attempts new-file cleanup and preserves the previous reference/file. Concurrent
-losers return 409. Old-file cleanup occurs after commit; failure leaves an
-unreachable orphan and does not turn a committed success into a false failure.
-Crash-safe durable cleanup/retry remains P8-MEDIA.
+imageUrl/photoUrl/logoUrl; private storage paths are omitted. Each upload reserves
+its key before writing bytes. The reference update, `IMAGE_REPLACED` audit and
+job for the previous canonical key commit with consumption of that exact
+unexpired reservation. A concurrent replacement or retired reservation returns
+409 at finalization. Failed requests can accelerate cleanup when their original
+reservation is still present. The worker recovers expired uploads and retries
+failed deletion of superseded files. Files with a current or retained reference
+are preserved. Legacy orphan discovery retains its
+retention-policy gate.
 
 GET /uploads/:resource/:filename (outside /api/v1) requires a bearer session,
 canonical UUID .webp key, live database reference and the read authority above.

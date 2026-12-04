@@ -7,18 +7,12 @@
 
 export interface StorageProvider {
   readFile(path: string): Promise<Buffer>;
-  /**
-   * Upload a file and return the public URL
-   * @param file - File buffer and metadata
-   * @param directory - Storage directory (e.g., "events", "judges", "dancers")
-   * @param filename - Desired filename
-   * @returns Public URL to access the file
-   */
+  prepareUpload(key: string): Promise<void>;
   uploadFile(
     file: { buffer: Buffer; mimetype: string },
-    directory: string,
-    filename: string,
-  ): Promise<string>;
+    key: string,
+  ): Promise<void>;
+  discardUpload(key: string): Promise<void>;
 
   /**
    * Delete a file or resource
@@ -47,20 +41,4 @@ export function getStorageProvider(): StorageProvider {
     );
   }
   return storageProvider;
-}
-
-export async function uploadFile(
-  file: { buffer: Buffer; mimetype: string },
-  directory: string,
-  filename: string,
-): Promise<string> {
-  return getStorageProvider().uploadFile(file, directory, filename);
-}
-
-export async function deleteFile(path: string): Promise<void> {
-  return getStorageProvider().deleteFile(path);
-}
-
-export function getFileUrl(path: string): string {
-  return getStorageProvider().getFileUrl(path);
 }

@@ -114,3 +114,42 @@ human language review is claimed. No external milestone closes.
 Next actionable task: remaining P2-BOUNDARIES transport/abuse controls—configured
 CORS, security headers, production validation and login/invitation/upload limits.
 P2-BOUNDARIES-ERRORS, SESSION and deployment scope gates remain open separately.
+
+## Superseded image cleanup on 2026-12-03
+
+Migration 52 adds the operational image cleanup queue. The isolated API fixture
+reproduced a missing job after a failed deletion on the previous controller.
+With the replacement and enqueue in one transaction, an injected enqueue failure
+restores the prior reference and audit and removes the uncommitted upload when
+storage is available. The worker retries a failed unlink, removes the job on
+success, and preserves a key still referenced by an inactive account. Two
+workers racing a due job performed one unlink. The latest image remained
+available through authenticated retrieval.
+
+The compiled workspace launcher accepted two image uploads, removed the first
+file during its scheduled cleanup cycle and served the current image. Workspace
+build, typecheck, lint, tests, Prisma generation/validation/format, fresh and
+existing-data migration parity and the full PostgreSQL baseline passed.
+
+## Recoverable upload staging on 2026-12-03
+
+The disposable image fixture checks that the reservation exists before the
+provider writes bytes. It expires an upload with a partially written staging
+file and another with a canonical file linked before reference commit. Cleanup
+removes the uncommitted bytes in both cases. The delayed writes fail and the
+previous photo stays current. Retrying cleanup with the staging reservation
+from an already committed upload preserves its current photo. Existing access,
+concurrent upload and audit/queue rollback cases pass in the same fixture.
+
+A separate disposable rehearsal exited the upload process after it linked the
+canonical file and before the reference transaction. A second process recovered
+the queued key and deleted its bytes. The previous reference and file survived.
+
+The local Docker volume probe verified exclusive hard links and refusal to link
+after the staging source was removed. The local API integration exercised the
+actual storage provider. Verify the intended persistent volume during hosted
+rehearsal.
+
+The full disposable PostgreSQL baseline, workspace build, typecheck, lint,
+tests and Prisma validation/format checks passed. Documentation checks passed
+with the existing ignored `.hallmark` scratch files excluded.

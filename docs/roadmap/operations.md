@@ -18,7 +18,14 @@ before M3 music upload, independently of Phase 6–7 progress.
 - [ ] P8-UI-PROVIDERS (S11 local slice delivered, 2026-11-19; remaining delivery/S17 scope open): within P8-MEDIA/DELIVERY-HARDENING and consuming S11/S17 screens, expose actual upload/processing/replacement/delivery failure and retry states, upfront limits and accessible progress. Music now includes immediate cancellation, frozen retries/session recovery, retained previous versions, explicit comparison and ET/EN/RU phone/desktop checks. [Evidence](../MUSIC_DELIVERY_VALIDATION.md). Extend owning feature UI; remaining provider/hosted/human gates stay open.
 
 - [x] P8-MEDIA (local technical scope, 2026-11-19): [ADR-028](../adr/028-private-music-model.md)/[ADR-029](../adr/029-private-music-delivery.md) now provide explicit private local storage and authenticated current-version range delivery, content-derived MP3/PCM WAV MIME/duration, configured byte/duration/deadline/exception limits, safe display names and exact active application ownership. Durable staging precedes bytes; serializable version/pointer/actor-body-hash receipt/audit commits retain previous versions on failure. Retire-before-delete cleanup retries failed deletion and preserves live/retained media. API/workspace startup validates the provider; unset disables upload. In-flight eligibility/session/admin revocation and policy/revision races fail closed. Preparation grants no roster/configuration access. Focused/full API, fresh/upgrade parity and S11/organizer browser checks pass; [evidence](../MUSIC_DELIVERY_VALIDATION.md). Production volume/capacity/restore and human/hosted gates remain open.
-- [ ] P8-DELIVERY-HARDENING: expand email scheduling/retries/monitoring and schedule/correction templates as those features arrive; clean up expired tokens/files under retention policy, including durable cleanup for older operational images. Private music staging cleanup is delivered separately; committed music versions are not orphans. Existing P2-EMAIL behavior must remain functional throughout.
+- [ ] P8-DELIVERY-HARDENING (operational image staging and cleanup delivered
+  locally, 2026-12-03). New writes reserve their key before storage and consume
+  it with the reference transaction. Workers recover expired uploads, retry
+  superseded-file deletion and preserve keys with retained references.
+  [Storage contract](../STORAGE.md#current-behavior). Retention decisions for
+  legacy files and expired tokens, hosted volume verification, and additional
+  mail scheduling, monitoring and templates remain open. Private music cleanup
+  retains committed versions. Existing P2-EMAIL workflows remain required.
 
 Exit: media replacement/private access and cleanup tests pass before P5-MUSIC;
 production provider configuration fails safely. Delivery enhancements never defer
@@ -132,8 +139,21 @@ required operational prerequisite takes priority over the feature queue.
   [Health and operational logs](../STAGING.md#health-and-operational-logs) documents
   how to read the signals. Hosted collection, alerts, ingress log privacy and
   asset and email checks on the intended release target remain open.
-- [ ] P9-DEPLOY (user-requested local staging preparation added, 2026-10-25): [STAGING](../STAGING.md), container builds and isolated loopback-only Compose rehearsal are implemented; no hosted account/domain exists. Hosted protected ingress, production configuration, deployment architecture, staging release/migration checklist, and rollback rehearsal before the first external deployment; do not wait for scoring/results.
-- [ ] P9-RECOVERY: backups, restore rehearsal, retention and incident/runbook procedures before production data use; expand manual competition fallback before M5. Review privacy/accessibility/localization against actual implemented journeys at each release.
+- [ ] P9-DEPLOY: [local staging](../STAGING.md#container-build-inputs) includes API and web images and an
+  isolated loopback-only Compose setup. The Linux build installs the complete
+  frozen workspace before compiling the studio renderer. Local migration, guest
+  workspace and published studio checks passed on 2026-12-03. The user deferred
+  controlled administrator provisioning for the authenticated rehearsal.
+  Hosted ingress, production configuration, target migration and
+  rollback rehearsal remain required for the first external deployment. These
+  checks can proceed independently of scoring and results.
+- [ ] P9-RECOVERY (WEB-STUDIO local rehearsal passed, 2026-12-03): restored a
+  paired PostgreSQL dump and upload archive to a fresh target and verified the
+  public page, exact media bytes and private drafts. [Studio recovery runbook](../STAGING.md#studio-website-recovery-runbook).
+  Record hosted backup cadence, retention and recovery targets, then repeat the
+  rehearsal on the intended release target before production data use. Expand
+  manual competition fallback before M5 and review privacy, accessibility and
+  localization against the implemented journeys for each release.
 
 Exit: automated checks gate the released scope, staging deployment/rollback and
 restore are rehearsed, observability/runbooks cover external operations, and

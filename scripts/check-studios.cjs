@@ -114,10 +114,40 @@ module.exports = async function checkStudios({ client, baseUrl, adminToken, logi
   assert.equal((await request(item + '/approval', adminToken, 'PATCH', { status: 'APPROVED' })).status, 200);
   const archiveRegistration = await client.studioEventRegistration.findUniqueOrThrow({ where: { id: studio.registrations[0].id } });
   assert.equal((await request('/events/' + event.id + '/studio-registrations/' + studio.id, adminToken, 'PATCH', { status: 'APPROVED', revision: archiveRegistration.revision })).status, 200);
+  const secondStudio = await makeStudio(event.id, 'Second archive studio', owner, 'Tallinn');
+  for (const [target, eventId] of [[secondStudio, event.id], [otherStudio, otherEvent.id]]) {
+    assert.equal((await request(`/studios/${target.id}/approval`, adminToken, 'PATCH', { status: 'APPROVED' })).status, 200);
+    const registration = await client.studioEventRegistration.findUniqueOrThrow({ where: { id: target.registrations[0].id } });
+    assert.equal((await request(`/events/${eventId}/studio-registrations/${target.id}`, adminToken, 'PATCH', { status: 'APPROVED', revision: registration.revision })).status, 200);
+  }
+  const assignment = await client.userRole.findUniqueOrThrow({ where: { userId_roleId_eventId: { userId: owner.id, roleId: role.id, eventId: event.id } } });
+  const otherAssignment = await client.userRole.findUniqueOrThrow({ where: { userId_roleId_eventId: { userId: owner.id, roleId: role.id, eventId: otherEvent.id } } });
   const dancer = await client.dancer.create({ data: { studioId: studio.id, firstName: 'Kept', lastName: 'Dancer', birthDate: new Date('2012-02-29') } });
   assert.equal((await request(item, ownerToken, 'DELETE')).status, 204);
   const archived = await client.studio.findUniqueOrThrow({ where: { id: studio.id } });
   assert.equal(archived.deletedBy, owner.id); assert.ok(archived.deletedAt instanceof Date);
+  assert.equal((await client.userRole.findUniqueOrThrow({ where: { id: assignment.id } })).removedAt, null, 'A second qualifying studio keeps event access');
+  const audit = await client.auditLog.findFirstOrThrow({ where: { action: 'STUDIO_ARCHIVED', targetId: studio.id } });
+  assert.equal(audit.actorId, owner.id);
+  assert.equal(audit.eventId, event.id);
+  assert.equal(audit.studioId, studio.id);
+  assert.deepEqual(audit.metadata, {});
+  assert.equal((await request(`/events/${event.id}/studios/${studio.id}/entry-context`, ownerToken)).status, 404);
+  assert.equal((await request(`/events/${event.id}/studios/${secondStudio.id}/entry-context`, ownerToken)).status, 200);
+  const secondItem = `/studios/${secondStudio.id}`;
+  await client.$executeRaw`CREATE FUNCTION refuse_studio_archive() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.action = 'STUDIO_ARCHIVED' THEN RAISE EXCEPTION 'synthetic archive audit failure'; END IF; RETURN NEW; END $$`;
+  await client.$executeRaw`CREATE TRIGGER refuse_studio_archive BEFORE INSERT ON "AuditLog" FOR EACH ROW EXECUTE FUNCTION refuse_studio_archive()`;
+  try {
+    assert.equal((await request(secondItem, ownerToken, 'DELETE')).status, 500);
+  } finally {
+    await client.$executeRaw`DROP TRIGGER refuse_studio_archive ON "AuditLog"`;
+    await client.$executeRaw`DROP FUNCTION refuse_studio_archive()`;
+  }
+  assert.equal((await client.studio.findUniqueOrThrow({ where: { id: secondStudio.id } })).deletedAt, null);
+  assert.equal((await client.userRole.findUniqueOrThrow({ where: { id: assignment.id } })).removedAt, null);
+  assert.equal((await request(secondItem, ownerToken, 'DELETE')).status, 204);
+  assert.ok((await client.userRole.findUniqueOrThrow({ where: { id: assignment.id } })).removedAt instanceof Date, 'Archiving the last qualifying studio removes the derived event role');
+  assert.deepEqual(await client.userRole.findUniqueOrThrow({ where: { id: otherAssignment.id } }), otherAssignment);
   assert.ok(await client.dancer.findUnique({ where: { id: dancer.id } }));
   assert.equal(await client.studioEventRegistration.count({ where: { studioId: studio.id } }), 2);
   assert.equal(await client.studioRepresentative.count({ where: { studioId: studio.id } }), 2);

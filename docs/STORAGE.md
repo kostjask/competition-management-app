@@ -28,11 +28,15 @@ operational raster limits below remain unchanged.
   re-encodes metadata-free WebP with a 16-megapixel input and 2048px output edge
   bound; malformed, vector and animated input is rejected. See ADR-015.
 - Authorization precedes storage and is refreshed in the serializable reference/
-  audit transaction. Failed mutation attempts new-file cleanup and preserves the
-  old file. Successful commit precedes old-file cleanup; unreachable orphan files
-  may remain after crashes/cleanup failures. Superseded/orphan files are never
-  served. Retrofitting durable cleanup for these older operational images remains
-  follow-up delivery hardening; private music's cleanup does not cover them.
+  audit transaction. Before writing bytes, the API reserves the upload key
+  for one hour and prepares a private staging directory under `STORAGE_PATH`.
+  Finished files use an exclusive hard link from staging to the canonical path.
+  Keep both paths on the same filesystem and verify hard-link support on the
+  intended volume. Processes sharing a database use the same storage root.
+- Successful commits consume the staging reservation and queue the superseded
+  canonical key. The API and workspace process due jobs each minute, remove
+  staged bytes and directories first, preserve canonical files still referenced
+  by an active or retained owner, and retry failed deletions.
 - Existing legacy files are retained on disk, but noncanonical keys are no longer
   served. Re-upload permitted images; no legacy transformation/deletion is run.
 - Current image routes target events, **users**, dancers and studios. There is

@@ -8,6 +8,9 @@ Organization and event decisions are independent. An administrator may record
 either decision first; representative access requires both APPROVED, an active
 studio and active membership. Reversing a decision reconciles access, retaining
 assignment history and any other approved studio in the same event.
+Archiving a studio uses the same reconciliation for its active representatives.
+It retains the studio, approvals, memberships and entries for history. The
+archive, derived role changes and audit commit together.
 
 M2 stage changes are PRE_REGISTRATION → REGISTRATION_OPEN → DATA_REVIEW.
 Cancellation is allowed from these three stages. Backward/skipped changes and

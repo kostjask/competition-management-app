@@ -6,6 +6,7 @@ ENV TURBO_TELEMETRY_DISABLED=1
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
+COPY packages/public-site/package.json packages/public-site/
 COPY packages/schemas/package.json packages/schemas/
 COPY packages/types/package.json packages/types/
 RUN pnpm install --frozen-lockfile

@@ -111,6 +111,8 @@ judge/score and approval history during access removal. Soft deletion is not
 erasure. Expired/consumed link history can support security/audit needs without
 retaining raw secrets. No scheduled cleanup or bulk repair is authorized by this
 policy alone; review scope, retention, backup effects and actor/history references.
+ADR-015 covers cleanup of superseded operational image keys. The worker preserves
+files still referenced by retained rows, including archived studios and dancers.
 
 ## Responsibilities and requests
 

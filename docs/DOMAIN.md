@@ -38,7 +38,7 @@ Event scoping is not a claim of multi-organizer isolation.
 | --- | --- | --- |
 | Account | Studio-intent signup retains an owner-proven draft and creates a roleless unverified user; active/verified login required | Application completion/approval remains separate; no spectator signup (ADR-006/017) |
 | Browser session | One sign-in in a browser profile, shared by its tabs. It can end independently. | Account-wide sign-out ends browser and native sessions under [ADR-033](adr/033-browser-session-sign-out.md). |
-| Studio | Event-owned organization; active names globally case-sensitive unique | Reusable identity (ADR-001); name policy decision before index changes |
+| Studio | Event-owned organization with case-sensitive globally unique active names. Archival retains the studio and its records, reconciles the derived event role and records the actor. | Reusable identity (ADR-001); name and access policy before studio restoration or index changes |
 | Organization approval | PENDING / APPROVED / REJECTED | Separate from every event application |
 | Event registration | Unique studio/event pair with revisioned retained M2 transitions under ADR-003; PENDING / APPROVED / REJECTED / LOCKED / CANCELLED; application/review UI delivered locally | External M2 release evidence remains open |
 | Representative | Active membership grants studio relationship; both approvals derive event access | Additional members need studio-bound invitations; contact email never grants ownership |
@@ -47,6 +47,12 @@ Event scoping is not a claim of multi-organizer isolation.
 | Score | Legacy Float rows retained; ADR-004 exact integer values, immutable rubric/assignment/sheet versions and private calculations | S14/S15 use frozen sheets; S16 uses ADR-032 grouped results; public publication remains downstream |
 | Public studio content | Structured singleton revisions, profiles/classes/timetable, explicit publication and document-owned assets | Public-page composition/release remains open; no enrolment or student registry |
 | Festival edition publication | Stable Festival/Edition identities, optional unique Event linkage, immutable revisions/receipts, private preview and published-only APIs | Public pages/Wix transition remain open; public profiles grant no assignments |
+
+Studio and dancer archives retain their relationships for authorized history.
+An organizer can restore a withdrawn performance under ADR-025. Restoration
+returns it to draft and validates current ownership and roster. Studio and dancer
+restoration are future policy decisions. Dancer birth dates use the native
+calendar date and event-local age rules in ADR-023.
 
 Current event stages: PRE_REGISTRATION, REGISTRATION_OPEN, DATA_REVIEW, SCHEDULED,
 LIVE, FINALIZED, ENDED, CANCELLED. ADR-003/030 enforce lifecycle and queue mappings;

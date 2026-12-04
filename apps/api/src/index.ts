@@ -6,6 +6,7 @@ import { setStorageProvider } from "./services/storage";
 import { LocalStorageService } from "./services/local-storage";
 import { startEmailWorker } from "./services/emailQueue";
 import { startContentCleanup } from "./services/contentStorage";
+import { startOperationalImageCleanup } from "./services/imageCleanup";
 import { initializeMusicStorage, startMusicCleanup } from "./services/musicStorage";
 import { writeLog } from "./observability/log";
 
@@ -20,11 +21,13 @@ function start() {
 const app = createApp(prisma);
 const stopEmailWorker = startEmailWorker(prisma);
 const stopContentCleanup = startContentCleanup(prisma);
+const stopImageCleanup = startOperationalImageCleanup(prisma);
 const stopMusicCleanup = startMusicCleanup(prisma);
 
 process.on("SIGTERM", async () => {
   stopEmailWorker();
   stopContentCleanup();
+  stopImageCleanup();
   stopMusicCleanup();
   await prisma.$disconnect();
   process.exit(0);
@@ -33,6 +36,7 @@ process.on("SIGTERM", async () => {
 process.on("SIGINT", async () => {
   stopEmailWorker();
   stopContentCleanup();
+  stopImageCleanup();
   stopMusicCleanup();
   await prisma.$disconnect();
   process.exit(0);

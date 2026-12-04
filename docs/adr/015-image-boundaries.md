@@ -36,15 +36,41 @@ are inaccessible; do not delete or transform existing files automatically.
 Authorize before decoding/storage, then recheck current identity, roles, membership,
 parent/stage and original storage reference in a serializable update transaction.
 The database reference and privacy-safe IMAGE_REPLACED audit commit atomically.
-Competing replacements conflict; failed authorization/database/audit mutations
-attempt new-file cleanup and retain the old reference/file. Remove the superseded
-file only after commit. File-system and database commits are not distributed:
-crashes or cleanup failures may leave unreachable orphan files, addressed by
-P8-MEDIA's durable cleanup/retry work. A cleanup failure after commit must not
-misreport the committed replacement as failed. Retrieval always checks the live
-reference, so orphaned/superseded files are inaccessible.
+Competing replacements conflict. Failed authorization, database or audit
+mutations retain the old reference. The worker can remove superseded files after
+commit, while retrieval continues to check the live reference. The staging and
+cleanup decisions below cover interruptions between the filesystem and database.
 
 Add a forward migration extending audit action/target allowlists only; retain all
 existing records and immutable audit protections. Rollback requires removing newly
 introduced audit rows or retaining expanded allowlists; prefer forward repair.
 No reset, legacy backfill or inferred ownership is required.
+
+## Durable cleanup for superseded operational images
+
+The API records a cleanup job for a canonical superseded key in the same
+transaction that updates the owner reference and writes the image audit. The
+worker checks current references across events, accounts, studios and dancers,
+including archived rows, before deleting bytes. Each upload allocates a fresh
+key. Clients submit raster bytes and resource IDs, and have no command to attach
+an existing key. This permits idempotent unlink after an authoritative reference
+check. A short claim delays other workers, and a failed unlink leaves the job due
+for another attempt. The API response acknowledges the committed replacement.
+
+## Recoverable upload staging
+
+Each new upload prepares an empty private staging directory and records its key
+with a one-hour deadline in the cleanup queue before writing image bytes. The
+local provider writes only inside the prepared directory and links the finished
+file to its canonical path without replacing an existing file. Both paths live
+under the same configured volume. A crash before the queue insert can leave an
+empty directory. A crash after the insert leaves a recoverable job.
+
+The reference update and audit consume the exact unexpired staging reservation
+in one database transaction. Cleanup claims the same row, removes the staged
+source and directory, then checks whether the canonical file is still used.
+Removing the staging path first prevents a delayed writer from creating a final
+file after cleanup. Late attachment fails when its reservation has changed.
+Failure accelerates cleanup only if the original reservation still exists, so
+an uncertain commit does not trigger a direct unlink of the current image.
+Legacy file discovery and removal retain their own retention-policy gate.

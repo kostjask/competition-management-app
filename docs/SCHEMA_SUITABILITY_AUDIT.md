@@ -156,5 +156,57 @@ Completed commands:
 No deployment, human/browser review, hosted CI run or production workload claim
 follows from this technical audit.
 
+## Entry read indexes on 2026-12-03
+
+P3-INDEXES rechecked the SQL and bound parameters emitted by the current
+registration, studio, dancer and judge controllers. Two disposable PostgreSQL 16
+databases held 12 or 120 events, each with 80 studios and 12–36 dancers per
+studio. The fixtures mixed registration decisions, archived studios and dancers,
+active/inactive memberships, repeated names and 6–12 judges per event. Tables were
+analyzed before the plans were captured. The same controller calls returned
+identical DTOs after applying [migration 50](../apps/api/prisma/migrations/20261203000000_entry_read_indexes/migration.sql).
+
+Each pair is the sum of shared hit and read blocks reported by `EXPLAIN (ANALYZE,
+BUFFERS, FORMAT JSON)` across the SQL statements of one controller call, including
+its child queries. These are synthetic buffer counts.
+
+| Controller call and SQL shape | 12 events, before → after | 120 events, before → after |
+| --- | ---: | ---: |
+| Organizer registration queue, exact event, active studio, ordered by studio name | 265 → 239 | 526 → 482 |
+| Representative registration queue, same filters plus active membership by user | 180 → 26 | 206 → 34 |
+| Representative studio list, active membership by user, ordered by name and ID | 51 → 38 | 215 → 43 |
+| Studio roster, exact studio and active dancers, ordered by last name, first name and ID | 248 → 15 | 2,467 → 14 |
+| Event judges, exact event, ordered by name and ID | 3 → 3 | 10 → 5 |
+
+The migration adds nonunique indexes on `StudioEventRegistration.eventId`,
+`StudioRepresentative.userId`, `Dancer.studioId` and `Judge.eventId`. These are
+leading filter keys missing from the existing composite identity indexes. The
+queue reads all registration statuses and sorts the joined studio name. Its
+event index avoids scanning registrations for other events, while the related
+studio reads still account for most organizer queue work. The judge planner
+keeps the single-page scan on the smaller fixture and uses the event index on
+the larger one.
+
+Adding `active` to the membership index produced similar plans. Putting
+`deletedAt` and the roster sort columns in the dancer index still left a sort
+and took about 15 MiB on the larger fixture. The chosen dancer index took about
+1.7 MiB. A separate studio event/active index saved another 17 blocks on the
+larger organizer queue in the combined trial. The tested reverse participant
+index shortened a `(dancerId, studioId)` foreign-key lookup. Current participant
+reads lead with `performanceId` and dancer archival updates the soft-delete
+field. Revisit that reverse index if a workflow starts reading participants by
+dancer or deleting dancer rows.
+
+The four indexes took about 272 KiB on the smaller database and 2.1 MiB on the
+larger one. Migration 50 builds them in one transaction. PostgreSQL's ordinary
+index builds block writes to the indexed tables, so use the established
+stopped-writer migration window on retained targets. A forward rollback can
+drop the four named indexes while retaining the stored rows.
+
+Fresh and populated-upgrade catalog parity, the full disposable PostgreSQL
+baseline, Prisma generation/validation/format and workspace build, typecheck,
+lint and tests passed. Documentation checks passed with the existing ignored
+`.hallmark` scratch files excluded.
+
 Next: P2-AUTH under the correction order. P2-SCOPE-DEPLOY remains an operational
 gate; the 14 remaining security/workflow findings retain their existing owners.

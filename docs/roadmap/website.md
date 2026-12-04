@@ -150,10 +150,11 @@ privacy/locale/accessibility/hosting evidence. Festival replacement additionally
 needs archive/link migration and verified cutover. A studio-site launch does not
 close Wix replacement; local tests alone close neither external outcome.
 
-Next website work: obtain and verify real exports/rights, archive attribution,
-legacy public URLs, host ownership and the hosted cutover/restore plan. The local
-`/app`/legacy-link cohost integration is delivered. Keep WEB-STUDIO and
-WEB-FESTIVAL independently unreleased; do not republish disputed archives or the
-placeholder contact without owner verification. With external transition access
-unavailable and S09/S10 complete, the checkpoint's next local task is
-P5-APPLICATION-ESTIMATES. Do not deploy or cancel Wix as part of local work.
+The [local WEB-STUDIO recovery rehearsal](../STAGING.md#local-rehearsal-on-2026-12-03)
+restored published content, private drafts and upload bytes. Hosted restore,
+domain and director approval remain open for the studio release. WEB-FESTIVAL
+still needs verified exports, media rights, archive attribution, legacy URLs,
+host ownership and the hosted cutover and recovery plan. The local `/app`
+cohost and legacy-link integration are delivered. The checkpoint tracks the
+next release action. Publishing disputed archives or placeholder contact details
+requires owner verification. Deployment and Wix cancellation require authorization.

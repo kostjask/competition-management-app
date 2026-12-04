@@ -140,12 +140,16 @@ export class StudiosController extends BaseController {
 
   async delete(req: Request, res: Response): Promise<void> {
     const { studioId } = StudioIdParamsSchema.parse(req.params);
+    const actorId = this.getUserId(req);
     await this.transaction(async (db) => {
-      await this.requireAccess(req, db, studioId, true);
+      const studio = await this.requireAccess(req, db, studioId, true);
       const result = await db.studio.updateMany({
-        where: { id: studioId, deletedAt: null }, data: { deletedAt: new Date(), deletedBy: this.getUserId(req) },
+        where: { id: studioId, deletedAt: null }, data: { deletedAt: new Date(), deletedBy: actorId },
       });
       if (result.count !== 1) throw new NotFoundError("Studio", studioId);
+      await reconcileRepresentativeAccess(db, studio.eventId, studio.representatives.map(rep => rep.userId), actorId);
+      await appendAudit(db, { action: "STUDIO_ARCHIVED", actor: { kind: "USER", userId: actorId },
+        targetType: "STUDIO", targetId: studioId, eventId: studio.eventId, studioId });
     });
     res.status(204).send();
   }

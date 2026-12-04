@@ -17,6 +17,9 @@ It builds Node 24 API and Vite assets, serves the SPA/API through one origin, ru
 migrations as a one-shot dependency, and keeps PostgreSQL private. The only host
 port is 127.0.0.1:8080. Persistent database/upload volumes are separate from the
 development Compose project. Do not change that binding to a public interface.
+The API image also includes the standalone studio and festival renderer. Run the
+public entry inside the container for a loopback smoke check. The staging web
+proxy serves the workspace and API.
 Local invitation identity, image, transport and signup boundaries are implemented;
 workflow/deployment/real-mail/human gates still block public release. Fake production
 mail refuses requests; it never claims delivery.
@@ -47,6 +50,29 @@ mail refuses requests; it never claims delivery.
    roleless account creation alone grants no administration.
 4. Stop with `docker compose --env-file deploy/staging.env -f docker/docker-compose.staging.yml down`.
    Keep the volumes. Never add --volumes against retained environments casually.
+
+### Container build inputs
+
+Docker copies all workspace manifests, including `packages/public-site`, before
+the frozen dependency install. The build context excludes local review artifacts,
+the host pnpm store and private music, along with the environment files and image
+uploads. The API image generates Prisma and compiles the public renderer during
+the build.
+
+On 2026-12-03, the original Linux build discovered `@dance/public-site` after
+copying the source and ran a second workspace install. The updated build
+detected all six workspace projects at the frozen install. On this workstation
+the transferred context fell from about 218 MB to 16 MB.
+
+A fresh Compose project applied all 49 migrations and served the built workspace
+and proxied API on loopback. The API rejected a guest profile request. The
+standalone studio listener ran inside the production API image as the non-root
+user. It rendered a synthetic publication in ET, EN and RU, returned its compiled
+stylesheet, excluded a newer draft and returned 404 for the private profile
+route. It rejected a mismatched host with HTTP 421. The checked image excluded
+local review artifacts, the host pnpm store, private music and environment files.
+The disposable Compose project was removed. Hosted ingress and the authenticated
+deployment rehearsal remain open.
 
 ## Health and operational logs
 
@@ -127,3 +153,93 @@ after response contracts or token/session policies change.
 P2-SCOPE-DEPLOY, real staging mail and P9 deploy/restore evidence remain open until
 the intended target exists and these actions actually pass. Local fixture success
 does not close them.
+
+## Studio website recovery runbook
+
+WEB-STUDIO recovery pairs a PostgreSQL backup with the upload snapshot from the
+same write pause. PostgreSQL holds the published revision, draft, media references
+and approval state. The configured upload root holds the image bytes. Record the
+application revision, database version, backup time, resolved database and storage
+identities and checksums for both artifacts. Keep the artifacts together in
+restricted, encrypted storage. Keep credentials and the email queue encryption
+key in the secret manager.
+
+### Capture and restore
+
+1. Prepare a synthetic source with a published studio page in ET, EN and RU, an
+   approved raster linked on the page and a newer unpublished draft. Record the
+   published and draft revision IDs and the SHA-256 of the bytes served at the
+   public asset URL. Use only disposable source and destination environments for
+   local rehearsal.
+2. Verify the source database and upload root against the intended environment.
+   Pause all API writers and background workers before capture. With PostgreSQL
+   client tools matching the source major version, set `PGHOST`, `PGPORT`, `PGUSER`
+   and `PGDATABASE` for the verified source. Use the approved credential source
+   for that connection. Run `pg_dump --format=custom --file=studio.dump`. Archive
+   the contents of the configured upload root, preserving paths relative to that
+   root. Compute and record the SHA-256 of the dump and archive before moving the pair.
+3. Use a separate, empty PostgreSQL database and empty upload root for the restore.
+   Set the connection variables for that destination, then check the resolved
+   database and both checksums before restoring. Run the following command with
+   `verified_destination` replaced by the verified database name.
+
+   ```text
+   pg_restore --dbname=verified_destination --exit-on-error --single-transaction --no-owner --no-privileges studio.dump
+   ```
+
+   Extract the uploads at the destination root and grant the application identity
+   the required database and file access. Keep public ingress and outbound jobs
+   paused during verification.
+4. Start the matching application revision on the isolated target. For a local
+   standalone studio listener, use `pnpm --filter api start:public` with
+   `PUBLIC_SURFACE=studio`, `PUBLIC_PORT`, `PUBLIC_STUDIO_ORIGIN` and
+   `PUBLIC_FESTIVAL_ORIGIN`. Verify database health and the complete migration
+   history. Open the public studio page in ET, EN and RU, confirm the published
+   content, and verify GET and HEAD for the linked asset. Compare the returned
+   bytes with the original SHA-256. Confirm the newer draft stays out of the
+   public output and the public listener rejects private API routes. Through the
+   CMS, verify the published pointer and saved draft separately.
+
+### Incident recovery and retention
+
+For a failed deployment or data loss, pause affected writers and jobs, keep ingress
+restricted and record the failure and last known good backup pair. Preserve the
+failed environment for investigation. Use the same restore verification before
+any promotion. Review changes made since the backup, especially withdrawals,
+revoked media rights and access changes. Reapply required changes or keep affected
+content and workflows offline until resolved. If the restored database has queued
+mail, reconcile queued items with provider delivery records and enforce the queue
+lifetime before restarting the worker. The standalone public listener can verify
+public reads while the API and its workers are stopped. Record the actual recovery
+time, the time covered by the backup and the accepted data loss before reopening ingress.
+
+On the intended hosted target, the release owner must record the backup cadence,
+retention and expiry, recovery time and data-loss targets, who can restore a pair,
+and how failed backups and restore checks are detected. Repeat the rehearsal with
+that target's storage, database roles and secret management before WEB-STUDIO release.
+
+### Local rehearsal on 2026-12-03
+
+The base was `6997a53` plus the listener startup fix. Two fresh, loopback-only
+PostgreSQL 16 Alpine containers used synthetic content and independent upload
+roots. Capture produced a custom PostgreSQL dump and a tar archive of the upload
+root in 0.86 seconds. With the source stopped, the artifacts restored to the
+empty destination and passed verification in 15.61 seconds after provisioning.
+The restored database recorded all 49 migrations, the exact published pointer and
+the newer draft. The standalone studio site served the published page in ET, EN
+and RU, excluded the draft and private auth route, and returned the original
+image bytes on GET, confirmed by SHA-256, with a successful HEAD. Authenticated
+CMS readback verified both revision IDs. The source and restore containers,
+volumes and backup files were removed. These timings describe the small synthetic
+fixture.
+
+The first attempt exposed a public startup error. The public and cohost launchers
+both passed the listener port into strict renderer configuration. Both now pass
+the port to the listener and the validated site settings to the renderer.
+The public startup regression failed before the fix and passed afterward. The
+standalone cohost also served the workspace entry and rejected unauthenticated
+profile access. Hosted storage and recovery evidence remain open.
+
+The full disposable PostgreSQL baseline, workspace tests, build, typecheck, lint
+and Prisma generation, validation and format checks passed. The documentation
+checker passed with the existing ignored `.hallmark` scratch files excluded.

@@ -1,6 +1,9 @@
 const assert=require('node:assert/strict');
+const { spawn } = require('node:child_process');
 const {test}=require('node:test');
 const {once}=require('node:events');
+const { createServer } = require('node:net');
+const path = require('node:path');
 Object.assign(process.env,{NODE_ENV:'test',DEV_AUTH:'false',DATABASE_URL:'postgresql://unused:unused@127.0.0.1:1/unused',JWT_SECRET:require('node:crypto').randomBytes(32).toString('hex'),EMAIL_FROM:'public@example.invalid',EMAIL_PROVIDER:'fake',RATE_LIMIT_MAX_REQUESTS:'1000'});
 const {createPublicApp}=require('../dist/publicApp');
 const {PublicSiteOptionsSchema}=require('../dist/config/public');
@@ -16,6 +19,35 @@ async function fixture(t,{fail=false}={}) {
 test('public configuration requires exact distinct origins and forbids credentialed/non-HTTPS remote origins',()=>{
   for(const studio of ['https://user:secret@example.invalid','https://example.invalid/path','http://remote.invalid','javascript:alert(1)'])assert.equal(PublicSiteOptionsSchema.safeParse({surface:'studio',origins:{...origins,studio}}).success,false);
   assert.equal(PublicSiteOptionsSchema.safeParse({surface:'studio',origins:{studio:origins.studio,festival:origins.studio}}).success,false);
+});
+test('public startup listens and serves the studio redirect with configured origins', async t => {
+  const socket = createServer().listen(0, '127.0.0.1');
+  await once(socket, 'listening');
+  const port = String(socket.address().port);
+  await new Promise(resolve => socket.close(resolve));
+  const studio = `http://127.0.0.1:${port}`;
+
+  const child = spawn(process.execPath, ['dist/public-index.js'], {
+    cwd: path.resolve(__dirname, '..'),
+    env: { ...process.env, PUBLIC_PORT: port, PUBLIC_SURFACE: 'studio', PUBLIC_STUDIO_ORIGIN: studio,
+      PUBLIC_FESTIVAL_ORIGIN: origins.festival, LOG_LEVEL: 'info' },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let diagnostics = '';
+  child.stderr.setEncoding('utf8').on('data', chunk => { diagnostics += chunk; });
+  const closed = once(child, 'close');
+  t.after(async () => {
+    child.kill();
+    await closed;
+  });
+
+  await Promise.race([
+    once(child.stdout, 'data', { signal: AbortSignal.timeout(10000) }),
+    closed.then(([code]) => assert.fail(`Public startup exited with code ${code}\n${diagnostics}`)),
+  ]);
+  const response = await fetch(studio, { redirect: 'manual', signal: AbortSignal.timeout(5000) });
+  assert.equal(response.status, 302);
+  assert.equal(response.headers.get('location'), '/et');
 });
 test('public-only entry has no private SPA/auth routes, preview capabilities, writes or hostile-host fallback',async t=>{
   const f=await fixture(t);

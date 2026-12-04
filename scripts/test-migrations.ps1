@@ -96,6 +96,8 @@ try {
     $expectedSql += "`n" + (($resultsSql -split '-- SQL-only guards')[1])
     $accountPreferencesSql = Get-Content -Raw apps/api/prisma/migrations/20261202000000_browser_sign_out_and_date_format/migration.sql
     $expectedSql += "`n" + (($accountPreferencesSql -split '-- SQL-only guards')[1])
+    $studioArchiveSql = Get-Content -Raw apps/api/prisma/migrations/20261203010000_studio_archive_audit/migration.sql
+    $expectedSql += "`n" + (($studioArchiveSql -split '-- SQL-only guards')[1] -replace '(?m)^COMMIT;\r?$', '')
     $sql = "CREATE SCHEMA $expectedSchema; SET search_path TO $expectedSchema;`n$expectedSql`n"
     $migrations = Get-ChildItem apps/api/prisma/migrations -Directory | Sort-Object Name
     foreach ($testSchema in @($freshSchema, $upgradeSchema)) {

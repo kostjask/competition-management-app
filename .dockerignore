@@ -7,6 +7,9 @@ deploy/staging.env
 .codex
 .agents
 .aws
+.hallmark
+.pnpm-store
+.private-music
 .turbo
 **/.turbo
 **/*.tsbuildinfo

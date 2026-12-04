@@ -41,11 +41,13 @@ migration. Registration creation now maps database uniqueness conflicts to the
 same global 409 response.
 
 `DELETE /api/v1/studios/:studioId` returns 204 after recording `deletedAt` and
-`deletedBy`. It retains the studio, memberships, registrations, dancers, and
-performances; it does not cancel event applications or cascade deletion. Archived
-studios cannot be read/changed/approved/archived again through these endpoints,
-and their representative updates also return 404. Restoration remains deferred.
-Use registration DELETE to cancel a pending application separately.
+`deletedBy`, reconciling affected representative roles, and appending a
+`STUDIO_ARCHIVED` audit event in one transaction. Each affected representative
+keeps derived event access while another active, approved studio qualifies for
+that event. The archived studio retains its memberships, registrations, dancers
+and performances. Archived studio and representative operations return 404.
+Use the registration DELETE endpoint to cancel a pending application. Studio
+restoration requires a separate policy covering name, ownership and access review.
 
 `PATCH /api/v1/studios/:studioId/representatives/:representativeId` updates a
 nonempty subset of trimmed `name` and valid `email`. Non-admins may update only

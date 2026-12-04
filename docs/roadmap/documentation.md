@@ -51,7 +51,13 @@ DOCS-PRODUCT-REPLAN and the active checkpoint supersede their former queue order
 - [x] Add ADR-001, ADR-002, and ADR-005 for studio identity, canonical paths, and shared contracts.
 - [x] Add ADR-006 for studio-focused signup and invitation-only staff onboarding; align journey, registration, API, root, and role guides. Implementation is tracked separately in the foundation/organizer roadmaps.
 - [x] DB-REVIEW: record [database integrity and UX findings](../DATABASE_REVIEW.md), map them to prioritized tasks, and align identity/onboarding/journey guidance. Documentation only; no schema migration, deployed-data audit, index change, token conversion, or constraint fix is claimed.
-- [ ] Complete lifecycle/scoring ADR coverage: [ADR-003](../adr/003-registration-lifecycle.md) is accepted for M2; live scope remains P6-LIVE-MODEL. ADR-004 scoring remains unaccepted/unfiled and must precede P6-SCORING-MODEL consumers. Keep this combined outcome open until remaining decisions are recorded.
+- [x] Complete lifecycle/scoring ADR coverage (verified 2026-12-03). The accepted
+  decisions are filed for [application lifecycle](../adr/003-registration-lifecycle.md),
+  [session queues and event stages](../adr/030-session-queues.md),
+  [exact scoring](../adr/004-exact-scoring.md),
+  [live reconnect](../adr/031-live-scoring-reconnect.md) and
+  [private results](../adr/032-private-results.md). Venue acceptance and future
+  public results policy remain with the competition roadmap.
 - [x] Consolidate obsolete implementation summaries into maintained guides; retain compatibility pointers and clearly label dated evidence.
 - [x] Reconcile maintained setup/storage/controller/error/role guides with current source; remove speculative provider/code examples and stale completion claims.
 - [x] Validate repository Markdown as UTF-8; preserve existing correct Unicode.
