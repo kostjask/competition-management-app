@@ -1,5 +1,9 @@
 # Studio profile contract
 
+[Proposed versioned profile commands](../adr/036-versioned-studio-profile.md)
+describe the future reusable studio API. The contract below describes the
+current event-owned implementation.
+
 [API index](../API.md) · Paths are relative to `/api/v1` unless shown in full.
 
 `GET /api/v1/studios` lists active studio profiles visible to the current user;

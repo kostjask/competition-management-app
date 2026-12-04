@@ -294,10 +294,14 @@ END `$`$;
     foreach ($expected in @('studios_without_any_registration|1', 'studios_missing_expected_registration_with_other_events|1',
             'studios_with_registrations_for_other_events|2', 'registrations_for_other_events|4',
             'other_registrations_with_review_allowance|1', 'performance_owner_mismatches|0',
-            'participant_studio_mismatches|0', 'studio_invitation_scope_mismatches|0')) {
+            'participant_studio_mismatches|0', 'studio_invitation_scope_mismatches|0',
+            'studio_invitations_missing_registration|0')) {
         if ($findings -notcontains $expected) { throw "Studio identity preflight did not report $expected" }
     }
     Write-Output 'PASS: fresh migration history, existing-data upgrade, status/default preservation, partial uniqueness and schema parity.'
+    $studioKeyRehearsal = Get-Content -Raw scripts/test-studio-identity-keys.sql
+    Invoke-TestSql "SET search_path TO $upgradeSchema;`n$studioKeyRehearsal"
+    Write-Output 'PASS: studio foreign-key replacement, retained data, cross-event entry ownership and invitation refusals in the rolled-back upgrade fixture.'
 } finally {
     $env:DATABASE_URL = $previousDatabaseUrl
     try {

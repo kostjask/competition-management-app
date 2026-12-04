@@ -98,6 +98,11 @@ the future; replacement/resubmission consumes the prior scope. Entry and dancer
 CRUD both enforce studio locks, including attempts to alter a locked submission
 indirectly through the roster. A final lock covers its basic fields as well.
 
+Shared roster writes use the [dancer contract](dancers.md) to check every
+affected active event. The grant's registration determines its scope. The same
+transaction advances each affected enabled FINAL checkpoint while preserving
+earlier receipts.
+
 SUBMIT checks the current manifest, captures fresh immutable CHECKPOINT
 performance revisions, pins their exact snapshots and settings, consumes the
 grant, and marks REVIEW_PENDING. FINAL also retains the active studio roster;

@@ -75,6 +75,7 @@ module.exports = async function checkPerformances({ client, baseUrl, adminToken,
   await client.danceFormat.update({ where: { id: input.formatId }, data: { maxDurationSeconds: 250 } });
   await client.event.update({ where: { id: event.id }, data: { startsAt: new Date('2026-11-01T00:30:00Z'), timeZone: 'America/Los_Angeles' } });
   assert.deepEqual((await request(item + '/history')).body, initialHistory, 'All historical display must use frozen source values');
+  assert.equal((await request(item)).body.participants[0].dancer.firstName, 'Changed after capture', 'Open entries still reflect the editable roster');
   assert.equal((await request(item, ownerToken, 'PATCH', { title: 'New revision', expectedRevision: 1 })).status, 200);
   assert.equal((await request(item, ownerToken, 'PATCH', { title: 'Stale overwrite', expectedRevision: 1 })).status, 409);
   const latest = PerformanceHistorySchema.parse((await request(item + '/history')).body);
@@ -284,6 +285,51 @@ module.exports = async function checkPerformances({ client, baseUrl, adminToken,
   await assert.rejects(client.performance.update({ where: { id: draft.id }, data: { creationOperationId: randomUUID(), creationDigest: null } }));
   assert.equal((await request(draftItem, ownerToken, 'DELETE')).status, 204);
   assert.equal((await request(collection, ownerToken, 'POST', draftBody)).status, 409, 'Archived draft operation IDs never create replacements');
+
+  const active = await request(collection, ownerToken, 'POST', { ...input, orderOnStage: null });
+  assert.equal(active.status, 201);
+  const activeItem = collection + '/' + active.body.id;
+  const storedName = 'Renamed after capture';
+  const { dancerId: withdrawnDancerId, ...withdrawnDancer } = archiveVersion.snapshot.participants[0];
+  await client.studio.update({ where: { id: studio.id }, data: { name: 'Current profile only' } });
+  await client.dancer.update({ where: { id: originalDancer.id }, data: { firstName: 'Current roster only', birthDate: new Date('2011-01-01'), photoUrl: '/current-photo' } });
+  await client.dancer.update({ where: { id: withdrawnDancerId }, data: { firstName: 'New name for withdrawn dancer' } });
+  const withdrawnList = await request(collection + '?state=withdrawn');
+  const withdrawn = PerformanceSchema.parse(withdrawnList.body.find(row => row.id === performance.id));
+  assert.deepEqual(withdrawn, (await request(item)).body);
+  assert.deepEqual(withdrawn.capture, { source: 'REVISION', studioName: storedName, capturedAt: archiveVersion.capturedAt.toISOString() });
+  assert.deepEqual(withdrawn.participants[0].dancer, {
+    ...withdrawnDancer, id: withdrawnDancerId, studioId: studio.id, revision: null, photoUrl: null,
+  });
+  assert.equal((await request(activeItem)).body.participants[0].dancer.firstName, 'Current roster only');
+  for (const stage of ['FINALIZED', 'ENDED', 'CANCELLED']) {
+    await client.event.update({ where: { id: event.id }, data: { stage } });
+    const closed = PerformanceSchema.parse((await request(activeItem)).body);
+    assert.equal(closed.capture.studioName, storedName);
+    assert.equal(closed.participants[0].dancer.firstName, 'Changed after capture');
+    assert.equal(closed.participants[0].dancer.photoUrl, null);
+    assert.deepEqual((await request(collection)).body.find(row => row.id === active.body.id), closed);
+  }
+  await client.performance.update({ where: { id: active.body.id }, data: { revision: { increment: 1 } } });
+  const missing = PerformanceSchema.parse((await request(activeItem)).body);
+  assert.deepEqual(missing.capture, { source: 'UNAVAILABLE' });
+  assert.deepEqual(missing.participants, []);
+  assert.equal((await request(activeItem, outsiderToken)).status, 403);
+  const corrected = await request(activeItem, adminToken, 'PATCH', { title: 'Reviewed correction' });
+  assert.equal(corrected.status, 200);
+  assert.equal(corrected.body.capture.studioName, 'Current profile only');
+  assert.deepEqual(corrected.body.participants.map(row => row.dancerId), [originalDancer.id]);
+  assert.equal(corrected.body.participants[0].dancer.photoUrl, null);
+
+  // An extra retained registration is representable before cutover, but confers no authority.
+  await client.studioEventRegistration.create({ data: { eventId: other.id, studioId: studio.id, status: 'APPROVED' } });
+  await client.userRole.create({ data: { userId: owner.id, roleId: role.id, eventId: other.id } });
+  const otherPrefix = '/events/' + other.id;
+  assert.equal((await request(otherPrefix + '/studios/' + studio.id + '/entry-context')).status, 404);
+  assert.equal((await request(otherPrefix + '/studio-registrations/' + studio.id + '/review')).status, 404);
+  assert.equal((await request(otherCollection + '?studioId=' + studio.id)).status, 404);
+  assert.ok(!(await request(otherPrefix + '/studio-registrations')).body.some(row => row.studioId === studio.id));
+  console.log('PASS: exact event registration access, withdrawn and terminal capture projection, and unavailable evidence without live roster fallback.');
   console.log('PASS: incomplete unscheduled drafts, nullable revision capture, clearing/completion, retry digest/scope/concurrency, stale writes and archived-operation retention.');
   console.log('PASS: performance canonical CRUD/DTOs, event/global scope, ownership/approvals, configuration/participants, stage/review, nested-write rollback, explicit empty ownership, composite membership keys and retained soft deletion.');
 };

@@ -3,6 +3,7 @@ import { Prisma, type MusicTrack as Track, type MusicVersion } from "@prisma/cli
 import { MusicTrackSchema, MusicPolicySchema, MusicReceiptSchema, type MusicPolicy } from "@dance/schemas";
 import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from "../errors";
 import { appendAudit } from "./audit";
+import { findEventStudioRegistration } from "./eventStudioRegistration";
 
 export type MusicActor = { id: string; organizer: boolean; sessionVersion: number };
 export type MusicOwner = { eventId: string; studioId: string };
@@ -14,8 +15,8 @@ export async function musicAuthority(db: Prisma.TransactionClient, actor: MusicA
 }
 export async function musicAccess(db: Prisma.TransactionClient, actor: MusicActor, owner: MusicOwner) {
   await musicAuthority(db, actor);
-  const row = await db.studioEventRegistration.findUnique({ where: { studioId_eventId: owner }, include: { studio: { include: { representatives: { where: { userId: actor.id, active: true } } } }, event: true } });
-  if (!row || row.studio.deletedAt || row.studio.eventId !== owner.eventId) throw new NotFoundError("Application");
+  const row = await findEventStudioRegistration(db, owner.eventId, owner.studioId, actor.id);
+  if (!row) throw new NotFoundError("Application");
   if (!actor.organizer && !row.studio.representatives.length) throw new ForbiddenError();
   if (!["PENDING", "APPROVED"].includes(row.status) || !["PENDING", "APPROVED"].includes(row.studio.approvalStatus) || row.event.stage === "CANCELLED") throw new ForbiddenError("Application is unavailable", "stageLocked");
   return row;

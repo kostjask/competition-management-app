@@ -154,7 +154,7 @@ function Workspace({ eventId }: { eventId: string }) {
           <ol className="schedule-ledger">{ids.map((id, i) => {
             const slot = selected.slots.find(s => s.performanceId === id && s.state !== "REMOVED"); const fixed = !!slot && slot.state !== "WAITING";
             const previous = selected.slots.find(s => s.performanceId === ids[i - 1]); const next = selected.slots.find(s => s.performanceId === ids[i + 1]);
-            return <li key={id}><div className="schedule-row-heading"><h3 id={`schedule-entry-${id}`} tabIndex={-1}>{i + 1}. {label(id)}</h3><span>{entry(id)?.studioName}</span>{slot && <span>{t(`Schedule.${slot.state}`)}</span>}</div>
+            return <li key={id}><div className="schedule-row-heading"><h3 id={`schedule-entry-${id}`} tabIndex={-1}>{i + 1}. {label(id)}</h3><span>{entry(id)?.studioName ?? t("Performance.unavailable")}</span>{slot && <span>{t(`Schedule.${slot.state}`)}</span>}</div>
               {!entry(id)?.eligible && <p>{t("Schedule.ineligible")}</p>}
               <div className="entry-actions schedule-row-actions"><Button variant="quiet" disabled={queueLocked || fixed || i === 0 || !!previous && previous.state !== "WAITING"} aria-label={`${t("Schedule.up")}: ${label(id)}`} onClick={() => move(id, -1)}>{t("Schedule.up")}</Button>
                 <Button variant="quiet" disabled={queueLocked || fixed || i === ids.length - 1 || !!next && next.state !== "WAITING"} aria-label={`${t("Schedule.down")}: ${label(id)}`} onClick={() => move(id, 1)}>{t("Schedule.down")}</Button>
@@ -175,7 +175,7 @@ function Workspace({ eventId }: { eventId: string }) {
               const additions = eligibleToAdd.map(p => p.id);
               editQueue(selected.id, [...ids, ...additions]); focusQueue(additions[0]);
             }}>{t("Schedule.generate")}</Button><p className="ui-help">{t("Schedule.generateHelp")}</p></>}
-            <ul className="schedule-ledger">{available.map(p => <li key={p.id}><span>{p.title ?? t("Performance.untitled")}<br />{p.studioName}</span>{p.eligible ? <Button variant="quiet" disabled={queueLocked} aria-label={`${t("Schedule.add")}: ${label(p.id)}`} onClick={() => { editQueue(selected.id, [...ids, p.id]); focusQueue(p.id); }}>{t("Schedule.add")}</Button> : <><p>{t("Schedule.ineligible")}</p><Link to={`/admin/events/${encodedEvent}/performances`}>{t("Performance.title")}</Link></>}</li>)}</ul></> : <p className="ui-help">{t(value.performances.length ? "Schedule.allScheduled" : "Performance.none")}</p>}
+            <ul className="schedule-ledger">{available.map(p => <li key={p.id}><span>{p.title ?? t("Performance.untitled")}<br />{p.studioName ?? t("Performance.unavailable")}</span>{p.eligible ? <Button variant="quiet" disabled={queueLocked} aria-label={`${t("Schedule.add")}: ${label(p.id)}`} onClick={() => { editQueue(selected.id, [...ids, p.id]); focusQueue(p.id); }}>{t("Schedule.add")}</Button> : <><p>{t("Schedule.ineligible")}</p><Link to={`/admin/events/${encodedEvent}/performances`}>{t("Performance.title")}</Link></>}</li>)}</ul></> : <p className="ui-help">{t(value.performances.length ? "Schedule.allScheduled" : "Performance.none")}</p>}
           </section>
           {dirty && <Button variant="secondary" disabled={disabled || !!formDirty} onClick={event => { void validate(event.currentTarget); }}>{t("Schedule.reviewChanges")}</Button>}
         </>}
@@ -192,7 +192,7 @@ function Workspace({ eventId }: { eventId: string }) {
           <div className="entry-actions schedule-tools"><Button variant="quiet" disabled={busy || dirty || !!formDirty || recovering} onClick={() => window.print()}>{t("Schedule.print")}</Button>{!recovering && compareButton}</div>
         </section>
       </aside></div>
-      <section className="schedule-print"><h2>{value.eventName}</h2><p>{t("Schedule.revision")}: {value.revision} ({value.timeZone})</p>{value.sessions.map(s => <section key={s.id}><h3>{value.stages.find(stage => stage.id === s.stageId)?.name}: {s.name}</h3><p>{date(s.startsAt)} ({value.timeZone})</p><ol>{s.slots.filter(slot => slot.state !== "REMOVED").sort((a, b) => (a.position ?? 0) - (b.position ?? 0)).map(slot => <li key={slot.id}>{label(slot.performanceId)}: {entry(slot.performanceId)?.studioName} ({t(`Schedule.${slot.state}`)})</li>)}</ol></section>)}</section>
+      <section className="schedule-print"><h2>{value.eventName}</h2><p>{t("Schedule.revision")}: {value.revision} ({value.timeZone})</p>{value.sessions.map(s => <section key={s.id}><h3>{value.stages.find(stage => stage.id === s.stageId)?.name}: {s.name}</h3><p>{date(s.startsAt)} ({value.timeZone})</p><ol>{s.slots.filter(slot => slot.state !== "REMOVED").sort((a, b) => (a.position ?? 0) - (b.position ?? 0)).map(slot => <li key={slot.id}>{label(slot.performanceId)}: {entry(slot.performanceId)?.studioName ?? t("Performance.unavailable")} ({t(`Schedule.${slot.state}`)})</li>)}</ol></section>)}</section>
     </>}
   </div>;
 }

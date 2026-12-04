@@ -13,6 +13,8 @@ import { isActionAllowed } from "../utils/stageChecks";
 import { appendAudit } from "../services/audit";
 import { serializeDto } from "../utils/dto";
 import { guardEntryWrite, markEntryChanged, entrySettings } from "../services/entryWorkflow";
+import { eventStudioRegistrationWhere, findEventStudioRegistration } from "../services/eventStudioRegistration";
+import { readPerformanceCaptures, type PerformanceCapture } from "../services/performanceCapture";
 import type { EntryField } from "@dance/schemas";
 
 const performanceSelect = {
@@ -38,6 +40,27 @@ function serialize(performance: PerformanceRecord) {
   return result.data;
 }
 
+function serializeRead(performance: PerformanceRecord, capture: PerformanceCapture | null | undefined) {
+  if (capture === undefined) return serialize(performance);
+  const { deletedAt, participants: _participants, ...fields } = performance;
+  if (!capture) return serializeDto(PerformanceSchema, {
+    ...fields, archived: deletedAt !== null, capture: { source: "UNAVAILABLE" }, participants: [],
+  });
+  const { snapshot, capturedAt } = capture;
+  return serializeDto(PerformanceSchema, {
+    ...fields, archived: snapshot.archived,
+    title: snapshot.title, durationSec: snapshot.durationSec, orderOnStage: snapshot.orderOnStage,
+    teacher: snapshot.teacher ?? null, author: snapshot.author ?? null,
+    categoryId: snapshot.configuration.category?.id ?? null,
+    ageGroupId: snapshot.configuration.ageGroup?.id ?? null,
+    formatId: snapshot.configuration.format?.id ?? null,
+    capture: { source: "REVISION", studioName: snapshot.studioName, capturedAt },
+    participants: snapshot.participants.map(({ dancerId, ...dancer }) => ({
+      dancerId, dancer: { ...dancer, id: dancerId, studioId: snapshot.studioId, revision: null, photoUrl: null },
+    })),
+  });
+}
+
 export class PerformancesController extends BaseController {
   private async capture(req: Request, db: Prisma.TransactionClient, performance: PerformanceRecord, origin: "CREATE" | "EDIT" | "ARCHIVE" | "RESTORE") {
     const actorId = this.getUserId(req);
@@ -51,38 +74,21 @@ export class PerformancesController extends BaseController {
       !this.hasPermission(req, "performance.manage", null)) throw new ForbiddenError();
   }
 
-  private studioWhere(req: Request, eventId: string): Prisma.StudioWhereInput {
-    return {
-      eventId, deletedAt: null,
-      ...(!this.isAdmin(req) && {
-        approvalStatus: "APPROVED",
-        representatives: { some: { userId: this.getUserId(req), active: true } },
-        registrations: { some: { eventId, status: "APPROVED" } },
-      }),
-    };
-  }
-
   private async requireAccess(req: Request, db: Prisma.TransactionClient, eventId: string, studioId: string, write = false) {
     this.requirePermission(req, eventId);
-    const studio = await db.studio.findFirst({
-      where: { id: studioId, eventId, deletedAt: null },
-      select: {
-        approvalStatus: true, event: { select: { stage: true } },
-        representatives: { where: { userId: this.getUserId(req), active: true }, select: { id: true } },
-        registrations: { where: { eventId }, select: { id: true, status: true, canEditDuringReview: true } },
-      },
-    });
-    if (!studio) throw new NotFoundError("Studio", studioId);
-    const registration = studio.registrations[0];
-    if (!registration) throw new ConflictError("Performance ownership requires an event registration", undefined, "relationshipConflict");
-    if (this.isAdmin(req)) return registration.id;
-    if (!studio.representatives.length || studio.approvalStatus !== "APPROVED" || registration?.status !== "APPROVED") {
+    const registration = await findEventStudioRegistration(db, eventId, studioId, this.getUserId(req));
+    if (!registration) {
+      if (!await db.studio.findFirst({ where: { id: studioId, eventId, deletedAt: null }, select: { id: true } })) throw new NotFoundError("Studio", studioId);
+      throw new ConflictError("Performance ownership requires an event registration", undefined, "relationshipConflict");
+    }
+    if (this.isAdmin(req)) return registration;
+    if (!registration.studio.representatives.length || registration.studio.approvalStatus !== "APPROVED" || registration.status !== "APPROVED") {
       throw new ForbiddenError("Access to studio performances denied", "ownershipRequired");
     }
-    if (write && !isActionAllowed(studio.event.stage, "performance.manage", registration.canEditDuringReview) && !await entrySettings(db, eventId)) {
+    if (write && !isActionAllowed(registration.event.stage, "performance.manage", registration.canEditDuringReview) && !await entrySettings(db, eventId)) {
       throw new ForbiddenError("Performance management not allowed in current event stage", "stageLocked");
     }
-    return registration.id;
+    return registration;
   }
 
   private async findItem(req: Request, db: Prisma.TransactionClient, eventId: string, performanceId: string, write = false) {
@@ -92,8 +98,9 @@ export class PerformancesController extends BaseController {
     });
     if (!performance) throw new NotFoundError("Performance", performanceId);
     const studioId = performance.studioId;
-    await this.requireAccess(req, db, eventId, studioId, write);
-    return { performance, studioId };
+    const registration = await this.requireAccess(req, db, eventId, studioId, write);
+    if (registration.id !== performance.registrationId) throw new NotFoundError("Performance", performanceId);
+    return { performance, studioId, eventStage: registration.event.stage };
   }
 
   private async validateSelection(db: Prisma.TransactionClient, eventId: string, studioId: string,
@@ -131,22 +138,32 @@ export class PerformancesController extends BaseController {
     const { eventId } = PerformanceCollectionParamsSchema.parse(req.params);
     const { studioId, state } = PerformanceQuerySchema.parse(req.query);
     this.requirePermission(req, eventId);
-    if (!await this.prisma.event.findUnique({ where: { id: eventId }, select: { id: true } })) throw new NotFoundError("Event", eventId);
-    if (studioId) await this.requireAccess(req, this.prisma, eventId, studioId);
-    const studios = await this.prisma.studio.findMany({
-      where: { ...this.studioWhere(req, eventId), ...(studioId && { id: studioId }) }, select: { id: true },
-    });
-    const ids = studios.map(({ id }) => id);
-    const performances = await this.prisma.performance.findMany({
-      where: { eventId, deletedAt: state === "withdrawn" ? { not: null } : null, studioId: { in: ids } }, select: performanceSelect, orderBy: [{ orderOnStage: "asc" }, { id: "asc" }],
-    });
-    res.json(performances.map(serialize));
+    const rows = await this.prisma.$transaction(async db => {
+      const event = await db.event.findUnique({ where: { id: eventId }, select: { stage: true } });
+      if (!event) throw new NotFoundError("Event", eventId);
+      if (studioId) await this.requireAccess(req, db, eventId, studioId);
+      const scope = eventStudioRegistrationWhere(eventId);
+      const performances = await db.performance.findMany({
+        where: { eventId, deletedAt: state === "withdrawn" ? { not: null } : null, ...(studioId && { studioId }),
+          registration: { ...scope, ...(!this.isAdmin(req) && { status: "APPROVED", studio: {
+            ...scope.studio, approvalStatus: "APPROVED", representatives: { some: { userId: this.getUserId(req), active: true } },
+          } }) },
+        }, select: performanceSelect, orderBy: [{ orderOnStage: "asc" }, { id: "asc" }],
+      });
+      const captures = await readPerformanceCaptures(db, event.stage, performances);
+      return performances.map(row => serializeRead(row, captures.get(row.id)));
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+    res.json(rows);
   }
 
   async getById(req: Request, res: Response): Promise<void> {
     const { eventId, performanceId } = PerformanceItemParamsSchema.parse(req.params);
-    const { performance } = await this.findItem(req, this.prisma, eventId, performanceId);
-    res.json(serialize(performance));
+    const row = await this.prisma.$transaction(async db => {
+      const { performance, eventStage } = await this.findItem(req, db, eventId, performanceId);
+      const captures = await readPerformanceCaptures(db, eventStage, [performance]);
+      return serializeRead(performance, captures.get(performanceId));
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead });
+    res.json(row);
   }
 
   async history(req: Request, res: Response): Promise<void> {
@@ -171,7 +188,7 @@ export class PerformancesController extends BaseController {
     const digestBody = { ...baseBody, ...(teacher !== null && { teacher }), ...(author !== null && { author }) };
     const digest = createHash("sha256").update(JSON.stringify([this.getUserId(req), eventId, digestBody])).digest("hex");
     const result = await this.transaction(async (db) => {
-      const registrationId = await this.requireAccess(req, db, eventId, studioId);
+      const { id: registrationId } = await this.requireAccess(req, db, eventId, studioId);
       if (operationId) {
         const existing = await db.performance.findUnique({ where: { creationOperationId: operationId },
           select: { id: true, eventId: true, creationDigest: true, deletedAt: true } });
@@ -179,11 +196,12 @@ export class PerformancesController extends BaseController {
           if (existing.creationDigest !== digest || existing.eventId !== eventId || existing.deletedAt !== null) {
             throw new ConflictError("Creation changed; reconcile before retrying", undefined, "concurrentChange");
           }
-          const { performance } = await this.findItem(req, db, eventId, existing.id);
-          return serialize(performance);
+          const { performance, eventStage } = await this.findItem(req, db, eventId, existing.id);
+          const captures = await readPerformanceCaptures(db, eventStage, [performance]);
+          return serializeRead(performance, captures.get(performance.id));
         }
       }
-      await this.requireAccess(req, db, eventId, studioId, true);
+      const { event } = await this.requireAccess(req, db, eventId, studioId, true);
       await guardEntryWrite(db, eventId, studioId, ["entries"], this.isAdmin(req));
       await this.validateSelection(db, eventId, studioId, { ...fields, dancerIds });
       const created = await db.performance.create({
@@ -194,7 +212,8 @@ export class PerformancesController extends BaseController {
       });
       await this.capture(req, db, created, "CREATE");
       await markEntryChanged(db, eventId, studioId, ["entries"]);
-      return serialize(created);
+      const captures = await readPerformanceCaptures(db, event.stage, [created]);
+      return serializeRead(created, captures.get(created.id));
     });
     res.status(201).json(result);
   }
@@ -204,7 +223,7 @@ export class PerformancesController extends BaseController {
     this.requirePermission(req, eventId);
     const { dancerIds, expectedRevision, ...fields } = UpdatePerformanceBodySchema.parse(req.body);
     const result = await this.transaction(async (db) => {
-      const { performance, studioId } = await this.findItem(req, db, eventId, performanceId, true);
+      const { performance, studioId, eventStage } = await this.findItem(req, db, eventId, performanceId, true);
       if (performance.revision !== expectedRevision) throw new ConflictError("Performance changed; reload before retrying", undefined, "concurrentChange");
       const changed: EntryField[] = [];
       for (const key of ["title", "categoryId", "ageGroupId", "formatId", "durationSec", "teacher", "author"] as const) if (fields[key] !== undefined) changed.push(key);
@@ -236,7 +255,8 @@ export class PerformancesController extends BaseController {
       });
       await this.capture(req, db, updated, "EDIT");
       await markEntryChanged(db, eventId, studioId, changed);
-      return serialize(updated);
+      const captures = await readPerformanceCaptures(db, eventStage, [updated]);
+      return serializeRead(updated, captures.get(updated.id));
     });
     res.json(result);
   }

@@ -2,6 +2,7 @@ import { Prisma, type PrismaClient, type EventStage } from "@prisma/client";
 import { ConflictError, ForbiddenError, InternalServerError } from "../errors";
 import { eventStageTargets } from "@dance/schemas";
 import { appendAudit } from "./audit";
+import { eventStudioRegistrationWhere } from "./eventStudioRegistration";
 
 export function assertApplicationWindow(event: { stage: EventStage; registrationDeadline: Date | null }, now = new Date()) {
   if (!["PRE_REGISTRATION", "REGISTRATION_OPEN"].includes(event.stage)
@@ -39,10 +40,11 @@ export async function reconcileRepresentativeAccess(tx: Prisma.TransactionClient
   if (userIds.length === 0) return;
   const role = await tx.role.findUnique({ where: { key: "representative" }, select: { id: true } });
   if (!role) throw new InternalServerError("Representative role is not configured");
+  const scope = eventStudioRegistrationWhere(eventId);
   for (const userId of new Set(userIds)) {
-    const eligible = await tx.studioRepresentative.findFirst({ where: {
-      userId, active: true, studio: { eventId, deletedAt: null, approvalStatus: "APPROVED",
-        registrations: { some: { eventId, status: "APPROVED" } } },
+    const eligible = await tx.studioEventRegistration.findFirst({ where: {
+      ...scope, status: "APPROVED", studio: { ...scope.studio, approvalStatus: "APPROVED",
+        representatives: { some: { userId, active: true } } },
     }, select: { id: true } });
     if (eligible) {
       const assignment = await tx.userRole.upsert({

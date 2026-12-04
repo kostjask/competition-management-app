@@ -7,8 +7,8 @@ import {
 } from "@dance/schemas";
 import { BaseController } from "./BaseController";
 import { ConflictError, ForbiddenError, InternalServerError, NotFoundError } from "../errors";
-import { isActionAllowed } from "../utils/stageChecks";
-import { guardEntryWrite, markEntryChanged, entrySettings, entryTransaction } from "../services/entryWorkflow";
+import { guardRosterWrite, markRosterChanged, entryTransaction } from "../services/entryWorkflow";
+import { findEventStudioRegistration } from "../services/eventStudioRegistration";
 
 import { appendAudit } from "../services/audit";
 
@@ -27,30 +27,22 @@ function serialize(dancer: DancerRecord) {
 }
 
 export class DancersController extends BaseController {
-  private async requireAccess(req: Request, db: Prisma.TransactionClient, studioId: string, write = false) {
+  private async requireAccess(req: Request, db: Prisma.TransactionClient, studioId: string) {
     const userId = this.getUserId(req);
     const studio = await db.studio.findFirst({
       where: { id: studioId, deletedAt: null },
-      select: {
-        eventId: true, approvalStatus: true, event: { select: { stage: true } },
-        representatives: { where: { userId, active: true }, select: { id: true } },
-        registrations: { select: { eventId: true, status: true, canEditDuringReview: true } },
-      },
+      select: { eventId: true },
     });
     if (!studio) throw new NotFoundError("Studio", studioId);
     if (this.isAdmin(req)) return studio.eventId;
     const permissions = req.auth?.permissionsByEvent;
     const permitted = permissions?.get(studio.eventId)?.has("dancer.manage") ||
       permissions?.get(null)?.has("dancer.manage");
-    const registration = studio.registrations.find((record) => record.eventId === studio.eventId);
-    if (!permitted || studio.representatives.length === 0 || studio.approvalStatus !== "APPROVED" ||
-      registration?.status !== "APPROVED") {
+    const registration = permitted ? await findEventStudioRegistration(db, studio.eventId, studioId, userId) : null;
+    if (registration?.status !== "APPROVED" || registration.studio.representatives.length === 0 || registration.studio.approvalStatus !== "APPROVED") {
       throw new ForbiddenError("Access to studio dancers denied", "ownershipRequired");
     }
-    if (write && !isActionAllowed(studio.event.stage, "dancer.manage", registration.canEditDuringReview) && !await entrySettings(db, studio.eventId)) {
-      throw new ForbiddenError("Dancer management not allowed in current event stage", "stageLocked");
-    }
-    return studio.eventId;
+    return registration.eventId;
   }
 
   async list(req: Request, res: Response): Promise<void> {
@@ -88,8 +80,7 @@ export class DancersController extends BaseController {
         }
         return DancerSchema.parse(previous.response);
       }
-      await this.requireAccess(req, tx, studioId, true);
-      await guardEntryWrite(tx, eventId, studioId, ["roster"], this.isAdmin(req));
+      const affectedRegistrations = await guardRosterWrite(tx, eventId, studioId, this.isAdmin(req));
       if (dancerId) {
         const current = await tx.dancer.findFirst({ where: { id: dancerId, studioId, deletedAt: null }, select: dancerSelect });
         if (!current) throw new NotFoundError("Dancer", dancerId);
@@ -101,7 +92,7 @@ export class DancersController extends BaseController {
       await appendAudit(tx, { action: action === "CREATE" ? "DANCER_CREATED" : action === "UPDATE" ? "DANCER_UPDATED" : "DANCER_ARCHIVED",
         actor: { kind: "USER", userId: actorId }, targetType: "DANCER", targetId: dancer.id, eventId, studioId,
         metadata: { operationId: body.operationId, revision: dancer.revision } });
-      await markEntryChanged(tx, eventId, studioId, ["roster"]);
+      await markRosterChanged(tx, affectedRegistrations);
       return dancer;
     });
   }

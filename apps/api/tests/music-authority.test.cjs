@@ -15,10 +15,10 @@ test('a retained registration for another event cannot authorize music access', 
   const member = { id: 'member', organizer: false, sessionVersion: 1 };
   const db = {
     user: { findFirst: async () => ({ id: member.id }) },
-    studioEventRegistration: { findUnique: async () => ({
-      status: 'APPROVED', event: { stage: 'REGISTRATION_OPEN' },
-      studio: { eventId: 'studio-event', deletedAt: null, approvalStatus: 'APPROVED', representatives: [{ userId: member.id }] },
-    }) },
+    studioEventRegistration: { findUnique: async ({ where }) => {
+      assert.deepEqual(where, { studioId_eventId: owner, eventId: owner.eventId, studio: { eventId: owner.eventId, deletedAt: null } });
+      return null;
+    } },
   };
   await assert.rejects(musicAccess(db, member, owner), error => error.statusCode === 404);
 });

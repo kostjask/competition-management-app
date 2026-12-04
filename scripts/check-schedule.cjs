@@ -131,5 +131,14 @@ module.exports = async function checkSchedule({ client, baseUrl, adminToken, log
   const reopen = await client.scheduleOperation.findFirstOrThrow({ where: { eventId: event.id, action: 'REOPEN' } }); assert.equal(reopen.reason, 'Rehearsal correction');
   await client.user.update({ where: { id: moderator.id }, data: { sessionVersion: { increment: 1 } } });
   assert.equal((await request(url + '/commands', 'POST', pause, modToken)).status, 401);
+  const activeQueue = (await request(url + '/live?sessionId=' + session)).body.session;
+  assert.ok(activeQueue.next);
+  await client.event.update({ where: { id: event.id }, data: { stage: 'CANCELLED' } });
+  const closed = await read();
+  await client.studio.update({ where: { id: studio.id }, data: { name: 'Renamed after event' } });
+  assert.deepEqual((await read()).performances, closed.performances);
+  const closedConsole = await request(url + '/live?sessionId=' + session);
+  assert.equal(closedConsole.status, 200);
+  assert.equal(closedConsole.body.session.next.studioName, activeQueue.next.studioName);
   console.log('PASS: schedule eligibility, atomic moves, source binding, retries, concurrency, authority, history, audit rollback and lifecycle gates.');
 };

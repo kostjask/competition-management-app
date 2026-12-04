@@ -46,6 +46,7 @@ export const performanceTranslations = {
   filter: { et: "Stuudio", en: "Studio", ru: "Студия" },
   all: { et: "Kõik stuudiod", en: "All studios", ru: "Все студии" },
   unavailable: { et: "Stuudio pole saadaval", en: "Studio unavailable", ru: "Студия недоступна" },
+  captureUnavailable: { et: "Salvestatud andmed pole saadaval", en: "Captured details unavailable", ru: "Сохранённые данные недоступны" },
   performance: { et: "Etteaste", en: "Performance", ru: "Выступление" },
   owner: { et: "Stuudio taotlus", en: "Studio application", ru: "Заявка студии" },
   participants: { et: "Osalejaid", en: "Participants", ru: "Участники" },

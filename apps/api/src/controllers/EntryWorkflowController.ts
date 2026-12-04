@@ -7,8 +7,9 @@ import { EntrySettingsSchema, EntryConfigurationSchema, EntryConfigurationBodySc
 import { BaseController } from "./BaseController";
 import { ConflictError, ForbiddenError, NotFoundError } from "../errors";
 import { appendAudit } from "../services/audit";
-import { entrySettings, entryTransaction, currentEntryManifest, entryIssues, guardEntryWrite, guardEntrySubmission, entryReviewToken } from "../services/entryWorkflow";
-import { isActionAllowed } from "../utils/stageChecks";
+import { entrySettings, entryTransaction, currentEntryManifest, entryIssues, guardEntryWrite, guardRosterWrite, guardEntrySubmission, entryReviewToken } from "../services/entryWorkflow";
+import { isActionAllowed, isTerminalEvent } from "../utils/stageChecks";
+import { findEventStudioRegistration } from "../services/eventStudioRegistration";
 
 export class EntryWorkflowController extends BaseController {
   async context(req: Request, res: Response) {
@@ -16,17 +17,22 @@ export class EntryWorkflowController extends BaseController {
     const { performanceId } = EntryContextQuerySchema.parse(req.query);
     const result = await entryTransaction(this.prisma, async db => {
       const registration = await this.access(req, db, eventId, studioId);
-      const event = await db.event.findUniqueOrThrow({ where: { id: eventId } });
-      const studio = await db.studio.findUniqueOrThrow({ where: { id: studioId } });
+      const { event, studio } = registration;
       const configuration = await entrySettings(db, eventId);
-      if (performanceId && !await db.performance.findFirst({ where: { id: performanceId, eventId, studioId, deletedAt: null }, select: { id: true } })) throw new NotFoundError("Performance", performanceId);
+      if (performanceId && !await db.performance.findFirst({ where: { id: performanceId, eventId, studioId, registrationId: registration.id, deletedAt: null }, select: { id: true } })) throw new NotFoundError("Performance", performanceId);
       const issues = configuration ? entryIssues(await currentEntryManifest(db, eventId, studioId, configuration.settings), "FINAL") : [];
       const writableFields = [];
       for (const field of EntryFieldSchema.options) {
         const permission = field === "roster" ? "dancer.manage" : "performance.manage";
         if (!this.isAdmin(req) && (!this.hasPermission(req, permission, eventId) && !this.hasPermission(req, permission, null))) continue;
-        if (!configuration && !this.isAdmin(req) && !isActionAllowed(event.stage, permission, registration.canEditDuringReview)) continue;
-        try { await guardEntryWrite(db, eventId, studioId, [field], this.isAdmin(req), performanceId); writableFields.push(field); }
+        try {
+          if (field === "roster") await guardRosterWrite(db, eventId, studioId, this.isAdmin(req));
+          else {
+            if (!configuration && !this.isAdmin(req) && !isActionAllowed(event.stage, permission, registration.canEditDuringReview)) continue;
+            await guardEntryWrite(db, eventId, studioId, [field], this.isAdmin(req), performanceId);
+          }
+          writableFields.push(field);
+        }
         catch (error) { if (!(error instanceof ForbiddenError)) throw error; }
       }
       const [categories, ages, formats] = await Promise.all([
@@ -34,7 +40,7 @@ export class EntryWorkflowController extends BaseController {
         db.ageGroup.findMany({ where: { eventId }, select: { id: true, eventId: true, name: true, minAge: true, maxAge: true }, orderBy: { minAge: "asc" } }),
         db.danceFormat.findMany({ where: { eventId }, select: { id: true, eventId: true, name: true, minParticipants: true, maxParticipants: true, maxDurationSeconds: true }, orderBy: { name: "asc" } }),
       ]);
-      return EntryContextSchema.parse({ eventId, studioId, studioName: studio.name, eventName: event.name, ageDate: eventAgeDate(event.startsAt.toISOString(), event.timeZone),
+      return EntryContextSchema.parse({ eventId, studioId, studioName: isTerminalEvent(event.stage) ? null : studio.name, eventName: event.name, ageDate: eventAgeDate(event.startsAt.toISOString(), event.timeZone),
         timeZone: event.timeZone, issues, settings: configuration?.settings ?? null, writableFields, options: { categories, ages, formats } });
     });
     res.json(result);
@@ -42,12 +48,9 @@ export class EntryWorkflowController extends BaseController {
   private admin(req: Request) { if (!this.isAdmin(req)) throw new ForbiddenError(); }
   private async access(req: Request, db: Prisma.TransactionClient, eventId: string, studioId: string) {
     if (!this.isAdmin(req) && !this.hasPermission(req, "performance.manage", eventId) && !this.hasPermission(req, "performance.manage", null)) throw new ForbiddenError();
-    const studio = await db.studio.findFirst({ where: { id: studioId, eventId, deletedAt: null },
-      include: { representatives: { where: { userId: this.getUserId(req), active: true } }, registrations: { where: { eventId } } } });
-    if (!studio) throw new NotFoundError("Studio", studioId);
-    const registration = studio.registrations[0];
+    const registration = await findEventStudioRegistration(db, eventId, studioId, this.getUserId(req));
     if (!registration) throw new NotFoundError("Registration");
-    if (!this.isAdmin(req) && (studio.approvalStatus !== "APPROVED" || registration.status !== "APPROVED" || !studio.representatives.length)) throw new ForbiddenError();
+    if (!this.isAdmin(req) && (registration.studio.approvalStatus !== "APPROVED" || registration.status !== "APPROVED" || !registration.studio.representatives.length)) throw new ForbiddenError();
     return registration;
   }
 
@@ -114,10 +117,10 @@ export class EntryWorkflowController extends BaseController {
     const result = await entryTransaction(this.prisma, async db => {
       const registration = await this.access(req, db, eventId, studioId);
       const config = await entrySettings(db, eventId);
-      const [policy, tracks, event] = await Promise.all([
+      const { event } = registration;
+      const [policy, tracks] = await Promise.all([
         db.musicConfiguration.findUnique({ where: { eventId }, select: { eventId: true } }),
         db.musicTrack.findMany({ where: { registrationId: registration.id, performanceId: { not: null } }, select: { performanceId: true, state: true, currentVersionId: true } }),
-        db.event.findUniqueOrThrow({ where: { id: eventId }, select: { stage: true } }),
       ]);
       const music: EntryReview["music"] = { configured: policy !== null, entries: [] };
       const metadata = { studioId, organizer: this.isAdmin(req), music };
@@ -175,8 +178,7 @@ export class EntryWorkflowController extends BaseController {
       }
       const config = await entrySettings(db, eventId);
       if (!config) throw new ConflictError("Configure entry checkpoints first", undefined, "invalidConfiguration");
-      const lifecycle = await db.event.findUniqueOrThrow({ where: { id: eventId }, select: { stage: true } });
-      if (["SCHEDULED", "LIVE"].includes(lifecycle.stage)) throw new ForbiddenError("Return to data review before changing checkpoint sources", "stageLocked");
+      if (["SCHEDULED", "LIVE"].includes(registration.event.stage)) throw new ForbiddenError("Return to data review before changing checkpoint sources", "stageLocked");
       if (!config.settings[kind === "BASIC" ? "basic" : "final"].enabled) throw new ConflictError("This checkpoint is disabled", undefined, "stageLocked");
       const head = await db.entryCheckpoint.findUnique({ where: { registrationId_kind: { registrationId: registration.id, kind } } });
       if ((head?.revision ?? 0) !== body.expectedRevision) throw new ConflictError("Studio form changed; refresh and compare", undefined, "concurrentChange");

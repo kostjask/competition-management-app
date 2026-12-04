@@ -23,7 +23,7 @@ export const EntrySettingsSchema = z.strictObject({
 export const EntryIssueSchema = z.strictObject({ performanceId: IdSchema.nullable(), field: EntryFieldSchema, reason: z.enum(["required", "configuration", "participants", "birthDate", "age", "count", "duration"]) });
 export const EntryContextQuerySchema = z.strictObject({ performanceId: IdSchema.optional() });
 export const EntryContextSchema = z.strictObject({
-  eventId: IdSchema, studioId: IdSchema, studioName: z.string(), eventName: z.string(), ageDate: z.iso.date(), timeZone: z.string(),
+  eventId: IdSchema, studioId: IdSchema, studioName: z.string().nullable(), eventName: z.string(), ageDate: z.iso.date(), timeZone: z.string(),
   issues: z.array(EntryIssueSchema), settings: EntrySettingsSchema.nullable(), writableFields: z.array(EntryFieldSchema),
   options: z.strictObject({ categories: z.array(CategorySchema), ages: z.array(AgeGroupSchema), formats: z.array(FormatSchema) }),
 });

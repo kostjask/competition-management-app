@@ -282,11 +282,35 @@ disposable local database. Migration 54 backfills only unregistered studios as
 pending and preserves existing decisions. Private music rejects contradictory
 legacy registrations. [Migration and access checks](docs/TESTING.md#studio-identity-preflight).
 
-**Next major development action.** Move event-scoped studio consumers to the
-exact registration, and wire protected history reads to captured values under
+**P3-STUDIO-IDENTITY access and history slice delivered locally.** Applications,
+entry workspaces, performance access, derived representative access and private
+music now use the exact event registration. Roster and dancer-photo permission
+checks use the registration for the event named by the legacy route context.
+Withdrawn and terminal performance and queue reads use the exact saved revision
+for studio and participant evidence. Missing evidence is reported as unavailable.
+[Performance contract](docs/api/performances.md) and [schedule contract](docs/api/schedule.md).
+
+**P3-STUDIO-IDENTITY shared roster locks delivered locally.** Roster writes
+check each affected active registration's locks in one transaction and advance
+the affected enabled FINAL checkpoints. Entry context uses the same guard.
+Exact current authority still controls the legacy route, and saved receipts
+remain available to authorized callers. [Dancer contract](docs/api/dancers.md).
+
+**P3-STUDIO-IDENTITY contract and key rehearsal recorded.** The proposed studio
+revision covers shared profile edits, organization decisions, archive and
+retry acknowledgements. A disposable upgrade fixture verified the replacement
+performance and invitation keys, preservation of retained records, and rollback
+when an invitation lacks its exact registration. The local preflight reported
+zero scope or missing-registration findings.
+[Profile contract](docs/adr/036-versioned-studio-profile.md) and
+[identity rehearsal](docs/TESTING.md#studio-identity-preflight).
+
+**Next major development action.** Implement the studio-revision commands and
+migrate the application review callers. Verify cross-event locks, notices,
+reconciliation and archived history. Replace `Studio.eventId` after the
+intended deployment passes the relationship audit and the combined cutover
+checks.
 [P3-STUDIO-IDENTITY](docs/roadmap/registration.md#phase-3--registration-and-entry-data-foundations).
-Implement the shared lock checks and replace `Studio.eventId` after the access
-paths and retained foreign-key relationships pass their migration checks.
 
 **Next release action.** Once hosting ownership and access are authorized,
 identify the protected WEB-STUDIO staging target under

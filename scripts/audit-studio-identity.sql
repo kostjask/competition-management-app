@@ -36,6 +36,9 @@ SELECT finding, count FROM (
     UNION ALL SELECT 'studio_invitation_scope_mismatches', count(*) FROM "Invitation" i
         LEFT JOIN "Studio" s ON (s.id, s."eventId") = (i."studioId", i."eventId")
         WHERE i."studioId" IS NOT NULL AND s.id IS NULL
+    UNION ALL SELECT 'studio_invitations_missing_registration', count(*) FROM "Invitation" i
+        LEFT JOIN "StudioEventRegistration" r ON (r."studioId", r."eventId") = (i."studioId", i."eventId")
+        WHERE i."studioId" IS NOT NULL AND r.id IS NULL
 ) findings
 ORDER BY finding;
 

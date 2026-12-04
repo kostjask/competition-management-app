@@ -428,6 +428,37 @@ tests, typecheck, lint and Prisma checks passed.
 The shared roster scenarios for the subsequent access migration are recorded in
 [ADR-035](adr/035-shared-roster-locks.md).
 
+The entry-foundations runner also exercises the registration access and
+historical read slice. It creates a contradictory second registration in its
+disposable fixture and verifies that the application review, entry context and
+performance list deny access. It changes studio and dancer details after
+capture and checks withdrawn rows, all terminal stages and both schedule
+surfaces. A missing exact revision must disclose no current roster details,
+and an organizer's title correction must preserve the participants.
+
+The shared roster regression creates two registrations for the same studio.
+It verifies that the local roster route rejects writes through another event's
+early lock, deadline and scheduled or live freeze. A grant in each applicable
+event permits the edit and advances both enabled FINAL checkpoints. A failure
+updating either checkpoint rolls back the roster and operation receipt. The
+fixture also checks retry after relocking, revoked membership, terminal history
+and event-local dancer selection.
+
+On 2026-12-05, the local aggregate preflight reported zero legacy relationship
+mismatches, including `studio_invitations_missing_registration`. That count
+tests the replacement invitation key against the exact registration pair.
+
+`scripts/test-migrations.ps1` runs the [studio key rehearsal](../scripts/test-studio-identity-keys.sql)
+after fresh and upgrade catalog parity. In its disposable upgrade fixture, the
+candidate first refuses a used invitation with no matching registration and
+rolls back the partial key change. After resolving the synthetic blocker, the
+candidate validates the replacement keys, removes the legacy event column in
+the fixture, and verifies unchanged studio, invitation, entry, participant,
+score and revision rows. It accepts a second-event entry and invitation for
+the shared studio, rejects scope substitutions, and preserves captured labels.
+The rehearsal rolls back all candidate changes. The deployment still requires
+its own aggregate audit and application verification.
+
 For reproducible schema suitability and synthetic query-plan evidence, run
 `node scripts/audit-schema-fixture.cjs` with the Compose PostgreSQL service running.
 It creates a random schema in the checked-in dance_comp fixture database, applies

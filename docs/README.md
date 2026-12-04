@@ -101,6 +101,9 @@ retains dated source/probe results; planning does not imply implementation fixes
 | [034](adr/034-studio-display-names.md) | Shared studio display names, stable references and scoped duplicate review |
 | [035](adr/035-shared-roster-locks.md) | Shared roster locks and the reusable studio migration sequence |
 
+[Proposed ADR-036](adr/036-versioned-studio-profile.md) defines the studio profile
+revision, shared write rules and transition to the replacement relationships.
+
 ADR-003 and ADR-030 cover the application and session-queue lifecycles. ADR-004
 governs the implemented scoring setup and judge workflow. ADR-031 covers judge
 and moderator reconnect, and ADR-032 covers private results and finalization.

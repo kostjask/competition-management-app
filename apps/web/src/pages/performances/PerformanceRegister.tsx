@@ -99,19 +99,19 @@ function Register({ eventId, studioId }: { eventId: string; studioId: string }) 
             <caption className="sr-only">{t("Performance.title")}</caption>
             <thead><tr><th scope="col">{t("Performance.performance")}</th><th scope="col">{t("Performance.owner")}</th><th scope="col">{t("Performance.participants")}</th></tr></thead>
             <tbody>{rows.map(row => <tr key={row.id}>
-              <th scope="row">{row.title ?? t("Performance.untitled")}<span className="performance-completeness">{performanceMissingFields(row).length
+              <th scope="row">{row.title ?? t("Performance.untitled")}{row.capture?.source !== "UNAVAILABLE" && <span className="performance-completeness">{performanceMissingFields(row).length
                 ? <>{t("Performance.missing")} {performanceMissingFields(row).map(field => t(`Performance.missing_${field}`)).join(", ")}</>
-                : t("Performance.fieldsPresent")}</span>
+                : t("Performance.fieldsPresent")}</span>}
                 <span className="performance-completeness">{t(row.orderOnStage === null ? "Performance.unscheduled" : "Performance.scheduled")}</span>
                 {!row.archived && <span className="performance-row-action"><Button id={`edit-${row.id}`} variant="quiet" aria-expanded={editing === row.id} onClick={() => setParams(current => { const next = new URLSearchParams(current); next.set("edit", row.id); return next; })}>{t("Entry.edit")}</Button></span>}
                 <span className="performance-row-action"><Button id={`lifecycle-${row.id}`} variant="quiet" disabled={lifecycle !== null} onClick={() => setLifecycle(row)}>{t(row.archived ? "Entry.restore" : "Entry.withdraw")}</Button></span>
                 <span className="performance-row-action"><Button id={`history-${row.id}`} variant="quiet" aria-expanded={selected === row.id} aria-controls={selected === row.id ? historyRegionId : undefined}
                 onClick={() => setParams(params => { const next = new URLSearchParams(params); next.set("performance", row.id); return next; })}>{t("Performance.history")} {new Intl.NumberFormat(locale).format(row.revision)}</Button></span></th>
               <td data-label={t("Performance.owner")}><Link to={`/admin/events/${encodeURIComponent(eventId)}/applications?studio=${encodeURIComponent(row.studioId)}`}>
-                {value.studios.some(studio => studio.id === row.registrationId && studio.studioId === row.studioId)
+                {row.capture?.source === "REVISION" ? row.capture.studioName : !row.capture && value.studios.some(studio => studio.id === row.registrationId && studio.studioId === row.studioId)
                   ? studioLabels.get(row.studioId) : t("Performance.unavailable")}
               </Link></td>
-              <td data-label={t("Performance.participants")}>{new Intl.NumberFormat(locale).format(row.participants.length)}</td>
+              <td data-label={t("Performance.participants")}>{row.capture?.source === "UNAVAILABLE" ? t("Performance.captureUnavailable") : new Intl.NumberFormat(locale).format(row.participants.length)}</td>
             </tr>)}</tbody>
           </table>}
     {lifecycle && <PerformanceLifecycle key={lifecycle.id} row={lifecycle} refresh={async () => {

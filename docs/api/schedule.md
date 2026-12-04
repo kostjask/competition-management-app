@@ -18,6 +18,14 @@ no roster, unscheduled entries, administrative receipt history or peer scores.
 Receipt snapshots select performance/studio identities and omit roster records,
 source digests and credentials. Operator-authored reasons remain private history.
 
+Withdrawn queue entries and entries in finalized, ended or cancelled events use
+the exact saved performance revision for the displayed title and studio name.
+An unavailable capture yields a null `studioName` and the retained entry title.
+The same identity rule applies to the assigned console's visible slots. Closed
+schedule eligibility uses matching final checkpoint evidence and captured
+performance values. Committed schedule operation receipts retain their original
+workspace snapshots.
+
 Schedule revision starts at zero, separately from event setup revision. All
 commands supply expectedRevision and client-generated UUID operationId.
 CREATE_STAGE supplies UUID id and trimmed name (1–200 characters).

@@ -36,31 +36,31 @@ function OwnedApplications({ userId, admin }: { userId: string; admin: boolean }
     return () => { active = false; };
   }, [admin, draftAttempt]);
   const savedDraft = admin ? null : draft;
+  const applications = value?.studios.flatMap(studio => studio.registrations.map(registration => ({ studio, registration }))) ?? [];
   const draftEvent = value?.events.find(event => event.id === savedDraft?.intendedEventId);
-  const canResume = draftEvent && applicationOpen(draftEvent) && !value?.studios.some(studio => studio.eventId === draftEvent.id);
+  const canResume = draftEvent && applicationOpen(draftEvent) && !applications.some(({ registration }) => registration.eventId === draftEvent.id);
   const draftTarget = canResume ? `/events/${encodeURIComponent(draftEvent.id)}/register` : "/auth/onboarding";
   const browseEvents = <Link className="ui-button ui-button-secondary" to="/events">{t("Shell.events")}</Link>;
-  return <div className="event-workbench application-owned"><header className="event-masthead application-page-heading"><h1>{t("Application.title")}</h1>{value && (!!value.studios.length || !!savedDraft) && browseEvents}</header>
+  return <div className="event-workbench application-owned"><header className="event-masthead application-page-heading"><h1>{t("Application.title")}</h1>{value && (!!applications.length || !!savedDraft) && browseEvents}</header>
     <ErrorSummary error={error} title={t("Events.loadError")} />
     {error ? <Button onClick={() => { setError(null); setAttempt(value => value + 1); }}>{t("Shell.retry")}</Button> : !value ? <LoadingState label={t("Access.loading")} /> : <>
       {draftError && !admin && <Alert tone="warning"><p>{t("Application.draftUnavailable")}</p><Button variant="secondary" onClick={() => { setDraftError(false); setDraftAttempt(value => value + 1); }}>{t("Shell.retry")}</Button></Alert>}
-      {!value.studios.length && !savedDraft && (savedDraft === undefined && !draftError
+      {!applications.length && !savedDraft && (savedDraft === undefined && !draftError
         ? <LoadingState label={t("Access.loading")} />
         : <EmptyState title={t("Application.none")} description={t("Application.emptyHelp")} action={browseEvents} />)}
-      {(savedDraft || value.studios.length > 0) && <ul className="application-owned-list">
+      {(savedDraft || applications.length > 0) && <ul className="application-owned-list">
         {savedDraft && <li className="application-owned-draft">
           <div><h2>{savedDraft.details.studioName || t("Application.savedDraft")}</h2>{draftEvent && <p>{draftEvent.name}</p>}</div>
           {savedDraft.details.studioName && <StatusBadge tone="neutral">{t("Application.savedDraft")}</StatusBadge>}
           <Link className="ui-button ui-button-primary" to={draftTarget}>{t("Application.resume")}</Link>
         </li>}
-        {value.studios.map(studio => {
+        {applications.map(({ studio, registration }) => {
           const label = studioDisplayLabel(studio, value.studios);
-          const registration = studio.registrations.find(row => row.eventId === studio.eventId);
-          const needsAction = studio.approvalStatus === "REJECTED" || registration?.status === "REJECTED" || registration?.status === "CANCELLED";
-          return <li key={studio.id}>
-            <div><h2>{label}</h2><p>{value.events.find(event => event.id === studio.eventId)?.name}</p></div>
+          const needsAction = studio.approvalStatus === "REJECTED" || registration.status === "REJECTED" || registration.status === "CANCELLED";
+          return <li key={registration.id}>
+            <div><h2>{label}</h2><p>{value.events.find(event => event.id === registration.eventId)?.name}</p></div>
             <ApprovalStates organization={studio} event={registration} />
-            <Link className={`ui-button ${needsAction ? "ui-button-primary" : "ui-button-secondary"}`} to={`/events/${encodeURIComponent(studio.eventId)}/studio?studio=${encodeURIComponent(studio.id)}`}
+            <Link className={`ui-button ${needsAction ? "ui-button-primary" : "ui-button-secondary"}`} to={`/events/${encodeURIComponent(registration.eventId)}/studio?studio=${encodeURIComponent(studio.id)}`}
               aria-label={needsAction ? t("Application.nextStepsFor", { studio: label }) : t("Application.viewStatusFor", { studio: label })}>
               {t(needsAction ? "Application.nextSteps" : "Application.viewStatus")}
             </Link>

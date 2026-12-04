@@ -47,7 +47,9 @@ The model stores immutable `studioId` and `registrationId` ownership under
 [ADR-022](../adr/022-performance-ownership-and-constraints.md). Compound keys
 require the registration, studio and configuration to match the performance event;
 participant keys require the same owning studio as their dancer and performance.
-Item access checks that active stored owner, including for admins. Non-admins additionally
+Item access checks the exact stored registration and active studio, including for admins.
+During the identity migration, the registration must also match the legacy studio
+event. Non-admins additionally
 need active representative membership, organization approval, and an `APPROVED`
 registration for that event. Writes follow `REGISTRATION_OPEN`, or `DATA_REVIEW`
 with that registration's review override. Reads remain available during stage
@@ -70,10 +72,21 @@ studio fails access checks. Missing event/item/active studio yields 404. A missi
 registration blocks creation with 409, including for admins. Migration 33 backfills
 only unambiguous nonempty single-studio legacy sets with matching registrations;
 empty/mixed/missing/cross-event owners require reviewed repair before migration.
-There is no first-participant inference. Archived dancers remain
-visible in existing performance reads for history, but cannot be selected or
-retained by PATCH; replace them with active same-studio participants. Performance
+There is no first-participant inference. Active entries can still reference an
+archived dancer. PATCH requires replacing that participant with an active
+same-studio dancer. Performance
 DELETE remains possible and preserves all participants and scores.
+
+Withdrawn entries and entries in `FINALIZED`, `ENDED` or `CANCELLED` events
+use the saved performance revision that matches the row's revision, event,
+studio, registration and archive state. The list and detail include
+`capture.source = "REVISION"`, `capture.studioName` and `capture.capturedAt`.
+Captured participants have null `revision` and `photoUrl` because those fields
+are absent from the capture. If the exact capture is unavailable, the response
+includes `capture.source = "UNAVAILABLE"`, an empty participant array and the
+retained entry row fields. The empty array in this case conveys unavailable
+roster evidence. An authorized correction in a terminal event returns its newly
+captured revision. Active reads during nonterminal stages use current roster values.
 
 Create returns 201; list/detail/update return 200; revision-query DELETE returns 204.
 The shared DTO contains `archived`, positive `revision`, `id`, `eventId`, `studioId`, `registrationId`, `title`, `durationSec`, `orderOnStage`, `categoryId`,

@@ -4,6 +4,9 @@
 read-only configuration without granting `event.manage`. Optional query
 `performanceId` selects one active entry belonging to that exact event and
 studio. Unknown query keys return 400.
+The backend resolves the exact registration and reads its event for permissions
+and edit availability. The match to the legacy studio event is required during
+the studio identity migration.
 
 | Actor and scope | Entry-context read | Editor decisions |
 | --- | --- | --- |
@@ -16,6 +19,8 @@ studio. Unknown query keys return 400.
 `EntryContextSchema` contains the exact event/studio IDs and display names,
 event-local `ageDate` and `timeZone`, `options` for selectors, nullable checkpoint
 `settings`, current `writableFields`, and structured FINAL draft `issues`.
+The shared `studioName` is null for a finalized, ended or cancelled event.
+Captured names belong to the individual performance revision or receipt.
 Bind selectors to the option IDs. Different events may use identical labels.
 Use the authorized application, roster and checkpoint resources for contacts,
 approval decisions, participant details and receipts.
@@ -25,6 +30,10 @@ editors can still read their options. A grant limited to one performance unlocks
 only fields for that selected entry. Every write rechecks current authority,
 relationships, revision and policy. Organizer configuration endpoints retain
 their existing permissions.
+
+The `roster` field uses the same shared-roster guard as dancer writes. An
+additional active event registration can remove that field from edit availability.
+Performance fields continue to use the exact requested event's policy.
 
 Draft issue reasons cover required fields, nomination combinations, active
 participants, event-local age/birth dates, participant counts and effective

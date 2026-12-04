@@ -93,6 +93,23 @@ for (const locale of ["et", "en", "ru"] as const) for (const width of [320, 390,
   });
 }
 
+test("withdrawn rows show captured studio names and unavailable participant evidence", async ({ page }) => {
+  await fixture(page);
+  const row = { eventId: "e", studioId: "s", registrationId: "r-s", archived: true, revision: 2,
+    categoryId: null, ageGroupId: null, formatId: null, durationSec: null, orderOnStage: null, participants: [] };
+  await page.route("**/api/v1/events/e/performances?state=withdrawn", route => route.fulfill({ json: [
+    PerformanceSchema.parse({ ...row, id: "captured", title: "Captured withdrawal", capture: { source: "REVISION", studioName: "Studio at withdrawal", capturedAt: instant } }),
+    PerformanceSchema.parse({ ...row, id: "missing", title: "Missing capture", capture: { source: "UNAVAILABLE" } }),
+  ] }));
+  await page.goto("/app/admin/events/e/performances?state=withdrawn");
+  const captured = page.getByRole("row").filter({ hasText: "Captured withdrawal" });
+  await expect(captured.getByRole("link", { name: "Studio at withdrawal" })).toBeVisible();
+  await expect(captured.getByRole("link", { name: "Synthetic studio" })).toHaveCount(0);
+  const missing = page.getByRole("row").filter({ hasText: "Missing capture" });
+  await expect(missing.getByText(getTranslation("Performance.captureUnavailable", "en"))).toBeVisible();
+  await expect(missing.getByRole("cell", { name: "0", exact: true })).toHaveCount(0);
+});
+
 test("loading, empty, network retry and API denial never present stale rows", async ({ page }, info) => {
   const state = await fixture(page);
   let release = () => {};

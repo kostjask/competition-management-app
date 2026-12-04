@@ -63,10 +63,17 @@ Music remains independently gated. No whole M3 or external release is claimed.
   accepted rule that shared roster edits honor every affected active event lock.
   The [aggregate preflight and migration 54](../TESTING.md#studio-identity-preflight)
   preserve retained decisions and backfill unregistered studios as pending.
-  Private music now denies access through a contradictory legacy registration.
-  Next, make the requested registration explicit across event-scoped consumers,
-  wire historical reads to captured sources, and implement shared write checks
-  before replacing the remaining event column and foreign keys under ADR-001.
+  Application, entry, performance, music and derived access use the exact
+  registration. The legacy event agreement still guards access during cutover.
+  Withdrawn and terminal performance and schedule reads use the exact captured
+  revision and show unavailable studio or roster evidence if it is missing.
+  Roster writes enforce each affected active event's locks and advance its
+  enabled FINAL checkpoint in the same transaction. Entry context reports this
+  availability. [ADR-036](../adr/036-versioned-studio-profile.md) proposes
+  the versioned shared profile commands. The disposable upgrade fixture passed
+  the replacement-key rehearsal. Next, implement the proposed commands and
+  migrate their clients. Recheck the intended deployment and run the combined
+  verification before replacing the event column under ADR-001.
   P5-REUSE follows the completed schema and access migration.
 - [x] P3-STUDIO-NAMES (local technical scope, 2026-12-04):
   [ADR-034](../adr/034-studio-display-names.md) defines shared display names and

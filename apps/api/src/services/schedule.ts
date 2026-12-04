@@ -5,6 +5,8 @@ import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from 
 import { appendAudit } from "./audit";
 import { currentEntryManifest, entryIssues, entrySettings } from "./entryWorkflow";
 import { freezeScoring, scoringReady, scoringComplete } from "./scoring";
+import { performanceDisplayIdentity, readPerformanceCaptures } from "./performanceCapture";
+import { isTerminalEvent } from "../utils/stageChecks";
 
 export type ScheduleActor = { id: string; sessionVersion: number };
 const conflict = () => new ConflictError("Compare the current schedule before retrying", undefined, "concurrentChange");
@@ -35,16 +37,23 @@ async function sources(db: Prisma.TransactionClient, eventId: string) {
     db.userRole.findMany({ where: { eventId, removedAt: null, user: { active: true, emailVerified: true }, role: { key: { not: "admin" }, permissions: { some: { permission: { key: "stage.manage" } } } } }, include: { user: { select: { id: true, name: true } } } }),
     db.scheduleOperation.findMany({ where: { eventId }, select: { operationId: true, revision: true, action: true, createdAt: true }, orderBy: { revision: "desc" }, take: 20 }),
   ]);
+  const terminal = isTerminalEvent(event.stage);
   const manifests = new Map<string, Awaited<ReturnType<typeof currentEntryManifest>>>();
-  if (settings) for (const p of performances) if (!manifests.has(p.studioId)) manifests.set(p.studioId, await currentEntryManifest(db, eventId, p.studioId, settings.settings));
+  if (settings && !terminal) for (const p of performances) if (!manifests.has(p.studioId)) manifests.set(p.studioId, await currentEntryManifest(db, eventId, p.studioId, settings.settings));
+  const captures = await readPerformanceCaptures(db, event.stage, performances);
   const entries = performances.map(p => {
     const checkpoint = p.registration.entryCheckpoints.find(c => c.kind === "FINAL");
-    const manifest = manifests.get(p.studioId);
     const submitted = EntryManifestSchema.safeParse(checkpoint?.receipts[0]?.manifest);
-    const eligible = !p.deletedAt && !p.studio.deletedAt && p.studio.approvalStatus === "APPROVED" && p.registration.status === "APPROVED" &&
-      !!checkpoint && ["REVIEW_PENDING", "ACCEPTED"].includes(checkpoint.status) && submitted.success && submitted.data.entries.some(e => e.id === p.id && e.revision === p.revision && JSON.stringify(e.snapshot) === JSON.stringify(manifest?.entries.find(current => current.id === p.id)?.snapshot)) && !!manifest && !entryIssues(manifest, "FINAL").length;
-    return { id: p.id, title: p.title, studioName: p.studio.name, revision: p.revision, durationSec: p.durationSec, legacyOrder: p.orderOnStage, eligible,
-      dancers: p.participants.filter(row => !row.dancer.deletedAt).map(row => row.dancerId) };
+    const snapshot = captures.get(p.id)?.snapshot;
+    const manifest = terminal ? submitted.data : manifests.get(p.studioId);
+    const currentSnapshot = terminal ? snapshot : manifest?.entries.find(entry => entry.id === p.id)?.snapshot;
+    const approved = terminal || (!p.studio.deletedAt && p.studio.approvalStatus === "APPROVED" && p.registration.status === "APPROVED");
+    const eligible = !p.deletedAt && approved && !!checkpoint && ["REVIEW_PENDING", "ACCEPTED"].includes(checkpoint.status) &&
+      submitted.success && submitted.data.entries.some(entry => entry.id === p.id && entry.revision === p.revision && JSON.stringify(entry.snapshot) === JSON.stringify(currentSnapshot)) &&
+      !!manifest && !entryIssues(manifest, "FINAL").length;
+    return { id: p.id, ...performanceDisplayIdentity(p, captures), revision: p.revision,
+      durationSec: snapshot ? snapshot.durationSec : p.durationSec, legacyOrder: snapshot ? snapshot.orderOnStage : p.orderOnStage, eligible,
+      dancers: terminal ? snapshot?.participants.map(row => row.dancerId) ?? [] : p.participants.filter(row => !row.dancer.deletedAt).map(row => row.dancerId) };
   });
   // Include private source values only in the digest, never in the DTO/receipt.
   const fingerprint = hash([event, schedule, stages, sessions, performances, settings, [...manifests]]);

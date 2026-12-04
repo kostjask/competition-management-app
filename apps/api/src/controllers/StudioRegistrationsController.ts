@@ -10,6 +10,7 @@ import { assertApplicationWindow, assertReviewWindow, registrationTransaction, r
 import { appendAudit } from "../services/audit";
 import { queueReviewNotice, readApplicationReview, retryReviewNotice } from "../services/reviewNotifications";
 import { recordEstimates, serializeEstimate, validateEstimateDays } from "../services/applicationEstimates";
+import { eventStudioRegistrationWhere } from "../services/eventStudioRegistration";
 
 const registrationSelect = {
   id: true, studioId: true, eventId: true, status: true, revision: true, decisionReason: true,
@@ -22,7 +23,10 @@ function serialize(row: RegistrationRecord) {
   return StudioRegistrationSchema.parse({ id: row.id, studioId: row.studioId, eventId: row.eventId,
     nextActor: row.status === "LOCKED" ? "NONE" : ["CANCELLED", "REJECTED"].includes(row.status) || row.studio.approvalStatus === "REJECTED" ? "APPLICANT" : row.status === "PENDING" || row.studio.approvalStatus === "PENDING" ? "ORGANIZER" : "APPLICANT",
     status: row.status, revision: row.revision, decisionReason: row.decisionReason,
-    canEditDuringReview: row.canEditDuringReview, studio: row.studio,
+    canEditDuringReview: row.canEditDuringReview, studio: {
+      id: row.studio.id, name: row.studio.name, approvalStatus: row.studio.approvalStatus,
+      approvalReason: row.studio.approvalReason, country: row.studio.country, city: row.studio.city,
+    },
     createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString() });
 }
 
@@ -35,14 +39,18 @@ export class StudioRegistrationsController extends BaseController {
     res.status(204).send();
   }
 
-  private async owner(req: Request, tx: Prisma.TransactionClient, studioId: string, eventId: string) {
-    const studio = await tx.studio.findFirst({ where: { id: studioId, eventId, deletedAt: null },
-      select: { representatives: { where: { active: true }, select: { userId: true } } } });
-    if (!studio) throw new NotFoundError("Studio");
-    if (!this.isAdmin(req) && !studio.representatives.some(r => r.userId === this.getUserId(req))) {
+  private async ownedRegistration(req: Request, tx: Prisma.TransactionClient, studioId: string, eventId: string) {
+    const registration = await tx.studioEventRegistration.findUnique({
+      where: { studioId_eventId: { studioId, eventId }, ...eventStudioRegistrationWhere(eventId) },
+      select: { ...registrationSelect, event: true, studio: { select: { ...registrationSelect.studio.select,
+        representatives: { where: { active: true }, select: { userId: true } },
+      } } },
+    });
+    if (!registration) throw new NotFoundError("Registration");
+    if (!this.isAdmin(req) && !registration.studio.representatives.some(r => r.userId === this.getUserId(req))) {
       throw new ForbiddenError("Owner required", "ownershipRequired");
     }
-    return studio;
+    return registration;
   }
 
   async create(req: Request, res: Response): Promise<void> {
@@ -63,7 +71,7 @@ export class StudioRegistrationsController extends BaseController {
           select: { ...registrationSelect, createdBy: true, requestDigest: true } });
         if (existing) {
           if (existing.createdBy !== userId || existing.requestDigest !== digest) throw new ConflictError("Operation changed", undefined, "concurrentChange");
-          await this.owner(req, tx, existing.studioId, eventId);
+          await this.ownedRegistration(req, tx, existing.studioId, eventId);
           return serialize(existing);
         }
       }
@@ -104,7 +112,8 @@ export class StudioRegistrationsController extends BaseController {
   async list(req: Request, res: Response): Promise<void> {
     const { eventId } = EventIdParamsSchema.parse(req.params);
     if (!await this.prisma.event.findUnique({ where: { id: eventId }, select: { id: true } })) throw new NotFoundError("Event");
-    const rows = await this.prisma.studioEventRegistration.findMany({ where: { eventId, studio: { eventId, deletedAt: null,
+    const scope = eventStudioRegistrationWhere(eventId);
+    const rows = await this.prisma.studioEventRegistration.findMany({ where: { ...scope, studio: { ...scope.studio,
       ...(!this.isAdmin(req) && { representatives: { some: { userId: this.getUserId(req), active: true } } }),
     } }, select: registrationSelect, orderBy: [{ studio: { name: "asc" } }, { studioId: "asc" }] });
     res.json(rows.map(serialize));
@@ -115,21 +124,17 @@ export class StudioRegistrationsController extends BaseController {
     const { studioId, eventId } = StudioRegistrationParamsSchema.parse(req.params);
     const body = UpdateStudioRegistrationBodySchema.parse(req.body);
     const result = await registrationTransaction(this.prisma, async tx => {
-      const studio = await this.owner(req, tx, studioId, eventId);
-      const current = await tx.studioEventRegistration.findUnique({ where: { studioId_eventId: { studioId, eventId } }, select: registrationSelect });
-      if (!current) throw new NotFoundError("Registration");
+      const current = await this.ownedRegistration(req, tx, studioId, eventId);
       const reason = body.status === "REJECTED" ? body.reason ?? "CONTACT_ORGANIZER" : null;
       const canEdit = body.canEditDuringReview ?? current.canEditDuringReview;
       if (current.status === body.status && current.decisionReason === reason && current.canEditDuringReview === canEdit
         && (body.revision === current.revision || body.revision === current.revision - 1)) return serialize(current);
       if (body.revision !== current.revision) throw new ConflictError("Reload registration", undefined, "concurrentChange");
-      const event = await tx.event.findUnique({ where: { id: eventId }, select: { stage: true } });
-      if (!event) throw new NotFoundError("Event");
-      assertReviewWindow(event.stage);
+      assertReviewWindow(current.event.stage);
       if (["CANCELLED", "LOCKED"].includes(current.status)) throw new ForbiddenError("Review unavailable", "pendingRequired");
       const updated = await tx.studioEventRegistration.update({ where: { id: current.id, revision: body.revision },
         data: { status: body.status, decisionReason: reason, canEditDuringReview: canEdit, revision: { increment: 1 } }, select: registrationSelect });
-      await reconcileRepresentativeAccess(tx, eventId, studio.representatives.map(r => r.userId), this.getUserId(req));
+      await reconcileRepresentativeAccess(tx, eventId, current.studio.representatives.map(r => r.userId), this.getUserId(req));
       await appendAudit(tx, { action: "REGISTRATION_APPROVAL_CHANGED", actor: { kind: "USER", userId: this.getUserId(req) },
         targetType: "REGISTRATION", targetId: current.id, eventId, studioId, metadata: { fromStatus: current.status, toStatus: body.status, revision: updated.revision, reasonCode: reason, reviewAllowed: canEdit } });
       await queueReviewNotice(tx, updated, "EVENT");
@@ -141,9 +146,7 @@ export class StudioRegistrationsController extends BaseController {
   async review(req: Request, res: Response): Promise<void> {
     const { studioId, eventId } = StudioRegistrationParamsSchema.parse(req.params);
     const result = await registrationTransaction(this.prisma, async tx => {
-      await this.owner(req, tx, studioId, eventId);
-      const registration = await tx.studioEventRegistration.findUnique({ where: { studioId_eventId: { studioId, eventId } }, select: { id: true } });
-      if (!registration) throw new NotFoundError("Registration");
+      const registration = await this.ownedRegistration(req, tx, studioId, eventId);
       return readApplicationReview(tx, eventId, studioId, registration.id);
     });
     res.json(result);
@@ -156,17 +159,14 @@ export class StudioRegistrationsController extends BaseController {
     const digest = createHash("sha256").update(JSON.stringify({ eventId, studioId, ...body })).digest("hex");
     const result = await registrationTransaction(this.prisma, async tx => {
       // Current authority is required even when replaying an immutable receipt.
-      await this.owner(req, tx, studioId, eventId);
-      const current = await tx.studioEventRegistration.findUnique({ where: { studioId_eventId: { studioId, eventId } } });
-      if (!current) throw new NotFoundError("Registration");
+      const current = await this.ownedRegistration(req, tx, studioId, eventId);
       const receipt = await tx.applicationEstimateRevision.findUnique({ where: { operationId: body.operationId } });
       if (receipt) {
         if (receipt.actorId !== actorId || receipt.registrationId !== current.id || receipt.digest !== digest) throw new ConflictError("Operation changed", undefined, "concurrentChange");
         return serializeEstimate(receipt);
       }
       if (body.revision !== current.revision) throw new ConflictError("Reload application", undefined, "concurrentChange");
-      const event = await tx.event.findUnique({ where: { id: eventId } });
-      if (!event) throw new NotFoundError("Event");
+      const { event } = current;
       if (this.isAdmin(req)) {
         assertReviewWindow(event.stage);
         if (!body.reason) throw new ValidationError("Organizer correction requires a reason");
@@ -192,17 +192,13 @@ export class StudioRegistrationsController extends BaseController {
     const { revision } = CancelStudioRegistrationQuerySchema.parse(req.query);
     const userId = this.getUserId(req);
     await registrationTransaction(this.prisma, async tx => {
-      await this.owner(req, tx, studioId, eventId);
-      const current = await tx.studioEventRegistration.findUnique({ where: { studioId_eventId: { studioId, eventId } } });
-      if (!current) throw new NotFoundError("Registration");
+      const current = await this.ownedRegistration(req, tx, studioId, eventId);
       if (current.status === "CANCELLED" && current.revision === revision + 1) return;
       if (current.revision !== revision) throw new ConflictError("Reload registration", undefined, "concurrentChange");
-      const event = await tx.event.findUnique({ where: { id: eventId }, select: { stage: true } });
-      if (!event) throw new NotFoundError("Event");
-      assertReviewWindow(event.stage);
+      assertReviewWindow(current.event.stage);
       if (current.status !== "PENDING") throw new ForbiddenError("Only pending cancellation allowed", "pendingRequired");
       const changed = await tx.studioEventRegistration.updateMany({ where: { id: current.id, revision, status: "PENDING",
-        studio: { eventId, deletedAt: null, ...(!this.isAdmin(req) && { representatives: { some: { userId, active: true } } }) },
+        studio: { ...eventStudioRegistrationWhere(eventId).studio, ...(!this.isAdmin(req) && { representatives: { some: { userId, active: true } } }) },
       }, data: { status: "CANCELLED", canEditDuringReview: false, revision: { increment: 1 } } });
       if (changed.count !== 1) throw new ConflictError("Reload registration", undefined, "concurrentChange");
       await appendAudit(tx, { action: "REGISTRATION_CANCELLED", actor: { kind: "USER", userId }, targetType: "REGISTRATION",
@@ -214,14 +210,10 @@ export class StudioRegistrationsController extends BaseController {
   private async reapply(req: Request, res: Response, eventId: string, studioId: string, revision: number) {
     const userId = this.getUserId(req);
     const result = await registrationTransaction(this.prisma, async tx => {
-      await this.owner(req, tx, studioId, eventId);
-      const current = await tx.studioEventRegistration.findUnique({ where: { studioId_eventId: { studioId, eventId } }, select: registrationSelect });
-      if (!current) throw new NotFoundError("Registration");
+      const current = await this.ownedRegistration(req, tx, studioId, eventId);
       if (current.status === "PENDING" && current.revision === revision + 1) return serialize(current);
       if (current.revision !== revision) throw new ConflictError("Reload registration", undefined, "concurrentChange");
-      const event = await tx.event.findUnique({ where: { id: eventId }, select: { stage: true, registrationDeadline: true } });
-      if (!event) throw new NotFoundError("Event");
-      assertApplicationWindow(event);
+      assertApplicationWindow(current.event);
       if (!["CANCELLED", "REJECTED"].includes(current.status)) throw new ForbiddenError("Reapplication unavailable", "pendingRequired");
       const updated = await tx.studioEventRegistration.update({ where: { id: current.id, revision },
         data: { status: "PENDING", canEditDuringReview: false, decisionReason: null, revision: { increment: 1 } }, select: registrationSelect });

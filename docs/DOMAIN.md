@@ -39,7 +39,7 @@ Event scoping is not a claim of multi-organizer isolation.
 | Account | Studio-intent signup retains an owner-proven draft and creates a roleless unverified user; active/verified login required | Application completion/approval remains separate; no spectator signup (ADR-006/017) |
 | Browser session | One sign-in in a browser profile, shared by its tabs. It can end independently. | Account-wide sign-out ends browser and native sessions under [ADR-033](adr/033-browser-session-sign-out.md). |
 | Studio | Event-owned organization with a stable ID and a display name that can be shared. Archival retains the studio and its records, reconciles the derived event role and records the actor. | [Display names and duplicate review](adr/034-studio-display-names.md); reusable identity (ADR-001) will honor [shared roster locks](adr/035-shared-roster-locks.md) |
-| Organization approval | PENDING / APPROVED / REJECTED | Separate from every event application |
+| Organization approval | PENDING / APPROVED / REJECTED | Separate from every event application. The [proposed profile contract](adr/036-versioned-studio-profile.md) gives organization commands their own revision. |
 | Event registration | Unique studio/event pair with revisioned retained M2 transitions under ADR-003; PENDING / APPROVED / REJECTED / LOCKED / CANCELLED; application/review UI delivered locally | External M2 release evidence remains open |
 | Representative | Active membership grants studio relationship; both approvals derive event access | Additional members need studio-bound invitations; contact email never grants ownership |
 | Performance | Durable incomplete drafts, immutable owners/revisions and same-identity withdrawal/restore; opt-in checkpoints retain exact submission/review/correction receipts (ADR-022/023/024/025) | Organizer recovery/configuration and representative S09/S10 are delivered; music/submission UI retain their P5 gates |
@@ -65,8 +65,10 @@ A configured deadline closes new applications and pending-owner corrections.
 Studio profile writes use those stages; legacy unconfigured dancer/performance
 writes use REGISTRATION_OPEN or DATA_REVIEW with explicit review allowance.
 Configured entry/roster writes use ADR-025 checkpoint windows, locks and scoped
-grants. Individual
-operations retain distinct permission/approval rules; read [resource contracts](API.md).
+grants. A shared roster change checks every affected active registration under
+ADR-035 and advances each affected enabled FINAL checkpoint atomically.
+Individual operations retain distinct permission and approval rules.
+[Resource contracts](API.md).
 
 Application creation atomically saves studio, pending registration and applicable
 membership. Account creation, organization approval, event approval and final

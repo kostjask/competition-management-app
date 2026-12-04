@@ -276,12 +276,20 @@ async function registrationFixture(t) {
   };
   prisma.studioEventRegistration = {
     findMany: async (args) => { calls.push({ name: 'list', args }); return [registrationRecord()]; },
-    findUnique: async () => registrationRecord(),
+    findUnique: async ({ where }) => {
+      if (where.operationId) return null;
+      const { studioId, eventId } = where.studioId_eventId;
+      const owner = await prisma.studio.findFirst({ where: { id: studioId, eventId } });
+      if (!owner || where.studio.eventId !== eventId || where.studio.deletedAt !== null) return null;
+      const row = registrationRecord();
+      return { ...row, event: await prisma.event.findUnique(), studio: { ...row.studio, ...owner } };
+    },
+    findFirst: async () => ({ id: 'eligible' }),
     update: async (args) => { calls.push({ name: 'update', args }); return registrationRecord(args.data.status); },
     updateMany: async (args) => { calls.push({ name: 'cancel', args }); return { count: 1 }; },
   };
   prisma.role = { findUnique: async () => ({ id: 'representative-role' }) };
-  prisma.studioRepresentative = { findFirst: async () => ({ id: 'eligible' }), findMany: async () => [] };
+  prisma.studioRepresentative = { findMany: async () => [] };
   prisma.reviewNotice = { create: async () => ({ id: 'notice' }) };
   prisma.userRole.upsert = async (args) => { calls.push({ name: 'assign', args }); return { id: 'assignment', ...args.create }; };
   return context;
@@ -412,11 +420,13 @@ test('cancellation enforces ownership and pending state and uses a conditional r
   prisma.studio.findFirst = async () => ({ representatives: [] });
   assert.equal((await request(`${registrationPath}/s?revision=1`, { user: 'applicant', method: 'DELETE' })).status, 403);
   prisma.studio.findFirst = async () => ({ representatives: [{ id: 'rep', userId: 'applicant' }] });
+  const defaultLookup = prisma.studioEventRegistration.findUnique;
+  const lookup = (status) => async (args) => ({ ...await defaultLookup(args), status });
   for (const status of ['APPROVED', 'REJECTED', 'LOCKED']) {
-    prisma.studioEventRegistration.findUnique = async () => registrationRecord(status);
+    prisma.studioEventRegistration.findUnique = lookup(status);
     assert.equal((await request(`${registrationPath}/s?revision=1`, { user: 'applicant', method: 'DELETE' })).status, 403);
   }
-  prisma.studioEventRegistration.findUnique = async () => registrationRecord();
+  prisma.studioEventRegistration.findUnique = defaultLookup;
   assert.equal((await request(`${registrationPath}/s?revision=1`, { user: 'applicant', method: 'DELETE' })).status, 204);
   const where = calls.find(({ name }) => name === 'cancel').args.where;
   assert.equal(where.status, 'PENDING');
@@ -457,6 +467,18 @@ async function dancerFixture(t) {
     registrations: [{ eventId: 'e', status: 'APPROVED', canEditDuringReview: false }],
     event: { stage: 'REGISTRATION_OPEN' },
   });
+  prisma.studioEventRegistration = {
+    findUnique: async ({ where }) => {
+      const studio = await prisma.studio.findFirst();
+      const { eventId, studioId } = where.studioId_eventId;
+      const row = studio?.registrations.find(row => row.eventId === eventId);
+      return row && studioId === 's' && eventId === studio.eventId ? { ...row, studio, event: studio.event } : null;
+    },
+    findMany: async () => {
+      const studio = await prisma.studio.findFirst();
+      return studio.registrations.map(row => ({ ...row, id: 'registration', event: studio.event, entryCheckpoints: [] }));
+    },
+  };
   prisma.dancer.findFirst = async ({ where }) => where.studioId === 's' && where.id === 'd' ? dancerRecord() : null;
   prisma.dancer.findMany = async (args) => { calls.push({ name: 'dancer-list', args }); return [dancerRecord()]; };
   prisma.dancer.create = async (args) => { calls.push({ name: 'dancer-create', args }); return { ...dancerRecord(), ...args.data }; };
@@ -575,7 +597,7 @@ async function performanceFixture(t) {
   const f = await fixture(t);
   const { prisma, calls } = f;
   const dancer = { revision: 1, id: 'd', studioId: 's', firstName: 'First', lastName: 'Last', birthDate: new Date('2012-02-29'), photoUrl: null };
-  const performance = { revision: 1, id: 'p', eventId: 'e', studioId: 's', registrationId: 'registration', title: 'Title', durationSec: 60, orderOnStage: 1,
+  const performance = { revision: 1, id: 'p', eventId: 'e', studioId: 's', registrationId: 'registration', title: 'Title', durationSec: 60, orderOnStage: 1, deletedAt: null,
     categoryId: 'c', ageGroupId: 'a', formatId: 'f', participants: [{ dancerId: 'd', dancer }] };
   const studio = { approvalStatus: 'APPROVED', event: { stage: 'REGISTRATION_OPEN' },
     representatives: [{ id: 'r' }], registrations: [{ id: 'registration', status: 'APPROVED', canEditDuringReview: false }] };
@@ -583,9 +605,13 @@ async function performanceFixture(t) {
     ? [{ eventId: null, role: { key: 'admin', permissions: [] } }]
     : [{ eventId: where.userId === 'wrong-event' ? 'other' : 'e', role: { key: 'representative',
       permissions: [{ permission: { key: 'performance.manage' } }] } }];
-  prisma.event.findUnique = async () => ({ id: 'e' });
+  prisma.event.findUnique = async () => ({ id: 'e', stage: studio.event.stage });
   prisma.studio.findFirst = async ({ where }) => where.id === 's' && where.eventId === 'e' ? studio : null;
-  prisma.studio.findMany = async (args) => { calls.push({ name: 'performance-studios', args }); return [{ id: 's' }]; };
+  prisma.studioEventRegistration = { findUnique: async ({ where }) => {
+    const { studioId, eventId } = where.studioId_eventId;
+    const row = studio.registrations[0];
+    return row && studioId === 's' && eventId === 'e' ? { ...row, studio, event: studio.event } : null;
+  } };
   prisma.danceCategory.findFirst = prisma.ageGroup.findFirst = prisma.danceFormat.findFirst = async ({ where }) =>
     where.id === 'foreign' ? null : { id: where.id };
   prisma.dancer.findMany = async ({ where }) => where.id.in.every((id) => id === 'd') ? where.id.in.map(id => ({ id })) : [];
@@ -729,10 +755,10 @@ test('performance lists constrain explicit owners and retired routes cannot muta
   assert.equal((await request(`${performancePath}?studioId=s`, { user: 'owner' })).status, 200);
   const where = calls.find(({ name }) => name === 'performance-list').args.where;
   assert.equal(where.eventId, 'e'); assert.equal(where.deletedAt, null);
-  assert.deepEqual(where.studioId.in, ['s']);
-  const studios = calls.find(({ name }) => name === 'performance-studios').args.where;
-  assert.deepEqual(studios.representatives, { some: { userId: 'owner', active: true } });
-  assert.deepEqual(studios.registrations, { some: { eventId: 'e', status: 'APPROVED' } });
+  assert.equal(where.studioId, 's');
+  assert.deepEqual(where.registration, { eventId: 'e', status: 'APPROVED', studio: {
+    eventId: 'e', deletedAt: null, approvalStatus: 'APPROVED', representatives: { some: { userId: 'owner', active: true } },
+  } });
   for (const path of ['/api/v1/studios/s/performances', '/api/v1/performances/studios/s/events/e', '/events/e/performances'])
     assert.equal((await request(path, { user: 'admin', method: 'POST', body: performanceInput })).status, 404);
 });
@@ -757,7 +783,7 @@ async function studioFixture(t) {
     return where.id === 's' ? studio : null;
   };
   prisma.studio.findMany = async (args) => { calls.push({ name: 'studio-list', args }); return [studio]; };
-  prisma.studioEventRegistration = { updateMany: async () => ({ count: 1 }), update: async () => ({ id: 'registration', studioId: 's', revision: 2 }) };
+  prisma.studioEventRegistration = { findFirst: async () => null, updateMany: async () => ({ count: 1 }), update: async () => ({ id: 'registration', studioId: 's', revision: 2 }) };
   prisma.reviewNotice = { create: async () => ({ id: 'notice' }) };
   prisma.studio.update = async (args) => { calls.push({ name: 'studio-update', args }); return { ...studio, ...args.data }; };
   prisma.studio.updateMany = async (args) => { calls.push({ name: 'studio-archive', args }); return { count: 1 }; };

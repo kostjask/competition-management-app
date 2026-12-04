@@ -20,7 +20,7 @@ export const ScheduleCommandSchema = z.discriminatedUnion("action", [
   z.strictObject({ ...base, action: z.literal("ADVANCE_OVERRIDE"), sessionId: z.uuid(), expectedSlotId: z.uuid().nullable(), reason: z.string().trim().min(1).max(500) }),
   z.strictObject({ ...base, action: z.literal("REQUEUE"), sessionId: z.uuid(), expectedSlotId: z.uuid().nullable(), targetSlotId: z.uuid(), reason: z.string().trim().min(1).max(500) }),
 ]);
-export const SchedulePerformanceSchema = z.strictObject({ id: IdSchema, title: z.string().nullable(), studioName: z.string(), revision: z.int().positive(), durationSec: z.int().positive().nullable(), legacyOrder: z.int().positive().nullable(), eligible: z.boolean() });
+export const SchedulePerformanceSchema = z.strictObject({ id: IdSchema, title: z.string().nullable(), studioName: z.string().nullable(), revision: z.int().positive(), durationSec: z.int().positive().nullable(), legacyOrder: z.int().positive().nullable(), eligible: z.boolean() });
 export const ScheduleSessionSchema = z.strictObject({ id: z.uuid(), ...sessionFields, startsAt: z.iso.datetime(), state: QueueStateSchema,
   slots: z.array(z.strictObject({ id: z.uuid(), performanceId: IdSchema, position: z.int().positive().nullable(), state: SlotStateSchema, reason: z.string().nullable() })) });
 export const ScheduleWorkspaceSchema = z.strictObject({ eventId: IdSchema, eventName: z.string(), eventStage: z.string(), timeZone: z.string(), revision: Revision, organizer: z.boolean(),
@@ -36,7 +36,7 @@ export const ScheduleReceiptSchema = z.strictObject({ operationId: z.uuid(), rev
 export const LiveScheduleActionSchema = z.enum(["START", "PAUSE", "ADVANCE", "SKIP", "REOPEN", "REQUEUE", "ADVANCE_OVERRIDE"]);
 export const LiveScheduleQuerySchema = z.strictObject({ sessionId: z.uuid().optional(), operationId: z.uuid().optional() });
 const LiveSessionSummary = z.strictObject({ id: z.uuid(), stageName: z.string(), name: z.string(), startsAt: z.iso.datetime() });
-const LivePerformance = z.strictObject({ slotId: z.uuid(), position: z.int().positive(), title: z.string().nullable(), studioName: z.string() });
+const LivePerformance = z.strictObject({ slotId: z.uuid(), position: z.int().positive(), title: z.string().nullable(), studioName: z.string().nullable() });
 const Completion = z.strictObject({ required: z.int().nonnegative(), locked: z.int().nonnegative(), unavailable: z.int().nonnegative() });
 const LiveSession = LiveSessionSummary.extend({
   state: QueueStateSchema,

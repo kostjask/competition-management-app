@@ -19,6 +19,11 @@ registration and current authority. For a shared roster change, the same
 transaction checks locks for the other active registrations that would consume
 the change. An organizer grant applies to the event, fields and time it names.
 Apply the existing scheduled and live source freezes to all affected events.
+Pending, approved and application-locked registrations in nonterminal events
+participate in the check. Rejected and cancelled registrations retain their
+history. A global administrator's existing correction authority applies to
+the requested event. Other affected events still require their own editable
+window or roster grant.
 Evaluate eligibility using each event's own age reference date and rules.
 Dancer photos are outside the final roster manifest and keep their own media
 authority and stage checks. Names, birth dates and active roster membership
@@ -32,11 +37,13 @@ receipt. A later roster edit for Event B cannot change Event A's saved evidence.
 
 Once an event is terminal, its history uses captured event values. An ended,
 finalized or cancelled event may release its effect on shared edits once the
-affected retained reads are wired to their correct historical sources. Current
-schedule displays still join the studio name, and ordinary performance details
-join current dancer values. Verify and migrate those reads before allowing shared
-changes to touch their source objects. Preserve provenance for older rows where
-the historical source is incomplete.
+affected retained reads are wired to their correct historical sources. The
+performance register and schedule use the exact current performance revision
+for withdrawn entries and terminal events. An exact capture must agree with the
+performance's ownership and archive state. Missing evidence leaves the studio
+label and participant details unavailable. Checkpoint receipts and results
+retain their own captured revisions. Editable entry contexts remain current
+workspaces and terminal contexts omit the shared studio label.
 
 The alternative is to edit a separate roster version for each event. That would
 allow a change for Event B while A remains locked. It would also require event
@@ -55,9 +62,9 @@ and each event registration keeps its own decision and revision.
 
 A shared profile command needs an organization-level revision and an audit
 subject identified by studio ID. Reconcile all affected event roles in the same
-transaction when the organization loses approval or is archived. The canonical
-profile write contract, notification recipients and historical read projection
-are still implementation work.
+transaction when the organization loses approval or is archived.
+[ADR-036](036-versioned-studio-profile.md) proposes the command, notification
+ownership, and cutover checks.
 
 ## Schema and access migration
 

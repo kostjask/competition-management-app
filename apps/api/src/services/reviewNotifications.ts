@@ -4,6 +4,7 @@ import { config } from "../config/env";
 import { queueEmail } from "./emailQueue";
 import { ConflictError, ForbiddenError, NotFoundError } from "../errors";
 import { serializeEstimate } from "./applicationEstimates";
+import { eventStudioRegistrationWhere } from "./eventStudioRegistration";
 
 function expiredDelivery(delivery: { state: string; expiresAt: Date }, now: Date) {
   return delivery.state === "CANCELLED" || (delivery.state === "PENDING" && delivery.expiresAt <= now);
@@ -20,7 +21,7 @@ export async function queueReviewNotice(tx: Prisma.TransactionClient, registrati
 
 export async function retryReviewNotice(tx: Prisma.TransactionClient, eventId: string, studioId: string, noticeId: string) {
   const notice = await tx.reviewNotice.findFirst({ where: { id: noticeId,
-    registration: { eventId, studioId, studio: { eventId, deletedAt: null } } },
+    registration: { ...eventStudioRegistrationWhere(eventId), studioId } },
     include: { deliveries: { where: { supersededAt: null } } } });
   if (!notice) throw new NotFoundError("Notification");
   if (notice.mode !== "QUEUED") return;

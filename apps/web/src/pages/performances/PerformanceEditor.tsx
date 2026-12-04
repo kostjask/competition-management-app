@@ -22,7 +22,9 @@ export default function PerformanceEditor({ row, saved, close, context: initialC
   const search = params.get("participantQ") ?? "";
   const [dirty, setDirty] = useState(false);
   useUnsaved(dirty);
-  const allowed = (field: EntryField) => !context || (contextAvailable && context.writableFields.includes(field));
+  const [participantEvidenceAvailable, setParticipantEvidenceAvailable] = useState(row.capture?.source !== "UNAVAILABLE");
+  const allowed = (field: EntryField) => (field !== "participants" || participantEvidenceAvailable) &&
+    (!context || (contextAvailable && context.writableFields.includes(field)));
   const { hash } = useLocation();
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, []);
@@ -64,6 +66,10 @@ export default function PerformanceEditor({ row, saved, close, context: initialC
         (["title", "teacher", "author", "durationSec", "categoryId", "ageGroupId", "formatId"] as const).every(key => body[key] === undefined || current[key] === body[key]) &&
         (body.dancerIds === undefined || JSON.stringify(current.participants.map(d => d.dancerId).sort()) === JSON.stringify([...body.dancerIds].sort()));
       const response = matches ? current : await updatePerformance(row.eventId, row.id, body);
+      if (!participantEvidenceAvailable && response.capture?.source !== "UNAVAILABLE") {
+        setFields(current => ({ ...current, dancerIds: response.participants.map(value => value.dancerId) }));
+      }
+      setParticipantEvidenceAvailable(response.capture?.source !== "UNAVAILABLE");
       setRevision(response.revision); saved(response); setFrozen(null); setAcknowledged(true); setDirty(false);
       if (context) void refreshContext();
     } catch (err: unknown) {
@@ -96,12 +102,12 @@ export default function PerformanceEditor({ row, saved, close, context: initialC
       <dl>{(["title", "teacher", "author", "durationSec", "categoryId", "ageGroupId", "formatId"] as const).map(key => <div key={key}><dt>{t(`Entry.field_${key}`)}</dt><dd>
         {key === "categoryId" ? options?.categories.find(value => value.id === comparison[key])?.name ?? t("Performance.notSelected") : key === "ageGroupId" ? options?.ages.find(value => value.id === comparison[key])?.name ?? t("Performance.notSelected")
           : key === "formatId" ? options?.formats.find(value => value.id === comparison[key])?.name ?? t("Performance.notSelected") : comparison[key] ?? t("Performance.notSelected")}
-      </dd></div>)}<div><dt>{t("Entry.field_participants")}</dt><dd>{comparison.participants.map(value => `${value.dancer.firstName} ${value.dancer.lastName}`).join(", ") || t("Performance.notSelected")}</dd></div></dl>
+      </dd></div>)}<div><dt>{t("Entry.field_participants")}</dt><dd>{comparison.capture?.source === "UNAVAILABLE" ? t("Performance.captureUnavailable") : comparison.participants.map(value => `${value.dancer.firstName} ${value.dancer.lastName}`).join(", ") || t("Performance.notSelected")}</dd></div></dl>
       <label className="entry-check"><input type="checkbox" checked={compared} onChange={event => setCompared(event.target.checked)} />{t("Entry.compareConfirm")}</label>
-      <div className="entry-actions"><Button variant="quiet" disabled={!compared} onClick={() => { setRevision(comparison.revision); setFrozen(null); setComparison(null); setError(null); setAcknowledged(false); }}>{t("Entry.applyCompared")}</Button>
+      <div className="entry-actions"><Button variant="quiet" disabled={!compared} onClick={() => { if (comparison.capture?.source === "UNAVAILABLE") setParticipantEvidenceAvailable(false); setRevision(comparison.revision); setFrozen(null); setComparison(null); setError(null); setAcknowledged(false); }}>{t("Entry.applyCompared")}</Button>
         <Button variant="quiet" disabled={!compared} onClick={() => { setRevision(comparison.revision); setFields({ title: comparison.title ?? "", durationSec: comparison.durationSec?.toString() ?? "", teacher: comparison.teacher ?? "", author: comparison.author ?? "",
           categoryId: comparison.categoryId ?? "", ageGroupId: comparison.ageGroupId ?? "", formatId: comparison.formatId ?? "", dancerIds: comparison.participants.map(value => value.dancerId) });
-          saved(comparison); setFrozen(null); setComparison(null); setError(null); setAcknowledged(false); }}>{t("Entry.replaceSaved")}</Button></div>
+          setParticipantEvidenceAvailable(comparison.capture?.source !== "UNAVAILABLE"); saved(comparison); setFrozen(null); setComparison(null); setError(null); setAcknowledged(false); }}>{t("Entry.replaceSaved")}</Button></div>
     </section>}
     {!options ? error ? <Button onClick={() => setAttempt(value => value + 1)}>{t("Shell.retry")}</Button> : <EntryLoading /> : <form noValidate onChange={() => { setDirty(true); setAcknowledged(false); }} onSubmit={event => { event.preventDefault(); void save(); }}>
       <fieldset className="entry-form-section" disabled={pending || frozen !== null}><legend>{t("Entry.basic")}</legend>
@@ -113,7 +119,7 @@ export default function PerformanceEditor({ row, saved, close, context: initialC
         {(["teacher", "author"] as const).map(key => <Field key={key} id={`edit-${key}`} label={t(`Entry.field_${key}`)}>{attrs => <Input {...attrs} disabled={!allowed(key)} maxLength={500} value={fields[key]} onChange={event => setFields(current => ({ ...current, [key]: event.target.value }))} />}</Field>)}
         {format && <p>{t("Roster.limits", { minimum: format.minParticipants, maximum: nomination?.maxDurationSeconds ?? format.maxDurationSeconds })}{maxParticipants !== undefined && maxParticipants !== null && <> {t("Roster.participantLimit", { maximum: maxParticipants })}</>}</p>}
         <fieldset className="entry-participants" id="edit-participants" tabIndex={-1} disabled={!allowed("participants")}><legend>{t("Entry.field_participants")}</legend>
-          <p aria-live="polite">{t("Roster.selected", { count: fields.dancerIds.length })}</p>
+          <p aria-live="polite">{participantEvidenceAvailable ? t("Roster.selected", { count: fields.dancerIds.length }) : t("Performance.captureUnavailable")}</p>
           <Field id="participant-search" label={t("Roster.search")}>{attrs => <Input {...attrs} type="search" maxLength={200} value={search} onChange={event => { event.stopPropagation(); setParams(current => { const next = new URLSearchParams(current); if (event.target.value) next.set("participantQ", event.target.value); else next.delete("participantQ"); return next; }, { replace: true }); }} />}</Field>
           {!options.dancers.length && <p>{t("Roster.empty")}</p>}
           {fields.dancerIds.filter(id => !options.dancers.some(d => d.id === id)).map(id => <label className="entry-check" key={id}><input type="checkbox" checked onChange={() => setFields(current => ({ ...current, dancerIds: current.dancerIds.filter(value => value !== id) }))} />{t("Roster.unavailableParticipant")}</label>)}

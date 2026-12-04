@@ -16,12 +16,10 @@ Non-admin access requires all of:
   its current `Studio.eventId`. Another event's registration does not grant access.
 
 These requirements apply to reads and writes. Reads remain available when event
-stages prohibit edits. Writes are allowed in `REGISTRATION_OPEN`, or in
-`DATA_REVIEW` when that registration grants `canEditDuringReview`. A review override
-does not unlock pre-registration or terminal stages. Admins retain their permission,
-approval, membership, and stage bypass; active studio/dancer and parent-child
-checks still apply. This is the existing event-owned studio transition; global
-roster editing across multiple events is still an ADR-001 migration prerequisite.
+stages prohibit edits. Unconfigured events allow representative writes in
+`REGISTRATION_OPEN`, or in `DATA_REVIEW` with that registration's review allowance.
+Configured events use the checkpoint policy below. The route still derives
+authority from the studio's stored event during the identity migration.
 
 POST accepts trimmed, nonblank `firstName`, `lastName`, and calendar `birthDate`:
 
@@ -76,7 +74,14 @@ are excluded from audit metadata. Existing snapshots keep their historical data.
 Migration 34's calendar semantics remain unchanged; migration 42 rewrites no
 published migration or calendar value. Dancer errors use the global envelope.
 
-Configured entry writes use the existing checkpoint deadlines, early locks and
-field-scoped correction guards; unconfigured legacy events keep the stage/review
-rules above. [Entry context](entry-context.md) supplies current scoped UI options,
-age date and advisory availability without granting organizer setup access.
+Create, edit and archive check the roster rules for the requested event and
+every other pending, approved or locked registration in a nonterminal event.
+Each event evaluates its own deadline, early lock and studio-wide roster grant.
+Scheduled and live events freeze roster sources for every actor. Administrators
+keep their existing correction authority in the requested event and honor every
+other event's lock. A denial uses the existing 403 `stageLocked` response.
+
+An allowed edit advances each affected enabled FINAL checkpoint to draft in the
+same transaction. Terminal event and inactive registration history retains its
+saved evidence. See [ADR-035](../adr/035-shared-roster-locks.md) and
+[entry context](entry-context.md) for roster availability and scope.

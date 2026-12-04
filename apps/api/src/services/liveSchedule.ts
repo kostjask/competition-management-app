@@ -6,16 +6,15 @@ import {
 import { ForbiddenError, NotFoundError } from "../errors";
 import { moderatorCanRun, scheduleAuthority, type ScheduleActor } from "./schedule";
 import { activeScoringJudge, hasScoringReadiness } from "./scoring";
+import { performanceDisplayIdentity, readPerformanceCaptures } from "./performanceCapture";
 
 type DB = Prisma.TransactionClient;
-const performanceIdentity = { title: true, studio: { select: { name: true } } } satisfies Prisma.PerformanceSelect;
+const performanceIdentity = {
+  id: true, eventId: true, studioId: true, registrationId: true, revision: true, deletedAt: true,
+  title: true, studio: { select: { name: true } },
+} satisfies Prisma.PerformanceSelect;
 const slotIdentity = { id: true, position: true, performance: { select: performanceIdentity } } satisfies Prisma.ScheduleSlotSelect;
 const slotOrder = [{ position: "asc" }, { id: "asc" }] satisfies Prisma.ScheduleSlotOrderByWithRelationInput[];
-
-function performance(slot: { id: string; position: number | null; performance: { title: string | null; studio: { name: string } } }) {
-  if (slot.position === null) throw new Error("Active schedule slot has no position");
-  return { slotId: slot.id, position: slot.position, title: slot.performance.title, studioName: slot.performance.studio.name };
-}
 
 async function readAcknowledgement(db: DB, actorId: string, eventId: string, sessionId: string, operationId: string, organizer: boolean): Promise<LiveScheduleAcknowledgement | null> {
   const [schedule, scoring] = await Promise.all([
@@ -92,6 +91,13 @@ export async function readLiveSchedule(db: DB, actor: ScheduleActor, eventId: st
     db.scoringSheet.count({ where: { eventId, record: { sessionId, performanceId: current.performanceId }, state: "DRAFT",
       judge: { isNot: activeScoringJudge(eventId) } } }),
   ]) : [0, 0];
+  const captures = await readPerformanceCaptures(db, event.stage, [
+    ...(current ? [current.performance] : []), ...waiting.map(row => row.performance), ...skipped.map(row => row.performance),
+  ]);
+  function performance(slot: Prisma.ScheduleSlotGetPayload<{ select: typeof slotIdentity }>) {
+    if (slot.position === null) throw new Error("Active schedule slot has no position");
+    return { slotId: slot.id, position: slot.position, ...performanceDisplayIdentity(slot.performance, captures) };
+  }
   const [next, ...following] = waiting.map(performance);
   return LiveScheduleWorkspaceSchema.parse({
     ...base, scoringReady, acknowledgement,

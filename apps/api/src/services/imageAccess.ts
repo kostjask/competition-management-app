@@ -3,6 +3,7 @@ import type { AuthContext } from "../middleware/auth";
 import { resolveRoleAccess } from "../middleware/auth";
 import { ForbiddenError, NotFoundError, UnauthorizedError } from "../errors";
 import { isActionAllowed } from "../utils/stageChecks";
+import { findEventStudioRegistration } from "./eventStudioRegistration";
 
 export type ImageResource = "events" | "users" | "studios" | "dancers";
 export type ImageTarget = { resource: ImageResource; id: string };
@@ -37,20 +38,19 @@ export async function imageAccess(db: Prisma.TransactionClient, session: AuthCon
   }
   const studioId = dancer?.studioId ?? target.id;
   const studio = await db.studio.findFirst({ where: { id: studioId, deletedAt: null }, select: {
-    eventId: true, logoPath: true, approvalStatus: true, event: { select: { stage: true } },
+    eventId: true, logoPath: true, event: { select: { stage: true } },
     representatives: { where: { userId: user.id, active: true }, select: { id: true } },
-    registrations: { select: { eventId: true, status: true, canEditDuringReview: true } },
   } });
   if (!studio?.event) throw new NotFoundError("Studio");
   if (!auth.isAdmin) {
     if (studio.representatives.length === 0) throw new ForbiddenError("Active studio membership required", "ownershipRequired");
-    const registration = studio.registrations.find(row => row.eventId === studio.eventId);
-    if (dancer && (!permits("dancer.manage", studio.eventId) || studio.approvalStatus !== "APPROVED" || registration?.status !== "APPROVED")) {
+    const registration = dancer ? await findEventStudioRegistration(db, studio.eventId, studioId, user.id) : null;
+    if (dancer && (!permits("dancer.manage", studio.eventId) || registration?.status !== "APPROVED" || registration.studio.approvalStatus !== "APPROVED")) {
       throw new ForbiddenError("Approved roster access required", "ownershipRequired");
     }
     if (write) {
       if (!dancer && !permits("studio.manage", studio.eventId)) throw new ForbiddenError();
-      if (!isActionAllowed(studio.event.stage, dancer ? "dancer.manage" : "studio.edit", dancer ? registration?.canEditDuringReview : false)) {
+      if (!isActionAllowed(registration?.event.stage ?? studio.event.stage, dancer ? "dancer.manage" : "studio.edit", registration?.canEditDuringReview ?? false)) {
         throw new ForbiddenError("Image changes not allowed in this event stage", "stageLocked");
       }
     }

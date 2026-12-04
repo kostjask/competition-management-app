@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
+const { Prisma } = require('@prisma/client');
 
 // Only the random migrated database owned by test-baseline.cjs is used.
 module.exports = async function checkEntryWorkflow({ client, baseUrl, adminToken, login }) {
@@ -157,7 +158,81 @@ module.exports = async function checkEntryWorkflow({ client, baseUrl, adminToken
   }
   const applicationReview = await request(prefix + `/studio-registrations/${studio.id}/review`);
   assert.equal(applicationReview.status, 200); assert.ok(applicationReview.body.history.every(row => !row.action.startsWith('ENTRY_')));
+
+  // The legacy event key still guards authority. A second registration can
+  // constrain the shared roster even while its own route is disabled.
+  await client.event.update({ where: { id: event.id }, data: { stage: 'REGISTRATION_OPEN' } });
+  const peerEvent = await client.event.create({ data: { name: 'Other roster lock', startsAt: event.startsAt, endsAt: event.endsAt, stage: 'REGISTRATION_OPEN' } });
+  const peerPrefix = '/events/' + peerEvent.id;
+  const peerSettings = { ...settings, nominations: [], final: { enabled: true, deadline: null } };
+  assert.equal((await request(peerPrefix + '/entry-configuration', adminToken, 'PUT', { expectedRevision: 0, settings: peerSettings })).status, 200);
+  const peer = await client.studioEventRegistration.create({ data: { studioId: studio.id, eventId: peerEvent.id, status: 'APPROVED' } });
+  const peerHead = await client.entryCheckpoint.create({ data: { registrationId: peer.id, kind: 'FINAL', earlyLocked: true, status: 'ACCEPTED' } });
+  assert.equal((await command('FINAL', 'REOPEN', adminToken, { reason: 'Edit shared roster in the requested event', grant: { fields: ['roster', 'participants'], performanceIds: null, until } })).status, 200);
+  const context = prefix + '/studios/' + studio.id + '/entry-context';
+  const roster = '/studios/' + studio.id + '/dancers';
+  const dancer = studio.dancers[0]; // This dancer appears in no active performance.
+  const rosterEdit = { operationId: randomUUID(), expectedRevision: dancer.revision, firstName: 'Shared correction' };
+  const edit = (body = rosterEdit, token = ownerToken) => request(roster + '/' + dancer.id, token, 'PATCH', body);
+  const rosterWritable = async () => (await request(context, ownerToken)).body.writableFields.includes('roster');
+  const head = (id) => client.entryCheckpoint.findUniqueOrThrow({ where: { id } });
+  assert.equal((await request(peerPrefix + '/studios/' + studio.id + '/entry-context')).status, 404);
+  assert.equal((await edit()).status, 403);
+  assert.equal(await rosterWritable(), false);
+  assert.equal((await edit(rosterEdit, adminToken)).status, 403);
+  assert.equal((await request(roster, ownerToken, 'POST', { operationId: randomUUID(), firstName: 'New', lastName: 'Dancer', birthDate: '2021-01-01' })).status, 403);
+  assert.equal((await request(roster + '/' + dancer.id, ownerToken, 'DELETE', { operationId: randomUUID(), expectedRevision: dancer.revision })).status, 403);
+  assert.equal((await patch({ dancerIds: studio.dancers.slice(1).map(row => row.id) })).status, 200, 'Event-local selection does not change the shared roster');
+
+  const scopedGrant = { fields: ['participants'], performanceIds: [id], until };
+  await client.entryCheckpoint.update({ where: { id: peerHead.id }, data: { grant: scopedGrant } });
+  assert.equal((await edit()).status, 403);
+  await client.entryCheckpoint.update({ where: { id: peerHead.id }, data: { earlyLocked: false } });
+  await client.entryConfiguration.update({ where: { eventId: peerEvent.id }, data: { settings: {
+    ...peerSettings, final: { enabled: true, deadline: new Date(Date.now() - 1000).toISOString() },
+  } } });
+  assert.equal((await edit()).status, 403, 'A deadline protects the roster before early confirmation');
+  await client.entryCheckpoint.update({ where: { id: peerHead.id }, data: { earlyLocked: true } });
+  await client.entryCheckpoint.update({ where: { id: peerHead.id }, data: { grant: { fields: ['roster'], performanceIds: null, until } } });
+  for (const stage of ['SCHEDULED', 'LIVE']) {
+    await client.event.update({ where: { id: peerEvent.id }, data: { stage } });
+    assert.equal((await edit()).status, 403);
+  }
+  await client.event.update({ where: { id: peerEvent.id }, data: { stage: 'REGISTRATION_OPEN' } });
+  assert.equal(await rosterWritable(), true);
+  const originalHead = await head(storedReceipt.checkpointId);
+  const peerBeforeEdit = await head(peerHead.id);
+  await client.$executeRawUnsafe(`CREATE FUNCTION reject_roster_invalidation() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF OLD.status = 'ACCEPTED' AND NEW.status = 'DRAFT' THEN RAISE EXCEPTION 'Synthetic shared roster rollback'; END IF; RETURN NEW; END $$`);
+  await client.$executeRawUnsafe('CREATE TRIGGER roster_invalidation_failure BEFORE UPDATE ON "EntryCheckpoint" FOR EACH ROW EXECUTE FUNCTION reject_roster_invalidation()');
+  try {
+    assert.equal((await edit()).status, 500);
+    assert.deepEqual(await head(originalHead.id), originalHead);
+    assert.deepEqual(await head(peerHead.id), peerBeforeEdit);
+    assert.deepEqual(await client.dancer.findUniqueOrThrow({ where: { id: dancer.id } }), dancer);
+    assert.equal(await client.dancerOperation.count({ where: { operationId: rosterEdit.operationId } }), 0);
+  } finally {
+    await client.$executeRawUnsafe('DROP TRIGGER roster_invalidation_failure ON "EntryCheckpoint"');
+    await client.$executeRawUnsafe('DROP FUNCTION reject_roster_invalidation()');
+  }
+  const saved = await edit();
+  assert.equal(saved.status, 200);
+  const invalidated = await head(peerHead.id);
+  assert.equal(invalidated.revision, peerHead.revision + 1);
+  assert.equal(invalidated.status, 'DRAFT');
+  assert.equal((await head(originalHead.id)).revision, originalHead.revision + 1);
+  assert.deepEqual(await client.entryReceipt.findUniqueOrThrow({ where: { id: storedReceipt.id } }), storedReceipt);
+  assert.deepEqual(await client.performanceRevision.findUniqueOrThrow({ where: { id: pinned.id } }), pinned);
+
+  await client.entryCheckpoint.update({ where: { id: peerHead.id }, data: { grant: Prisma.DbNull } });
+  const locked = await head(peerHead.id);
+  assert.deepEqual((await edit()).body, saved.body, 'Retry acknowledges the original write under current authority');
+  const nextEdit = { ...rosterEdit, operationId: randomUUID(), expectedRevision: saved.body.revision, firstName: 'After closing' };
+  assert.equal((await edit(nextEdit)).status, 403);
+  await client.event.update({ where: { id: peerEvent.id }, data: { stage: 'ENDED' } });
+  assert.equal((await edit(nextEdit)).status, 200);
+  assert.deepEqual(await head(peerHead.id), locked, 'Terminal event history is unchanged');
   await client.studioRepresentative.updateMany({ where: { studioId: studio.id }, data: { active: false } });
+  assert.equal((await edit()).status, 403, 'A saved roster receipt still requires current studio authority');
   assert.equal((await request(review, ownerToken)).status, 403);
   assert.equal((await request(review + '/BASIC', ownerToken, 'POST', operation)).status, 403, 'Receipt replay rechecks current ownership');
   console.log('PASS: studio-wide basic/final receipts, any-older 20% age rule, category duration, locks/roster scope, rule freeze, retries, stale/concurrent writes and immutable audit rollback.');

@@ -6,6 +6,10 @@ type AllowedAction =
   | "dancer.manage"
   | "performance.manage";
 
+export function isTerminalEvent(stage: EventStage) {
+  return stage === "FINALIZED" || stage === "ENDED" || stage === "CANCELLED";
+}
+
 export function isActionAllowed(
   stage: EventStage,
   action: AllowedAction,

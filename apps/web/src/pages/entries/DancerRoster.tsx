@@ -46,7 +46,7 @@ function Roster({ studioId }: { studioId: string }) {
     select(null, true);
   }
   return <div className="event-workbench studio-workbench"><header className="event-masthead"><div><h1>{t("Roster.title")}</h1>
-    {value && <p>{value.context.eventName} · {value.context.studioName}</p>}</div>
+    {value && <p>{value.context.eventName}{value.context.studioName && <> · {value.context.studioName}</>}</p>}</div>
     {value && <Link className="ui-button ui-button-quiet" to={`/events/${value.context.eventId}/studios/${studioId}/performances`}>{t("Roster.entries")}</Link>}</header>
     <ErrorSummary error={error} title={t("Events.loadError")} />
     {error && <Button onClick={() => { setError(null); setAttempt(value => value + 1); }}>{t("Shell.retry")}</Button>}

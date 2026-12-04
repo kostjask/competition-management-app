@@ -197,7 +197,7 @@ function LiveConsole({ eventId, sessionId, organizer, focusSelector, selectSessi
       {session.following.length > 0 && <details className="moderator-upcoming">
         <summary>{t("Moderator.upcoming")}</summary>
         <ol>{session.following.map(slot => <li key={slot.slotId} value={slot.position}>
-          <span>{slot.title ?? t("Judge.untitled")}</span><span className="ui-help">{slot.studioName}</span>
+          <span>{slot.title ?? t("Judge.untitled")}</span><span className="ui-help">{slot.studioName ?? t("Performance.unavailable")}</span>
         </li>)}</ol>
       </details>}
     </>}
@@ -275,7 +275,7 @@ function Performance({ slot, empty }: { slot: LiveSession["next"]; empty: string
   return <div className="moderator-performance"><p className="moderator-performance-title">{slot.title ?? t("Judge.untitled")}</p>
     <p className="moderator-performance-meta ui-help">
       <span>{t("Moderator.slotPosition", { position: formatNumber(slot.position, locale) })}</span>
-      <span>{slot.studioName}</span>
+      <span>{slot.studioName ?? t("Performance.unavailable")}</span>
     </p>
   </div>;
 }
@@ -302,7 +302,7 @@ function ExceptionReview({ proposal, current, disabled, changed, onCancel, onCon
   const sheet = action === "REOPEN_SHEET" ? session.correctionSheets.find(row => row.id === target) : undefined;
   const targetChanged = !!sheet && !current.correctionSheets.some(row => row.id === sheet.id && row.revision === sheet.revision);
   const performanceLabel = (slot: NonNullable<LiveSession["next"]>) => (slot.title ?? t("Judge.untitled")) + " / " +
-    t("Moderator.slotIdentity", { position: formatNumber(slot.position, locale), studio: slot.studioName });
+    t("Moderator.slotIdentity", { position: formatNumber(slot.position, locale), studio: slot.studioName ?? t("Performance.unavailable") });
   const choices = action === "REQUEUE"
     ? session.skipped.map(slot => ({ id: slot.slotId, label: performanceLabel(slot) }))
     : action === "REOPEN_SHEET"

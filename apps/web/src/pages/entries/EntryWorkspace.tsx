@@ -68,7 +68,7 @@ function Workspace({ eventId, studioId, performanceId, creating }: { eventId: st
     }, { replace: true });
   }
   return <div className="event-workbench studio-workbench"><header className="event-masthead"><div><h1>{t("Roster.entries")}</h1>
-    {value && <p>{value.context.eventName} · {value.context.studioName}</p>}</div>
+    {value && <p>{value.context.eventName}{value.context.studioName && <> · {value.context.studioName}</>}</p>}</div>
     {index && value && <Link className="ui-button ui-button-quiet" to={`/events/${eventId}/studio?studio=${encodeURIComponent(studioId)}`}>{t("Entry.application")}</Link>}</header>
     <ErrorSummary error={error} title={t("Events.loadError")} />
     {error ? <Button onClick={() => { setError(null); setAttempt(value => value + 1); }}>{t("Shell.retry")}</Button> : !value ? <EntryLoading /> : <>
@@ -97,8 +97,8 @@ function Workspace({ eventId, studioId, performanceId, creating }: { eventId: st
             {!rows.length ? search.trim() && value.rows.length ? <EmptyState title={t("Performance.noMatch")} description={t("Entry.noSearchResults")} action={<Button variant="quiet" onClick={() => { searchTitles(""); document.getElementById("entry-search")?.focus(); }}>{t("Entry.clearSearch")}</Button>} />
               : <EmptyState title={t(state === "withdrawn" ? "Entry.noWithdrawn" : "Performance.none")} description={t(state === "withdrawn" ? "Entry.noWithdrawnHelp" : "Performance.empty")} /> : <table className="performance-register studio-register"><caption className="sr-only">{t("Roster.entries")}</caption>
               <thead><tr><th scope="col">{t("Performance.performance")}</th><th scope="col">{t("Performance.participants")}</th><th scope="col"><span className="sr-only">{t("Entry.edit")}</span></th></tr></thead><tbody>{rows.map(row => <tr key={row.id}><th scope="row">{row.title ?? t("Performance.untitled")}<span className="performance-completeness">{t(row.orderOnStage === null ? "Performance.unscheduled" : "Performance.scheduled")}</span>
-                <span className="performance-completeness">{performanceMissingFields(row).length ? `${t("Performance.missing")} ${performanceMissingFields(row).map(key => t(`Performance.missing_${key}`)).join(", ")}` : t("Performance.fieldsPresent")}</span></th>
-                <td data-label={t("Performance.participants")}>{new Intl.NumberFormat(locale).format(row.participants.length)}</td><td className="studio-row-actions">{!row.archived && <Link className="ui-button ui-button-quiet" to={`${base}/${row.id}/edit${listSearch}`}>{t("Entry.edit")}</Link>}
+                {row.capture?.source !== "UNAVAILABLE" && <span className="performance-completeness">{performanceMissingFields(row).length ? `${t("Performance.missing")} ${performanceMissingFields(row).map(key => t(`Performance.missing_${key}`)).join(", ")}` : t("Performance.fieldsPresent")}</span>}</th>
+                <td data-label={t("Performance.participants")}>{row.capture?.source === "UNAVAILABLE" ? t("Performance.captureUnavailable") : new Intl.NumberFormat(locale).format(row.participants.length)}</td><td className="studio-row-actions">{!row.archived && <Link className="ui-button ui-button-quiet" to={`${base}/${row.id}/edit${listSearch}`}>{t("Entry.edit")}</Link>}
                   <Button variant="quiet" id={`lifecycle-${row.id}`} disabled={lifecycle !== null || !value.context.writableFields.includes("entries")} onClick={() => setLifecycle(row)}>{t(row.archived ? "Entry.restore" : "Entry.withdraw")}</Button></td></tr>)}</tbody>
             </table>}
             {lifecycle && <PerformanceLifecycle key={lifecycle.id} row={lifecycle} refresh={async () => { const rows = await getPerformances(eventId, studioId, state); setValue(current => current && { ...current, rows }); }} close={() => { const id = lifecycle.id; setLifecycle(null); (document.getElementById(`lifecycle-${id}`) ?? document.getElementById("entry-state"))?.focus(); }} />}

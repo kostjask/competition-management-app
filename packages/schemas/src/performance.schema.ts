@@ -35,7 +35,11 @@ export const PerformanceSchema = z.strictObject({
   revision: z.int().positive(),
   id: IdSchema, eventId: IdSchema, studioId: IdSchema, registrationId: IdSchema, title: z.string().nullable(), durationSec: z.number().int().nullable(),
   orderOnStage: z.number().int().nullable(), categoryId: IdSchema.nullable(), ageGroupId: IdSchema.nullable(), formatId: IdSchema.nullable(),
-  participants: z.array(z.strictObject({ dancerId: IdSchema, dancer: DancerSchema })),
+  participants: z.array(z.strictObject({ dancerId: IdSchema, dancer: DancerSchema.extend({ revision: z.int().positive().nullable() }) })),
+  capture: z.discriminatedUnion("source", [
+    z.strictObject({ source: z.literal("REVISION"), studioName: z.string(), capturedAt: z.iso.datetime() }),
+    z.strictObject({ source: z.literal("UNAVAILABLE") }),
+  ]).optional(),
 });
 export const PerformancesSchema = z.array(PerformanceSchema);
 export const PerformanceDeleteQuerySchema = z.strictObject({ expectedRevision: z.coerce.number().int().positive() });

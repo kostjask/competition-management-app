@@ -46,8 +46,8 @@ export function ApplicationDetail({ event, row, studios, admin, priority = "ORGA
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
   const read = useCallback(async (): Promise<Snapshot> => {
     const [studio, rows, review, currentEvent] = await Promise.all([getStudio(row.studioId), getStudios(event.id), getApplicationReview(event.id, row.studioId), getEvent(event.id)]);
-    const current = rows.find(value => value.studioId === studio.id);
-    if (!current || studio.eventId !== event.id) throw new Error("Application unavailable");
+    const current = rows.find(value => value.studioId === studio.id && value.eventId === event.id);
+    if (!current) throw new Error("Application unavailable");
     return { studio, row: current, review, event: currentEvent };
   }, [event.id, row.studioId]);
   useEffect(() => { let active = true; void read().then(value => { if (active) setSnapshot(value); }).catch((err: unknown) => { if (active) setError(toUiError(err)); }); return () => { active = false; }; }, [read]);
