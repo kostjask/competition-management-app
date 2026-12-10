@@ -49,7 +49,7 @@ autumn clock change `2026-10-25T03:30:00+03:00` and
 `2026-10-25T03:30:00+02:00` are different cutoffs. Dancer birth dates remain
 calendar dates, including February 29. [Calendar rules](../adr/023-entry-history-and-calendar-dates.md) · [Application approvals and cutoffs](registrations.md#established-application-lifecycle).
 
-Browser routes are `/app/studios/:studioId/dancers` and
+Browser routes are `/app/events/:eventId/studios/:studioId/dancers` and
 `/app/events/:eventId/studios/:studioId/performances`, with `/new` and
 `/:performanceId/edit` children. Approved application pages and organizer review
 link to those scopes. Existing organizer entry review/configuration remains at

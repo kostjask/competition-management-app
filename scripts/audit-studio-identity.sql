@@ -12,6 +12,12 @@ WITH studio_scope AS (
     SELECT r.status, r."canEditDuringReview", r."eventId" = s."eventId" AS expected_event
     FROM "StudioEventRegistration" r
     JOIN "Studio" s ON s.id = r."studioId"
+), invitation_scope AS (
+    SELECT s.id IS NOT NULL AS matches_legacy_studio, r.id IS NOT NULL AS has_registration
+    FROM "Invitation" i
+    LEFT JOIN "Studio" s ON (s.id, s."eventId") = (i."studioId", i."eventId")
+    LEFT JOIN "StudioEventRegistration" r ON (r."studioId", r."eventId") = (i."studioId", i."eventId")
+    WHERE i."studioId" IS NOT NULL
 )
 SELECT finding, count FROM (
     SELECT 'active_studios' AS finding, count(*) AS count FROM studio_scope WHERE "deletedAt" IS NULL
@@ -33,12 +39,10 @@ SELECT finding, count FROM (
         LEFT JOIN "Performance" p ON (p.id, p."studioId") = (pp."performanceId", pp."studioId")
         LEFT JOIN "Dancer" d ON (d.id, d."studioId") = (pp."dancerId", pp."studioId")
         WHERE p.id IS NULL OR d.id IS NULL
-    UNION ALL SELECT 'studio_invitation_scope_mismatches', count(*) FROM "Invitation" i
-        LEFT JOIN "Studio" s ON (s.id, s."eventId") = (i."studioId", i."eventId")
-        WHERE i."studioId" IS NOT NULL AND s.id IS NULL
-    UNION ALL SELECT 'studio_invitations_missing_registration', count(*) FROM "Invitation" i
-        LEFT JOIN "StudioEventRegistration" r ON (r."studioId", r."eventId") = (i."studioId", i."eventId")
-        WHERE i."studioId" IS NOT NULL AND r.id IS NULL
+    UNION ALL SELECT 'studio_scoped_invitations', count(*) FROM invitation_scope
+    UNION ALL SELECT 'studio_invitation_scope_mismatches', count(*) FROM invitation_scope WHERE NOT matches_legacy_studio
+    UNION ALL SELECT 'studio_invitations_with_exact_registration', count(*) FROM invitation_scope WHERE has_registration
+    UNION ALL SELECT 'studio_invitations_missing_registration', count(*) FROM invitation_scope WHERE NOT has_registration
 ) findings
 ORDER BY finding;
 

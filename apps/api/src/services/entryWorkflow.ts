@@ -23,7 +23,7 @@ export async function requireMutableEntryRules(db: Prisma.TransactionClient, eve
 const relevant = (kind: EntryKind, fields: readonly EntryField[]) => fields.filter(field =>
   (kind === "BASIC" ? BASIC_ENTRY_FIELDS : [...BASIC_ENTRY_FIELDS, ...FINAL_ENTRY_FIELDS]).includes(field));
 
-function guardScheduleSources(stage: EventStage) {
+export function guardScheduleSources(stage: EventStage) {
   if (stage === "SCHEDULED" || stage === "LIVE") throw new ForbiddenError("Return to review before changing schedule sources", "stageLocked");
 }
 
@@ -59,25 +59,20 @@ export async function guardEntryWrite(db: Prisma.TransactionClient, eventId: str
   guardCheckpointFields(stage, config.settings, rows, fields, Date.now(), performanceId);
 }
 
-const activeRosterStatuses = ["PENDING", "APPROVED", "LOCKED"] as const;
+export const activeSharedRegistrationStatuses = ["PENDING", "APPROVED", "LOCKED"] as const;
 
 /** Call after checking the requested registration's authority, in the roster transaction. */
 export async function guardRosterWrite(db: Prisma.TransactionClient, eventId: string, studioId: string, admin: boolean) {
   // Additional registrations can impose a lock before the identity cutover grants them access.
   const registrations = await db.studioEventRegistration.findMany({
-    where: { studioId, OR: [{ eventId }, { status: { in: [...activeRosterStatuses] } }] },
+    where: { studioId, OR: [{ eventId }, { status: { in: [...activeSharedRegistrationStatuses] } }] },
     select: { id: true, eventId: true, status: true, canEditDuringReview: true,
       event: { select: { stage: true, entryConfiguration: { select: { settings: true } } } },
       entryCheckpoints: { where: { kind: "FINAL" }, select: { kind: true, earlyLocked: true, grant: true } },
     },
     orderBy: { id: "asc" },
   });
-  if (!registrations.some(row => row.eventId === eventId)) {
-    const event = await db.event.findUniqueOrThrow({ where: { id: eventId }, select: { stage: true, entryConfiguration: { select: { eventId: true } } } });
-    guardScheduleSources(event.stage);
-    // Unconfigured legacy studios remain editable by an administrator.
-    if (!admin || event.entryConfiguration) throw new NotFoundError("Registration");
-  }
+  if (!registrations.some(row => row.eventId === eventId)) throw new NotFoundError("Registration");
   const now = Date.now();
   const affected = [];
   for (const row of registrations) {
@@ -132,6 +127,21 @@ function markCheckpointChanged(db: Prisma.TransactionClient, registrationId: str
 
 export async function markRosterChanged(db: Prisma.TransactionClient, registrationIds: readonly string[]) {
   for (const id of registrationIds) await markCheckpointChanged(db, id, "FINAL");
+}
+
+export async function markStudioNameChanged(db: Prisma.TransactionClient, registrationId: string, eventId: string, now: Date) {
+  const config = await entrySettings(db, eventId);
+  if (!config) return;
+  const heads = await db.entryCheckpoint.findMany({ where: { registrationId }, select: { kind: true, earlyLocked: true } });
+  for (const kind of ["BASIC", "FINAL"] as const) {
+    const window = kind === "BASIC" ? config.settings.basic : config.settings.final;
+    if (!window.enabled) continue;
+    // Entry and roster grants do not cover the shared studio name.
+    if (heads.some(head => head.kind === kind && head.earlyLocked) || (window.deadline && Date.parse(window.deadline) <= now.getTime())) {
+      throw new ForbiddenError("The studio name is covered by a locked checkpoint", "stageLocked");
+    }
+    await markCheckpointChanged(db, registrationId, kind);
+  }
 }
 
 export async function currentEntryManifest(db: Prisma.TransactionClient, eventId: string, studioId: string, settings: EntrySettings): Promise<EntryManifest> {

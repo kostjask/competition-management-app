@@ -2,8 +2,8 @@
 
 Date: 2026-12-05
 
-Status: Proposed contract for P3-STUDIO-IDENTITY. Implementation and
-application cutover are pending.
+Status: Profile commands and application clients implemented for
+P3-STUDIO-IDENTITY. The relationship cutover remains pending.
 
 ## Context
 
@@ -17,7 +17,7 @@ application revision.
 
 ## Profile commands
 
-Add a positive `Studio.revision`, initialized to 1 without rewriting retained
+Migration 55 adds a positive `Studio.revision`, initialized to 1 while preserving retained
 approvals or application revisions. Include it in private studio reads and in
 event review DTOs alongside the registration revision. Keep a single route per
 operation. The target commands are:
@@ -45,7 +45,9 @@ studio revision. A successful response acknowledges `operationId`, `studioId`,
 `archived`. Retain the acknowledgement and
 digest for retries. Saving identical normalized values records the receipt at
 the current revision. Changed content under the same ID and stale new
-commands return a conflict. An archive retry may read the original receipt
+commands return a conflict. After a PostgreSQL write conflict the server retries
+the entire transaction once, with fresh authority and revision checks. An archive
+retry may read the original receipt
 through retained active membership or current global admin authority. A
 receipt grants no access to the archived profile.
 
@@ -98,9 +100,9 @@ Product contact fields have no notification authority.
 
 ## Cutover evidence
 
-Implement and validate these commands and their clients before removing the
-legacy event field. Keep the existing API contract until callers switch to
-studio revisions. Cover stale independent revisions, lost-response retries,
+Deploy migration 55 before switching the API and web application together to the
+studio revision contract. Keep the legacy event agreement until the relationship
+cutover. Cover stale independent revisions, lost-response retries,
 cross-studio and roleless authority, active locks, per-event role reconciliation,
 one organization notice per revision, archive replay and preserved history.
 Repoint the performance studio key to the stable studio ID and keep its

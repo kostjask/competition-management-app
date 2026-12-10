@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ApplicationReview, Event, Studio, StudioRegistration, UpdateStudioRegistrationInput } from "@dance/schemas";
-import { getStudio, getApplicationReview, getStudios, updateStudioApproval, updateStudioRegistration, cancelStudioRegistration, createStudio } from "../../api/studios";
+import type { ApplicationReview, Event, Studio, StudioRegistration, StudioReview, UpdateStudioRegistrationInput } from "@dance/schemas";
+import { getStudio, getApplicationReview, getStudioReview, getStudios, updateStudioApproval, updateStudioRegistration, cancelStudioRegistration, createStudio } from "../../api/studios";
 import { getEvent } from "../../api/events";
 import { toUiError, type UiError } from "../../api/error";
 import { Button, Alert, ErrorSummary } from "../../components/ui/Foundation";
@@ -17,7 +17,7 @@ import { EstimatesEditor } from "./EstimatesEditor";
 import { ApprovalStates } from "./ApprovalStates";
 import { applicationOpen, reviewOpen, statusKey, reasonKey } from "./policy";
 
-type Snapshot = { studio: Studio; row: StudioRegistration; review: ApplicationReview; event: Event };
+type Snapshot = { studio: Studio; row: StudioRegistration; review: ApplicationReview; studioReview: StudioReview; event: Event };
 type Command = { execute: () => Promise<unknown>; target: string; effect: string };
 export function ApplicationDetail({ event, row, studios, admin, priority = "ORGANIZATION", onChanged }: {
   event: Event; row: StudioRegistration; studios: readonly StudioIdentity[]; admin: boolean; priority?: "ORGANIZATION" | "EVENT"; onChanged: () => void;
@@ -45,10 +45,12 @@ export function ApplicationDetail({ event, row, studios, admin, priority = "ORGA
   const [decisionVersion, setDecisionVersion] = useState(0);
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer); }, []);
   const read = useCallback(async (): Promise<Snapshot> => {
-    const [studio, rows, review, currentEvent] = await Promise.all([getStudio(row.studioId), getStudios(event.id), getApplicationReview(event.id, row.studioId), getEvent(event.id)]);
+    const [studio, rows, review, studioReview, currentEvent] = await Promise.all([
+      getStudio(row.studioId), getStudios(event.id), getApplicationReview(event.id, row.studioId), getStudioReview(row.studioId), getEvent(event.id),
+    ]);
     const current = rows.find(value => value.studioId === studio.id && value.eventId === event.id);
     if (!current) throw new Error("Application unavailable");
-    return { studio, row: current, review, event: currentEvent };
+    return { studio, row: current, review, studioReview, event: currentEvent };
   }, [event.id, row.studioId]);
   useEffect(() => { let active = true; void read().then(value => { if (active) setSnapshot(value); }).catch((err: unknown) => { if (active) setError(toUiError(err)); }); return () => { active = false; }; }, [read]);
   const install = (value: Snapshot, replaceDecisions = false) => {
@@ -68,7 +70,11 @@ export function ApplicationDetail({ event, row, studios, admin, priority = "ORGA
   const compare = async () => { setBusy(true); setError(null); try { const value = await read(); if (!snapshot || readbackFailed) install(value); else setComparison(value); } catch (err: unknown) { setError(toUiError(err)); } finally { setBusy(false); } };
   const current = snapshot?.row ?? row; const currentEvent = snapshot?.event ?? event;
   const open = applicationOpen(currentEvent, now); const reviewAllowed = reviewOpen(currentEvent);
-  const canEditProfile = admin || (open && (current.status === "PENDING" || !!user?.permissions.some(value => value.keys.includes("studio.manage") && (value.eventId === event.id || value.eventId === null))));
+  const canCorrectProfile = current.studio.approvalStatus !== "APPROVED" && ["PENDING", "APPROVED"].includes(current.status);
+  const hasStudioPermission = !!user?.permissions.some(value => value.keys.includes("studio.manage")
+    && (value.eventId === null || (value.eventId === event.id && current.status === "APPROVED")));
+  const canEditProfile = admin || (open && (canCorrectProfile || hasStudioPermission));
+  const canEditContact = canEditProfile || (open && current.status === "PENDING");
   const approved = current.status === "APPROVED" && current.studio.approvalStatus === "APPROVED";
   const mayReapply = open && (current.status === "CANCELLED" || current.status === "REJECTED");
   const needsCorrection = current.studio.approvalStatus === "REJECTED" && current.studio.approvalReason === "INCOMPLETE_DETAILS" && canEditProfile && !mayReapply;
@@ -76,7 +82,7 @@ export function ApplicationDetail({ event, row, studios, admin, priority = "ORGA
   const organizerContact = currentEvent.organizerEmail ? `mailto:${currentEvent.organizerEmail}` : currentEvent.organizerPhone ? `tel:${currentEvent.organizerPhone}` : undefined;
   const deadline = currentEvent.registrationDeadline;
   const axes = priority === "ORGANIZATION" ? ["ORGANIZATION", "EVENT"] as const : ["EVENT", "ORGANIZATION"] as const;
-  // The shared revision advances on either save. Reset an editor when its own server values change.
+  // Keep the other decision's draft when its server values stay the same.
   const decisionKeys = {
     ORGANIZATION: JSON.stringify([decisionVersion, current.studio.approvalStatus, current.studio.approvalReason]),
     EVENT: JSON.stringify([decisionVersion, current.status, current.decisionReason, current.canEditDuringReview]),
@@ -86,10 +92,13 @@ export function ApplicationDetail({ event, row, studios, admin, priority = "ORGA
   const disabled = busy || !!command || readbackFailed;
   const savedTone = readbackFailed ? "warning" : "success";
   const studioLabel = studioDisplayLabel(current.studio, studios);
-  const decision = (axis: "ORGANIZATION" | "EVENT", body: UpdateStudioRegistrationInput) => setConfirmation({
-    target: `${t(axis === "ORGANIZATION" ? "Application.organization" : "Application.event")}: ${studioLabel} (${t(statusKey[body.status])})`, effect: t("Application.decisionEffect"),
-    execute: () => axis === "ORGANIZATION" ? updateStudioApproval(current.studioId, body) : updateStudioRegistration(event.id, current.studioId, body),
-  });
+  const decision = (axis: "ORGANIZATION" | "EVENT", body: UpdateStudioRegistrationInput) => {
+    const organization = { operationId: crypto.randomUUID(), expectedRevision: body.studioRevision, status: body.status, reason: body.reason };
+    setConfirmation({
+      target: `${t(axis === "ORGANIZATION" ? "Application.organization" : "Application.event")}: ${studioLabel} (${t(statusKey[body.status])})`, effect: t("Application.decisionEffect"),
+      execute: () => axis === "ORGANIZATION" ? updateStudioApproval(current.studioId, organization) : updateStudioRegistration(event.id, current.studioId, body),
+    });
+  };
   const checkServer = <Button variant="quiet" disabled={busy} onClick={() => { void compare(); }}>{t("Application.compare")}</Button>;
   const showRecovery = !!(error || command || comparison);
   const applicantMessage = approved ? "Application.accepted" : mayReapply ? "Application.reapplyNext" : needsCorrection ? "Application.correctNext" :
@@ -140,7 +149,7 @@ export function ApplicationDetail({ event, row, studios, admin, priority = "ORGA
         {!approved && organizerContact && <p className="ui-help">{t("Registration.contactOrganizer")}{" · "}<a href={organizerContact}>{currentEvent.organizerEmail || currentEvent.organizerPhone}</a></p>}
       </div>}
       {(admin || approved || canPrepareMusic) && <nav className="application-entry-links" aria-label={t("Roster.entries")}>
-        {(admin || approved) && <Link to={`/studios/${current.studioId}/dancers`}>{t("Roster.title")}</Link>}
+        {(admin || approved) && <Link to={`/events/${event.id}/studios/${current.studioId}/dancers`}>{t("Roster.title")}</Link>}
         {admin && <Link to={entries}>{t("Roster.entries")}</Link>}
         {canPrepareMusic && <Link to={music}>{t("Music.prepare")}</Link>}
         {(admin || approved) && <Link to={`${entries}?entry=review`}>{t("Entry.review")}</Link>}
@@ -148,10 +157,11 @@ export function ApplicationDetail({ event, row, studios, admin, priority = "ORGA
       <EstimatesEditor key={`estimates-${snapshot.row.revision}-${editorVersion}`} event={currentEvent} row={current} history={snapshot.review.estimates} admin={admin}
         disabled={disabled} editable={["PENDING", "APPROVED"].includes(current.status) && (admin ? reviewAllowed : open)}
         save={value => { void execute({ target: t("Application.saveEstimates"), effect: "", execute: value }); }} />
-      <StudioEditor key={`${snapshot.row.revision}-${editorVersion}`} studio={snapshot.studio} revision={snapshot.row.revision} disabled={disabled} editable={canEditProfile}
+      <StudioEditor key={`${snapshot.studio.revision}-${editorVersion}`} studio={snapshot.studio} disabled={disabled} editable={canEditProfile} contactEditable={canEditContact}
         save={value => { void execute({ target: t("Flow.save"), effect: "", execute: value }); }} />
-      <ApplicationHistory value={snapshot.review} admin={admin} eventId={event.id} studioId={current.studioId}
-        onChanged={review => setSnapshot(value => value ? { ...value, review } : value)} />
+      <ApplicationHistory value={snapshot.review} studioReview={snapshot.studioReview} admin={admin} eventId={event.id} studioId={current.studioId}
+        onApplicationChanged={review => setSnapshot(value => value ? { ...value, review } : value)}
+        onStudioChanged={studioReview => setSnapshot(value => value ? { ...value, studioReview } : value)} />
       <div className="application-actions">
         {!showRecovery && checkServer}
         {!admin && current.status === "PENDING" && reviewAllowed && <Button variant="quiet" disabled={disabled} onClick={() => setConfirmation({ target: `${t("Application.cancel")}: ${studioLabel}`, effect: t("Application.cancelEffect"), execute: () => cancelStudioRegistration(event.id, current.studioId, current.revision) })}>{t("Application.cancel")}</Button>}

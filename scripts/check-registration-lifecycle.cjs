@@ -8,9 +8,13 @@ module.exports = async function checkRegistrationLifecycle({ client, baseUrl, ad
   const token = await login(baseUrl, owner.email);
   const outsider = await login(baseUrl, 'judge@test.com');
   const request = async (path, auth = token, method = 'GET', body) => {
-    if (method === 'PATCH' && /\/studios\/[^/]+\/approval$/.test(path) && body.revision === undefined) {
+    if (method === 'PATCH' && /^\/studios\/[^/]+(?:\/approval)?$/.test(path)) {
       const studio = await client.studio.findUniqueOrThrow({ where: { id: path.split('/')[2] } });
-      body = { ...body, revision: (await client.studioEventRegistration.findUniqueOrThrow({ where: { studioId_eventId: { studioId: studio.id, eventId: studio.eventId } } })).revision };
+      body = { operationId: randomUUID(), expectedRevision: studio.revision, ...body };
+    }
+    if (method === 'PATCH' && /^\/events\/[^/]+\/studio-registrations\/[^/]+$/.test(path)) {
+      const studio = await client.studio.findUniqueOrThrow({ where: { id: path.split('/')[4] } });
+      body = { studioRevision: studio.revision, ...body };
     }
     if (method === 'PATCH' && /^\/events\/[^/]+$/.test(path)) body = { expectedRevision: (await client.event.findUniqueOrThrow({ where: { id: path.split('/')[2] } })).revision, ...body };
     const response = await fetch(baseUrl + '/api/v1' + path, { method, headers: { Authorization: 'Bearer ' + auth, 'Content-Type': 'application/json' },
@@ -37,7 +41,7 @@ module.exports = async function checkRegistrationLifecycle({ client, baseUrl, ad
   assert.equal((await request(item + '?revision=1', outsider, 'DELETE')).status, 403);
   assert.equal((await request(item, token, 'PATCH', { status: 'APPROVED', revision: 1 })).status, 403);
   assert.equal((await request('/studios/' + id, token, 'PATCH', { directorName: 'Corrected' })).status, 200, 'Roleless pending owner can correct profile');
-  assert.equal((await request(item, adminToken, 'PATCH', { status: 'APPROVED', revision: initial.body.revision })).status, 409, 'Profile correction invalidates a stale review');
+  assert.equal((await request(item, adminToken, 'PATCH', { status: 'APPROVED', revision: initial.body.revision, studioRevision: initial.body.studio.revision })).status, 409, 'Profile correction invalidates a stale review');
   const operation = { ...application, name: 'Concurrent operation studio', operationId: randomUUID() };
   const operationRace = await Promise.all([request(root, token, 'POST', operation), request(root, token, 'POST', operation)]);
   assert.ok(operationRace.some(r => r.status === 201)); assert.ok(operationRace.every(r => [201,409].includes(r.status)));
@@ -62,7 +66,7 @@ module.exports = async function checkRegistrationLifecycle({ client, baseUrl, ad
     registrations: { create: { eventId: event.id, status: 'APPROVED' } } } });
   assert.equal((await decision('REJECTED', { reason: 'CAPACITY' })).status, 200);
   assert.equal(await activeRoles(), 1, 'Other qualifying studio retains shared event access');
-  assert.equal((await request('/studios/' + sibling.id + '/approval', adminToken, 'PATCH', { status: 'REJECTED' })).status, 200);
+  assert.equal((await request('/studios/' + sibling.id + '/approval', adminToken, 'PATCH', { status: 'REJECTED', reason: 'CAPACITY' })).status, 200);
   assert.equal(await activeRoles(), 0);
   const rejected = await current(); assert.equal(rejected.decisionReason, 'CAPACITY'); assert.equal(rejected.nextActor, 'APPLICANT');
   const reapply = { studioId: id, revision: rejected.revision };
@@ -100,7 +104,7 @@ module.exports = async function checkRegistrationLifecycle({ client, baseUrl, ad
   await client.studioRepresentative.update({ where: { id: members[0].id }, data: { active: true } });
   // Fail after the state write, proving audit and transition are atomic.
   await client.$executeRawUnsafe(`CREATE FUNCTION reject_registration_audit() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'Synthetic audit rollback'; END $$`);
-  await client.$executeRawUnsafe(`CREATE TRIGGER reject_registration_audit BEFORE INSERT ON "AuditLog" FOR EACH ROW WHEN (NEW.action IN ('REGISTRATION_REAPPLIED','REGISTRATION_CANCELLED','REGISTRATION_CREATED','REGISTRATION_CORRECTED','REGISTRATION_APPROVAL_CHANGED','EVENT_UPDATED')) EXECUTE FUNCTION reject_registration_audit()`);
+  await client.$executeRawUnsafe(`CREATE TRIGGER reject_registration_audit BEFORE INSERT ON "AuditLog" FOR EACH ROW WHEN (NEW.action IN ('REGISTRATION_REAPPLIED','REGISTRATION_CANCELLED','REGISTRATION_CREATED','STUDIO_PROFILE_UPDATED','REGISTRATION_APPROVAL_CHANGED','EVENT_UPDATED')) EXECUTE FUNCTION reject_registration_audit()`);
   const before = await client.studioEventRegistration.findUniqueOrThrow({ where: { id: initial.body.id } });
   try {
     assert.equal((await request(root, token, 'POST', { studioId: id, revision: before.revision })).status, 500);

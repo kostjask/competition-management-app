@@ -15,7 +15,7 @@ import { eventStudioRegistrationWhere } from "../services/eventStudioRegistratio
 const registrationSelect = {
   id: true, studioId: true, eventId: true, status: true, revision: true, decisionReason: true,
   canEditDuringReview: true, createdAt: true, updatedAt: true,
-  studio: { select: { id: true, name: true, approvalStatus: true, approvalReason: true, country: true, city: true } },
+  studio: { select: { id: true, revision: true, name: true, approvalStatus: true, approvalReason: true, country: true, city: true } },
 } satisfies Prisma.StudioEventRegistrationSelect;
 type RegistrationRecord = Prisma.StudioEventRegistrationGetPayload<{ select: typeof registrationSelect }>;
 function serialize(row: RegistrationRecord) {
@@ -24,7 +24,7 @@ function serialize(row: RegistrationRecord) {
     nextActor: row.status === "LOCKED" ? "NONE" : ["CANCELLED", "REJECTED"].includes(row.status) || row.studio.approvalStatus === "REJECTED" ? "APPLICANT" : row.status === "PENDING" || row.studio.approvalStatus === "PENDING" ? "ORGANIZER" : "APPLICANT",
     status: row.status, revision: row.revision, decisionReason: row.decisionReason,
     canEditDuringReview: row.canEditDuringReview, studio: {
-      id: row.studio.id, name: row.studio.name, approvalStatus: row.studio.approvalStatus,
+      id: row.studio.id, revision: row.studio.revision, name: row.studio.name, approvalStatus: row.studio.approvalStatus,
       approvalReason: row.studio.approvalReason, country: row.studio.country, city: row.studio.city,
     },
     createdAt: row.createdAt.toISOString(), updatedAt: row.updatedAt.toISOString() });
@@ -35,7 +35,7 @@ export class StudioRegistrationsController extends BaseController {
     if (!this.isAdmin(req)) throw new ForbiddenError();
     const { eventId, studioId, notificationId } = StudioRegistrationParamsSchema.extend({ notificationId: IdSchema }).parse(req.params);
     z.strictObject({}).parse(req.body ?? {});
-    await registrationTransaction(this.prisma, tx => retryReviewNotice(tx, eventId, studioId, notificationId));
+    await registrationTransaction(this.prisma, tx => retryReviewNotice(tx, { eventId, studioId }, notificationId));
     res.status(204).send();
   }
 
@@ -125,6 +125,7 @@ export class StudioRegistrationsController extends BaseController {
     const body = UpdateStudioRegistrationBodySchema.parse(req.body);
     const result = await registrationTransaction(this.prisma, async tx => {
       const current = await this.ownedRegistration(req, tx, studioId, eventId);
+      if (body.studioRevision !== current.studio.revision) throw new ConflictError("Reload the reviewed studio", undefined, "concurrentChange");
       const reason = body.status === "REJECTED" ? body.reason ?? "CONTACT_ORGANIZER" : null;
       const canEdit = body.canEditDuringReview ?? current.canEditDuringReview;
       if (current.status === body.status && current.decisionReason === reason && current.canEditDuringReview === canEdit
@@ -137,7 +138,7 @@ export class StudioRegistrationsController extends BaseController {
       await reconcileRepresentativeAccess(tx, eventId, current.studio.representatives.map(r => r.userId), this.getUserId(req));
       await appendAudit(tx, { action: "REGISTRATION_APPROVAL_CHANGED", actor: { kind: "USER", userId: this.getUserId(req) },
         targetType: "REGISTRATION", targetId: current.id, eventId, studioId, metadata: { fromStatus: current.status, toStatus: body.status, revision: updated.revision, reasonCode: reason, reviewAllowed: canEdit } });
-      await queueReviewNotice(tx, updated, "EVENT");
+      await queueReviewNotice(tx, { registrationId: updated.id, studioId, revision: updated.revision });
       return serialize(updated);
     });
     res.json(result);

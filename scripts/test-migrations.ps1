@@ -96,6 +96,8 @@ try {
     $expectedSql += "`n" + (($accountPreferencesSql -split '-- SQL-only guards')[1])
     $studioArchiveSql = Get-Content -Raw apps/api/prisma/migrations/20261203010000_studio_archive_audit/migration.sql
     $expectedSql += "`n" + (($studioArchiveSql -split '-- SQL-only guards')[1] -replace '(?m)^COMMIT;\r?$', '')
+    $studioProfileSql = Get-Content -Raw apps/api/prisma/migrations/20261210000000_versioned_studio_profile/migration.sql
+    $expectedSql += "`n" + (($studioProfileSql -split '-- SQL-only guards')[1] -replace '(?m)^COMMIT;\r?$', '')
     $sql = "CREATE SCHEMA $expectedSchema; SET search_path TO $expectedSchema;`n$expectedSql`n"
     $migrations = Get-ChildItem apps/api/prisma/migrations -Directory | Sort-Object Name
     foreach ($testSchema in @($freshSchema, $upgradeSchema)) {
@@ -144,6 +146,12 @@ INSERT INTO "StudioEventRegistration" (id, "studioId", "eventId", status, "canEd
 VALUES ('legacy-other-only', 'legacy-ambiguous', 'APPROVED', 'APPROVED', true, '2026-01-02');
 CREATE TEMP TABLE studio_identity_before AS SELECT id, to_jsonb(s) AS record FROM "Studio" s;
 CREATE TEMP TABLE studio_registration_before AS SELECT id, to_jsonb(r) AS record FROM "StudioEventRegistration" r;
+'@
+            }
+            if ($testSchema -eq $upgradeSchema -and $migration.Name -eq '20261210000000_versioned_studio_profile') {
+                $sql += @'
+INSERT INTO "ReviewNotice" (id, "registrationId", revision, axis, mode, "createdAt")
+VALUES ('legacy-org-notice', 'registration', 4, 'ORGANIZATION', 'SIMULATED', '2026-01-03');
 '@
             }
             # Separate transactions permit use of enum values added by earlier migrations.
@@ -295,7 +303,8 @@ END `$`$;
             'studios_with_registrations_for_other_events|2', 'registrations_for_other_events|4',
             'other_registrations_with_review_allowance|1', 'performance_owner_mismatches|0',
             'participant_studio_mismatches|0', 'studio_invitation_scope_mismatches|0',
-            'studio_invitations_missing_registration|0')) {
+            'studio_scoped_invitations|2', 'studio_invitations_with_exact_registration|1',
+            'studio_invitations_missing_registration|1')) {
         if ($findings -notcontains $expected) { throw "Studio identity preflight did not report $expected" }
     }
     Write-Output 'PASS: fresh migration history, existing-data upgrade, status/default preservation, partial uniqueness and schema parity.'

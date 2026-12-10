@@ -63,8 +63,8 @@ and each event registration keeps its own decision and revision.
 A shared profile command needs an organization-level revision and an audit
 subject identified by studio ID. Reconcile all affected event roles in the same
 transaction when the organization loses approval or is archived.
-[ADR-036](036-versioned-studio-profile.md) proposes the command, notification
-ownership, and cutover checks.
+[ADR-036](036-versioned-studio-profile.md) records the implemented commands,
+notification ownership and remaining cutover checks.
 
 ## Schema and access migration
 

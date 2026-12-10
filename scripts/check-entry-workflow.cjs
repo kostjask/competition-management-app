@@ -83,7 +83,7 @@ module.exports = async function checkEntryWorkflow({ client, baseUrl, adminToken
   const pinned = await client.performanceRevision.findUniqueOrThrow({ where: { performanceId_revision: { performanceId: id, revision: final.body.manifest.entries[0].revision } } });
   assert.deepEqual(pinned.snapshot, final.body.manifest.entries[0].snapshot);
   assert.equal((await patch({ durationSec: 200 })).status, 403);
-  assert.equal((await request(`/studios/${studio.id}/dancers/${studio.dancers[0].id}`, ownerToken, 'PATCH', { operationId: randomUUID(), expectedRevision: 1, firstName: 'Blocked' })).status, 403);
+  assert.equal((await request(`${prefix}/studios/${studio.id}/dancers/${studio.dancers[0].id}`, ownerToken, 'PATCH', { operationId: randomUUID(), expectedRevision: 1, firstName: 'Blocked' })).status, 403);
   await assert.rejects(client.entryReceipt.update({ where: { id: final.body.id }, data: { reason: 'Rewrite' } }));
   await assert.rejects(client.entryReceipt.delete({ where: { id: final.body.id } }));
   const storedReceipt = await client.entryReceipt.findUniqueOrThrow({ where: { id: final.body.id } });
@@ -170,13 +170,19 @@ module.exports = async function checkEntryWorkflow({ client, baseUrl, adminToken
   const peerHead = await client.entryCheckpoint.create({ data: { registrationId: peer.id, kind: 'FINAL', earlyLocked: true, status: 'ACCEPTED' } });
   assert.equal((await command('FINAL', 'REOPEN', adminToken, { reason: 'Edit shared roster in the requested event', grant: { fields: ['roster', 'participants'], performanceIds: null, until } })).status, 200);
   const context = prefix + '/studios/' + studio.id + '/entry-context';
-  const roster = '/studios/' + studio.id + '/dancers';
+  const roster = prefix + '/studios/' + studio.id + '/dancers';
+  const peerRoster = peerPrefix + '/studios/' + studio.id + '/dancers';
   const dancer = studio.dancers[0]; // This dancer appears in no active performance.
   const rosterEdit = { operationId: randomUUID(), expectedRevision: dancer.revision, firstName: 'Shared correction' };
   const edit = (body = rosterEdit, token = ownerToken) => request(roster + '/' + dancer.id, token, 'PATCH', body);
   const rosterWritable = async () => (await request(context, ownerToken)).body.writableFields.includes('roster');
   const head = (id) => client.entryCheckpoint.findUniqueOrThrow({ where: { id } });
   assert.equal((await request(peerPrefix + '/studios/' + studio.id + '/entry-context')).status, 404);
+  for (const token of [ownerToken, adminToken]) {
+    assert.equal((await request(peerRoster, token)).status, 404);
+    assert.equal((await request(peerRoster + '/' + dancer.id, token, 'PATCH', rosterEdit)).status, 404);
+  }
+  assert.equal(await client.dancerOperation.count({ where: { operationId: rosterEdit.operationId } }), 0);
   assert.equal((await edit()).status, 403);
   assert.equal(await rosterWritable(), false);
   assert.equal((await edit(rosterEdit, adminToken)).status, 403);

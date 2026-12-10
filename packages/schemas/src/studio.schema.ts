@@ -10,22 +10,32 @@ export const CreateStudioBodySchema = z.strictObject({
   directorPhone: text.optional(), invoiceDetails: invoice.optional(),
   representativeName: text.optional(), representativeEmail: EmailSchema.optional(),
 });
-export const UpdateStudioBodySchema = z.strictObject({
-  expectedRevision: z.int().positive().optional(),
+export const StudioCommandSchema = z.strictObject({ operationId: z.uuid().toLowerCase(), expectedRevision: z.int().positive() });
+const StudioProfileFieldsSchema = z.strictObject({
   name: text.optional(), country: text.nullable().optional(), city: text.nullable().optional(),
   directorName: text.nullable().optional(), directorPhone: text.nullable().optional(),
   invoiceDetails: invoice.nullable().optional(),
-}).refine((body) => Object.entries(body).some(([key, value]) => key !== "expectedRevision" && value !== undefined), { message: "At least one studio field is required", params: { reason: "nonemptyPatch" } });
+});
+export const StudioProfileFieldSchema = StudioProfileFieldsSchema.keyof();
+export const UpdateStudioBodySchema = StudioCommandSchema.extend(StudioProfileFieldsSchema.shape)
+  .refine(({ operationId: _operationId, expectedRevision: _expectedRevision, ...fields }) => Object.values(fields).some(value => value !== undefined),
+    { message: "At least one studio field is required", params: { reason: "nonemptyPatch" } });
 export const UpdateRegistrationBodySchema = z.object({
   revision: z.int().positive(),
+  studioRevision: z.int().positive(),
   reason: z.enum(["CONTACT_ORGANIZER", "INCOMPLETE_DETAILS", "INELIGIBLE", "CAPACITY"]).nullable().optional(),
   status: z.enum(["PENDING", "APPROVED", "REJECTED"]), canEditDuringReview: z.boolean().optional(),
 });
 export const StudioApprovalStatusSchema = z.enum(["PENDING", "APPROVED", "REJECTED"]);
 export const ReviewReasonSchema = z.enum(["CONTACT_ORGANIZER", "INCOMPLETE_DETAILS", "INELIGIBLE", "CAPACITY"]);
-export const UpdateStudioApprovalBodySchema = z.strictObject({ status: StudioApprovalStatusSchema, revision: z.int().positive(), reason: ReviewReasonSchema.nullable().optional() });
-export const UpdateRepresentativeBodySchema = z.strictObject({ name: text.optional(), email: EmailSchema.optional(), expectedRevision: z.int().positive().optional() })
-  .refine((body) => Object.entries(body).some(([key, value]) => key !== "expectedRevision" && value !== undefined), { message: "At least one representative field is required", params: { reason: "nonemptyPatch" } });
+export const UpdateStudioApprovalBodySchema = StudioCommandSchema.extend({ status: StudioApprovalStatusSchema, reason: ReviewReasonSchema.nullable().optional() })
+  .refine(body => body.status !== "REJECTED" || !!body.reason, { path: ["reason"], message: "A rejection reason is required" });
+export const StudioCommandReceiptSchema = z.strictObject({
+  operationId: z.uuid(), studioId: IdSchema, action: z.enum(["UPDATE_PROFILE", "SET_APPROVAL", "ARCHIVE"]),
+  revision: z.int().positive(), archived: z.boolean(),
+});
+export const UpdateRepresentativeBodySchema = z.strictObject({ name: text.optional(), email: EmailSchema.optional() })
+  .refine(body => Object.values(body).some(value => value !== undefined), { message: "At least one representative field is required", params: { reason: "nonemptyPatch" } });
 export const StudioRepresentativeSchema = z.strictObject({
   id: IdSchema, studioId: IdSchema, userId: IdSchema, name: z.string(), email: z.string(),
   active: z.boolean(), createdAt: z.iso.datetime(),
@@ -37,7 +47,7 @@ export const StudioEventMembershipSchema = z.strictObject({
   canEditDuringReview: z.boolean(), createdAt: z.iso.datetime(), updatedAt: z.iso.datetime(),
 });
 export const StudioSchema = z.strictObject({
-  id: IdSchema, eventId: IdSchema, name: z.string(), approvalStatus: StudioApprovalStatusSchema,
+  id: IdSchema, eventId: IdSchema, revision: z.int().positive(), name: z.string(), approvalStatus: StudioApprovalStatusSchema,
   approvalReason: ReviewReasonSchema.nullable().default(null),
   country: z.string().nullable(), city: z.string().nullable(), directorName: z.string().nullable(),
   directorPhone: z.string().nullable(), invoiceDetails: z.json().nullable(), logoUrl: z.string().nullable(),

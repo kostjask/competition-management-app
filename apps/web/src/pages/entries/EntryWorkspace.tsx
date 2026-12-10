@@ -75,7 +75,7 @@ function Workspace({ eventId, studioId, performanceId, creating }: { eventId: st
       {index && <nav className="studio-task-nav" aria-label={t("Roster.entries")}>
         <Link className="ui-button ui-button-quiet" aria-current={!review ? "page" : undefined} to={base + listSearch}>{t("Roster.entries")}</Link>
         <Link className="ui-button ui-button-quiet" aria-current={review ? "page" : undefined} to={`${base}?entry=review`}>{t("Entry.review")}</Link>
-        <Link className="ui-button ui-button-quiet" to={`/studios/${studioId}/dancers`}>{t("Roster.title")}</Link>
+        <Link className="ui-button ui-button-quiet" to={`/events/${eventId}/studios/${studioId}/dancers`}>{t("Roster.title")}</Link>
         <Link className="ui-button ui-button-quiet" to={`/events/${eventId}/studios/${studioId}/music?${musicSearch}`}>{t("Music.title")}</Link>
       </nav>}
       {!review && <p className="ui-help">{t("Roster.ageDate")} · <time dateTime={value.context.ageDate}>{formatCalendarDate(value.context.ageDate, locale)}</time> ({value.context.timeZone})</p>}

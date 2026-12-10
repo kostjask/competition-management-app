@@ -108,7 +108,7 @@ export function AppRoutes() {
               <Route path="/events/:id/edit" element={<RequireRole role="admin"><EventEdit /></RequireRole>} />
               <Route path="/applications" element={<RequireAuth><LazyWrapper><ApplicationsPage /></LazyWrapper></RequireAuth>} />
               <Route path="/events/:eventId/studios/:studioId/music" element={<RequireAuth><LazyWrapper><MusicPage /></LazyWrapper></RequireAuth>} />
-              <Route path="/studios/:studioId/dancers" element={<RequireAuth><LazyWrapper><DancerRoster /></LazyWrapper></RequireAuth>} />
+              <Route path="/events/:eventId/studios/:studioId/dancers" element={<RequireAuth><LazyWrapper><DancerRoster /></LazyWrapper></RequireAuth>} />
               <Route path="/events/:eventId/studios/:studioId/performances" element={<RequireAuth><LazyWrapper><EntryWorkspace /></LazyWrapper></RequireAuth>} />
               <Route path="/events/:eventId/studios/:studioId/performances/new" element={<RequireAuth><LazyWrapper><EntryWorkspace creating /></LazyWrapper></RequireAuth>} />
               <Route path="/events/:eventId/studios/:studioId/performances/:performanceId/edit" element={<RequireAuth><LazyWrapper><EntryWorkspace /></LazyWrapper></RequireAuth>} />

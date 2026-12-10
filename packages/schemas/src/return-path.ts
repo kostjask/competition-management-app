@@ -5,7 +5,7 @@ const WorkspaceReturnPathSchema = z.string().max(240).refine(value =>
 "Unsupported return destination");
 
 const CmsReturnPathSchema = z.string().max(240).regex(/^\/content\/(?:studio|festivals|editions\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/);
-const EntryReturnPathSchema = z.string().max(240).regex(/^\/(?:studios\/[A-Za-z0-9_-]+\/dancers|events\/[A-Za-z0-9_-]+\/studios\/[A-Za-z0-9_-]+\/performances(?:\/new|\/[A-Za-z0-9_-]+\/edit)?(?:\?entry=review(?:&checkpoint=(?:BASIC|FINAL))?)?)$/);
+const EntryReturnPathSchema = z.string().max(240).regex(/^\/events\/[A-Za-z0-9_-]+\/studios\/[A-Za-z0-9_-]+\/(?:dancers|performances(?:\/new|\/[A-Za-z0-9_-]+\/edit)?(?:\?entry=review(?:&checkpoint=(?:BASIC|FINAL))?)?)$/);
 const MusicReturnPathSchema = z.string().max(240).regex(/^\/events\/[A-Za-z0-9_-]+\/studios\/[A-Za-z0-9_-]+\/music(?:\?(?:performance=[A-Za-z0-9_-]+(?:&track=[0-9a-f-]{36})?|track=[0-9a-f-]{36}(?:&performance=[A-Za-z0-9_-]+)?))?$/);
 const ScheduleReturnPathSchema = z.string().max(240).regex(/^\/admin\/events\/[A-Za-z0-9_-]+\/schedule(?:\?(?:stage=[0-9a-f-]{36}(?:&session=[0-9a-f-]{36})?|session=[0-9a-f-]{36}))?$/);
 const ScoringReturnPathSchema = z.string().max(240).regex(/^\/admin\/events\/[A-Za-z0-9_-]+\/scoring$/);

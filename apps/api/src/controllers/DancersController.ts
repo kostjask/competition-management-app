@@ -3,7 +3,7 @@ import type { Request, Response } from "express";
 import type { Prisma } from "@prisma/client";
 import {
   CreateDancerBodySchema, UpdateDancerBodySchema, DancerSchema,
-  DancerCollectionParamsSchema, DancerItemParamsSchema, DancerArchiveBodySchema, type Dancer,
+  DancerCollectionParamsSchema, DancerItemParamsSchema, DancerArchiveBodySchema, type Dancer, type DancerScope,
 } from "@dance/schemas";
 import { BaseController } from "./BaseController";
 import { ConflictError, ForbiddenError, InternalServerError, NotFoundError } from "../errors";
@@ -27,52 +27,45 @@ function serialize(dancer: DancerRecord) {
 }
 
 export class DancersController extends BaseController {
-  private async requireAccess(req: Request, db: Prisma.TransactionClient, studioId: string) {
-    const userId = this.getUserId(req);
-    const studio = await db.studio.findFirst({
-      where: { id: studioId, deletedAt: null },
-      select: { eventId: true },
-    });
-    if (!studio) throw new NotFoundError("Studio", studioId);
-    if (this.isAdmin(req)) return studio.eventId;
-    const permissions = req.auth?.permissionsByEvent;
-    const permitted = permissions?.get(studio.eventId)?.has("dancer.manage") ||
-      permissions?.get(null)?.has("dancer.manage");
-    const registration = permitted ? await findEventStudioRegistration(db, studio.eventId, studioId, userId) : null;
-    if (registration?.status !== "APPROVED" || registration.studio.representatives.length === 0 || registration.studio.approvalStatus !== "APPROVED") {
+  private async requireAccess(req: Request, db: Prisma.TransactionClient, { eventId, studioId }: DancerScope) {
+    const registration = await findEventStudioRegistration(db, eventId, studioId, this.getUserId(req));
+    if (!registration) throw new NotFoundError("Registration");
+    if (this.isAdmin(req)) return;
+    const permitted = this.hasPermission(req, "dancer.manage", eventId) || this.hasPermission(req, "dancer.manage", null);
+    if (!permitted || registration.status !== "APPROVED" || registration.studio.representatives.length === 0 || registration.studio.approvalStatus !== "APPROVED") {
       throw new ForbiddenError("Access to studio dancers denied", "ownershipRequired");
     }
-    return registration.eventId;
   }
 
   async list(req: Request, res: Response): Promise<void> {
-    const { studioId } = DancerCollectionParamsSchema.parse(req.params);
-    await this.requireAccess(req, this.prisma, studioId);
+    const scope = DancerCollectionParamsSchema.parse(req.params);
+    await this.requireAccess(req, this.prisma, scope);
     const dancers = await this.prisma.dancer.findMany({
-      where: { studioId, deletedAt: null }, select: dancerSelect,
+      where: { studioId: scope.studioId, deletedAt: null }, select: dancerSelect,
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }, { id: "asc" }],
     });
     res.json(dancers.map(serialize));
   }
 
   async getById(req: Request, res: Response): Promise<void> {
-    const { studioId, dancerId } = DancerItemParamsSchema.parse(req.params);
-    await this.requireAccess(req, this.prisma, studioId);
+    const scope = DancerItemParamsSchema.parse(req.params);
+    await this.requireAccess(req, this.prisma, scope);
     const dancer = await this.prisma.dancer.findFirst({
-      where: { id: dancerId, studioId, deletedAt: null }, select: dancerSelect,
+      where: { id: scope.dancerId, studioId: scope.studioId, deletedAt: null }, select: dancerSelect,
     });
-    if (!dancer) throw new NotFoundError("Dancer", dancerId);
+    if (!dancer) throw new NotFoundError("Dancer", scope.dancerId);
     res.json(serialize(dancer));
   }
 
 
-  private async mutate(req: Request, studioId: string, dancerId: string | null,
+  private async mutate(req: Request, scope: DancerScope, dancerId: string | null,
     action: "CREATE" | "UPDATE" | "ARCHIVE", body: { operationId: string; expectedRevision?: number },
     work: (tx: Prisma.TransactionClient) => Promise<DancerRecord>): Promise<Dancer> {
     const actorId = this.getUserId(req);
+    const { eventId, studioId } = scope;
     const digest = createHash("sha256").update(JSON.stringify({ studioId, dancerId, action, body })).digest("hex");
     return entryTransaction(this.prisma, async tx => {
-      const eventId = await this.requireAccess(req, tx, studioId);
+      await this.requireAccess(req, tx, scope);
       const previous = await tx.dancerOperation.findUnique({ where: { operationId: body.operationId } });
       if (previous) {
         if (previous.actorId !== actorId || previous.studioId !== studioId || previous.action !== action || previous.digest !== digest) {
@@ -98,18 +91,19 @@ export class DancersController extends BaseController {
   }
 
   async create(req: Request, res: Response): Promise<void> {
-    const { studioId } = DancerCollectionParamsSchema.parse(req.params);
+    const scope = DancerCollectionParamsSchema.parse(req.params);
     const body = CreateDancerBodySchema.parse(req.body);
-    const result = await this.mutate(req, studioId, null, "CREATE", body, tx => tx.dancer.create({
-      data: { studioId, firstName: body.firstName, lastName: body.lastName, birthDate: new Date(body.birthDate + "T00:00:00.000Z") }, select: dancerSelect,
+    const result = await this.mutate(req, scope, null, "CREATE", body, tx => tx.dancer.create({
+      data: { studioId: scope.studioId, firstName: body.firstName, lastName: body.lastName, birthDate: new Date(body.birthDate + "T00:00:00.000Z") }, select: dancerSelect,
     }));
     res.status(201).json(result);
   }
 
   async update(req: Request, res: Response): Promise<void> {
-    const { studioId, dancerId } = DancerItemParamsSchema.parse(req.params);
+    const scope = DancerItemParamsSchema.parse(req.params);
+    const { studioId, dancerId } = scope;
     const body = UpdateDancerBodySchema.parse(req.body);
-    const result = await this.mutate(req, studioId, dancerId, "UPDATE", body, tx => tx.dancer.update({
+    const result = await this.mutate(req, scope, dancerId, "UPDATE", body, tx => tx.dancer.update({
       where: { id: dancerId, studioId, deletedAt: null, revision: body.expectedRevision },
       data: { revision: { increment: 1 }, ...(body.firstName !== undefined && { firstName: body.firstName }),
         ...(body.lastName !== undefined && { lastName: body.lastName }),
@@ -119,9 +113,10 @@ export class DancersController extends BaseController {
   }
 
   async delete(req: Request, res: Response): Promise<void> {
-    const { studioId, dancerId } = DancerItemParamsSchema.parse(req.params);
+    const scope = DancerItemParamsSchema.parse(req.params);
+    const { studioId, dancerId } = scope;
     const body = DancerArchiveBodySchema.parse(req.body);
-    await this.mutate(req, studioId, dancerId, "ARCHIVE", body, tx => tx.dancer.update({
+    await this.mutate(req, scope, dancerId, "ARCHIVE", body, tx => tx.dancer.update({
       where: { id: dancerId, studioId, deletedAt: null, revision: body.expectedRevision },
       data: { revision: { increment: 1 }, deletedAt: new Date(), deletedBy: this.getUserId(req) }, select: dancerSelect,
     }));

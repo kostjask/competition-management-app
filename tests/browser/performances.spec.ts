@@ -12,7 +12,7 @@ async function fixture(page: Page, locale: Locale = "en", width = 390, otherStud
     loseCreateResponse: false, rejectCreate: false, noDraftOwner: false, mixedHistory: false, createHold: Promise.resolve(), creates: [] as unknown[], drafts: [] as Performance[] };
   const user = (): UserProfile => ({ id: "organizer", name: "Synthetic organizer", email: "organizer@example.invalid", isAdmin: state.admin, roles: [], permissions: [], preferredLocale: null, createdAt: instant });
   const event = EventSchema.parse({ id: "e", name: "Synthetic competition", startsAt: instant, endsAt: instant, createdAt: instant, stage: "REGISTRATION_OPEN", timeZone: "Europe/Tallinn", registrationDeadline: null, organizerEmail: null, organizerPhone: null, venue: null, country: null, city: null, description: null, unclassifiedDescription: null, revision: 1, maxStudios: null, maxPerformances: null, imageUrl: null });
-  const registration = (id: string, name: string) => StudioRegistrationSchema.parse({ id: `r-${id}`, eventId: "e", studioId: id, status: "APPROVED", revision: 1, decisionReason: null, nextActor: "NONE", canEditDuringReview: false, createdAt: instant, updatedAt: instant, studio: { id, name, approvalStatus: "APPROVED", country: null, city: null } });
+  const registration = (id: string, name: string) => StudioRegistrationSchema.parse({ id: `r-${id}`, eventId: "e", studioId: id, status: "APPROVED", revision: 1, decisionReason: null, nextActor: "NONE", canEditDuringReview: false, createdAt: instant, updatedAt: instant, studio: { id, revision: 1, name, approvalStatus: "APPROVED", country: null, city: null } });
   const studios = [registration("s", "Synthetic studio"), registration("empty", otherStudioName)];
   const performance = PerformanceSchema.parse({ revision: 1, id: "p", eventId: "e", studioId: "s", registrationId: "r-s", title: "Synthetic performance <script>literal</script>", durationSec: 60, orderOnStage: 1, categoryId: "c", ageGroupId: "a", formatId: "f", participants: [] });
   const history = PerformanceHistorySchema.parse([{ revision: 1, origin: "LEGACY_BASELINE", actorKind: "MIGRATION", capturedAt: instant,
@@ -438,7 +438,7 @@ test('organizer details editor reconciles a lost save without duplicating the re
   const dancer = { revision: 1, id: 'd', studioId: 's', firstName: 'Synthetic', lastName: 'Dancer', birthDate: '2020-01-01', photoUrl: null };
   let performance = PerformanceSchema.parse({ revision: 1, id: 'p', eventId: 'e', studioId: 's', registrationId: 'r-s', title: 'Synthetic performance', durationSec: 60, orderOnStage: 1, categoryId: 'c', ageGroupId: 'a', formatId: 'f', participants: [] });
   let writes = 0; let loseResponse = true;
-  await page.route('**/api/v1/studios/s/dancers', route => route.fulfill({ json: [dancer] }));
+  await page.route('**/api/v1/events/e/studios/s/dancers', route => route.fulfill({ json: [dancer] }));
   await page.route('**/api/v1/events/e/performances/p', async route => {
     if (route.request().method() === 'PATCH') {
       const { expectedRevision, dancerIds, ...fields } = UpdatePerformanceBodySchema.parse(route.request().postDataJSON());

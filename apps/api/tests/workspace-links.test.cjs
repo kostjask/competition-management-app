@@ -14,7 +14,7 @@ const { renderEmail } = require('../dist/services/emailTemplates');
 const { createPublicApp } = require('../dist/publicApp');
 
 test('canonical returns migrate exactly once, retain scoped studio filters and reject redirect tricks', () => {
-  for (const path of ['/events/e/register','/events/e/studio?studio=s','/admin/events/e/performances?studio=s','/content/studio','/studios/s/dancers','/events/e/studios/s/performances/p/edit','/events/e/studios/s/music','/events/e/studios/s/music?performance=p&track=00000000-0000-4000-8000-000000000001','/judge/events/e/score']) {
+  for (const path of ['/events/e/register','/events/e/studio?studio=s','/admin/events/e/performances?studio=s','/content/studio','/events/e/studios/s/dancers','/events/e/studios/s/performances/p/edit','/events/e/studios/s/music','/events/e/studios/s/music?performance=p&track=00000000-0000-4000-8000-000000000001','/judge/events/e/score']) {
     assert.equal(safeReturnPath(path), '/app' + path);
     assert.equal(safeReturnPath('/app' + path), '/app' + path);
     assert.equal(routerReturnPath('/app' + path), path);
@@ -25,6 +25,9 @@ test('canonical returns migrate exactly once, retain scoped studio filters and r
   for (const suffix of ['?performance=//evil.invalid','?performance=p&token=secret','?track=bad','?performance=a&performance=b','?performance=p#secret']) assert.equal(ReturnPathSchema.safeParse('/app/events/e/studios/s/music' + suffix).success, false);
   for (const path of ['/judge/events/%2Fe/score', '/judge/events/e/score?operationId=example', '/judge/events/e/score/other']) assert.equal(safeReturnPath(path), '/app');
   assert.equal(safeReturnPath('/admin/events/e/results'), '/app/admin/events/e/results');
+  for (const path of ['/studios/s/dancers', '/events/%2Fe/studios/s/dancers', '/events/e/studios/s/dancers?returnTo=//evil.invalid']) {
+    assert.equal(safeReturnPath(path), '/app');
+  }
   assert.equal(safeReturnPath('/admin/events/e/live'), '/app/admin/events/e/live');
   assert.equal(safeReturnPath('/moderator/events/e/live?session=00000000-0000-4000-8000-000000000001'), '/app/moderator/events/e/live?session=00000000-0000-4000-8000-000000000001');
   for (const path of ['/admin/events/e/live?session=bad', '/moderator/events/e/live?token=secret', '/moderator/events/%2Fe/live', '/admin/events/e/live/other']) assert.equal(safeReturnPath(path), '/app');

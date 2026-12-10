@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { chooseWorkspaceLanguage } from "./workspace-language";
-import { EventSchema, StudioSchema, StudioRegistrationSchema, NewStudioRegistrationBodySchema, UpdateStudioApprovalBodySchema, UpdateStudioRegistrationBodySchema, UpdateRepresentativeBodySchema, RegisterSchema, SaveApplicationEstimatesSchema, type ApplicationEstimateRevision, type StudioRegistration, type UserProfile } from "../../packages/schemas/src/index";
+import { EventSchema, StudioSchema, StudioRegistrationSchema, NewStudioRegistrationBodySchema, UpdateStudioBodySchema, UpdateStudioApprovalBodySchema, UpdateStudioRegistrationBodySchema, UpdateRepresentativeBodySchema, RegisterSchema, SaveApplicationEstimatesSchema, type ApplicationEstimateRevision, type StudioRegistration, type UserProfile } from "../../packages/schemas/src/index";
 import { getTranslation, type TranslationKey, type TranslationArgs } from "../../apps/web/src/i18n/translations";
 import type { Locale } from "../../apps/web/src/i18n/locale";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -9,7 +9,7 @@ const label = (key: PlainKey, locale: Locale = "en") => getTranslation(key, loca
 const instant = "2026-01-01T00:00:00.000Z";
 const account = (admin: boolean): UserProfile => ({ id: "applicant", name: "Synthetic applicant", email: "applicant@example.invalid", createdAt: instant, preferredLocale: null, isAdmin: admin, roles: [], permissions: [] });
 const eventFixture = () => EventSchema.parse({ id: "e", name: "Synthetic competition", startsAt: "2099-06-01T08:00:00.000Z", endsAt: "2099-06-01T10:00:00.000Z", timeZone: "Europe/Tallinn", registrationDeadline: null, createdAt: instant, stage: "REGISTRATION_OPEN", venue: "Hall", country: "EE", city: "Tallinn", description: null, unclassifiedDescription: null, organizerEmail: "organizer@example.invalid", organizerPhone: null, revision: 1, maxStudios: null, maxPerformances: null, imageUrl: null });
-const registration = (): StudioRegistration => StudioRegistrationSchema.parse({ id: "r", studioId: "s", eventId: "e", status: "PENDING", revision: 1, decisionReason: null, nextActor: "ORGANIZER", canEditDuringReview: false, createdAt: instant, updatedAt: instant, studio: { id: "s", name: "Synthetic studio", approvalStatus: "PENDING", country: "EE", city: "Tallinn" } });
+const registration = (): StudioRegistration => StudioRegistrationSchema.parse({ id: "r", studioId: "s", eventId: "e", status: "PENDING", revision: 1, decisionReason: null, nextActor: "ORGANIZER", canEditDuringReview: false, createdAt: instant, updatedAt: instant, studio: { id: "s", revision: 1, name: "Synthetic studio", approvalStatus: "PENDING", country: "EE", city: "Tallinn" } });
 const failure = (reason = "concurrentChange") => ({ code: "CONFLICT", reason, params: {}, issues: [] });
 async function fixture(page: Page, options: { admin?: boolean; empty?: boolean; locale?: Locale; width?: number; draft?: boolean } = {}) {
   await page.setViewportSize({ width: options.width ?? 390, height: 950 });
@@ -18,7 +18,9 @@ async function fixture(page: Page, options: { admin?: boolean; empty?: boolean; 
   const estimates: ApplicationEstimateRevision[] = [];
   const estimateOperations = new Map<string, ApplicationEstimateRevision>();
   let decisionRevision: number | null = null;
-  const profile = () => { const row = state.row; return row ? StudioSchema.parse({ id: "s", eventId: "e", name: row.studio.name, approvalStatus: row.studio.approvalStatus, approvalReason: row.studio.approvalReason, country: "EE", city: state.city, directorName: null, directorPhone: null, invoiceDetails: null, logoUrl: null, registrations: [{ ...row, studio: undefined, nextActor: undefined }].map(({ studio: _studio, nextActor: _actor, ...value }) => value), representatives: [{ id: "rep", studioId: "s", userId: "applicant", name: state.contact, email: state.contactEmail, active: true, createdAt: instant }] }) : null; };
+  let organizationDecisionRevision: number | null = null;
+  const profile = () => { const row = state.row; return row ? StudioSchema.parse({ id: "s", eventId: "e", revision: row.studio.revision, name: row.studio.name, approvalStatus: row.studio.approvalStatus, approvalReason: row.studio.approvalReason, country: "EE", city: state.city, directorName: null, directorPhone: null, invoiceDetails: null, logoUrl: null, registrations: [{ ...row, studio: undefined, nextActor: undefined }].map(({ studio: _studio, nextActor: _actor, ...value }) => value), representatives: [{ id: "rep", studioId: "s", userId: "applicant", name: state.contact, email: state.contactEmail, active: true, createdAt: instant }] }) : null; };
+  const studioReceipts = new Map<string, { operationId: string; studioId: string; action: string; revision: number; archived: boolean }>();
   await page.route("**/api/v1/**", async route => {
     const path = new URL(route.request().url()).pathname; const method = route.request().method();
     if (path.endsWith("/auth/register")) { const body = RegisterSchema.parse(route.request().postDataJSON()); state.signups.push(body); return route.fulfill({ status: 201, json: { message: "Registered", messageId: "registered", userId: "applicant", delivery: "unconfirmed" } }); }
@@ -35,6 +37,9 @@ async function fixture(page: Page, options: { admin?: boolean; empty?: boolean; 
     if (path === "/api/v1/events" && method === "GET") return route.fulfill({ json: [state.event] });
     if (path === "/api/v1/studios" && method === "GET") return route.fulfill({ json: state.row ? [profile()] : [] });
     if (path === "/api/v1/studios/s" && method === "GET") return route.fulfill({ json: profile() });
+    if (path === "/api/v1/studios/s/review") return route.fulfill({ json: { history: [], notifications: organizationDecisionRevision
+      ? [{ id: "org-notice", revision: organizationDecisionRevision, axis: "ORGANIZATION", state: "RETRYING", createdAt: instant }]
+      : [] } });
     if (path.endsWith("/review")) return route.fulfill({ json: { estimates, history: [{ action: "REGISTRATION_CREATED", createdAt: instant, revision: 1, fromStatus: null, toStatus: null, reason: null }], notifications: decisionRevision ? [{ id: "notice", revision: decisionRevision, axis: "EVENT", state: "RETRYING", createdAt: instant }] : [] } });
     if (path === "/api/v1/events/e/studio-registrations" && method === "GET") return route.fulfill({ json: state.row ? [state.row] : [] });
     const body: Record<string, unknown> = method === "DELETE" ? {} : route.request().postDataJSON(); state.writes.push(body);
@@ -51,24 +56,41 @@ async function fixture(page: Page, options: { admin?: boolean; empty?: boolean; 
       if (state.loseResponse) { state.loseResponse = false; return route.abort(); }
       return route.fulfill({ json: receipt });
     }
-    if (method === "POST") {
+    let studioReceipt;
+    if (method === "PATCH" && state.row && (path === "/api/v1/studios/s" || path.endsWith("/approval"))) {
+      const approval = path.endsWith("/approval");
+      const parsed = approval ? UpdateStudioApprovalBodySchema.parse(body) : UpdateStudioBodySchema.parse(body);
+      studioReceipt = studioReceipts.get(parsed.operationId);
+      if (!studioReceipt) {
+        expect(parsed.expectedRevision).toBe(state.row.studio.revision);
+        const studio = { ...state.row.studio, revision: state.row.studio.revision + 1 };
+        if ("status" in parsed) {
+          studio.approvalStatus = parsed.status;
+          studio.approvalReason = parsed.reason ?? null;
+          organizationDecisionRevision = studio.revision;
+        } else {
+          state.city = parsed.city ?? state.city;
+          studio.city = state.city;
+          studio.name = parsed.name ?? studio.name;
+        }
+        state.row = { ...state.row, studio };
+        studioReceipt = { operationId: parsed.operationId, studioId: "s", action: approval ? "SET_APPROVAL" : "UPDATE_PROFILE", revision: studio.revision, archived: false };
+        studioReceipts.set(parsed.operationId, studioReceipt);
+      }
+    } else if (method === "POST") {
       if ("studioId" in body && state.row) state.row = { ...state.row, status: "PENDING", revision: state.row.revision + 1 };
       else { const parsed = NewStudioRegistrationBodySchema.parse(body); state.row = registration(); state.row.studio.name = parsed.name; state.city = parsed.city ?? ""; if (parsed.onboardingRevision) state.draft = false; if (parsed.estimates && estimates.length === 0) estimates.unshift({ revision: 1, eventRevision: parsed.eventRevision ?? 1, counts: parsed.estimates, timeZone: state.event.timeZone, source: "APPLICANT", reason: null, createdAt: instant }); }
-    } else if (path.endsWith("/approval") && state.row) {
-      const parsed = UpdateStudioApprovalBodySchema.parse(body); expect(parsed.revision).toBe(state.row.revision);
-      state.row = { ...state.row, revision: state.row.revision + 1, studio: { ...state.row.studio, approvalStatus: parsed.status, approvalReason: parsed.reason ?? null } };
     } else if (method === "DELETE" && state.row) { state.row = { ...state.row, status: "CANCELLED", revision: state.row.revision + 1 }; }
     else if (path.endsWith("/studio-registrations/s") && state.row) {
-      const parsed = UpdateStudioRegistrationBodySchema.parse(body); expect(parsed.revision).toBe(state.row.revision); state.row = { ...state.row, status: parsed.status, decisionReason: parsed.reason ?? null, canEditDuringReview: parsed.canEditDuringReview ?? false, revision: state.row.revision + 1 };
+      const parsed = UpdateStudioRegistrationBodySchema.parse(body); expect(parsed.revision).toBe(state.row.revision); expect(parsed.studioRevision).toBe(state.row.studio.revision); state.row = { ...state.row, status: parsed.status, decisionReason: parsed.reason ?? null, canEditDuringReview: parsed.canEditDuringReview ?? false, revision: state.row.revision + 1 };
+      decisionRevision = state.row.revision;
     } else if (path.endsWith("/representatives/rep") && state.row) {
-      const parsed = UpdateRepresentativeBodySchema.parse(body); expect(parsed.expectedRevision).toBe(state.row.revision);
+      const parsed = UpdateRepresentativeBodySchema.parse(body);
       state.contact = parsed.name ?? state.contact; state.contactEmail = parsed.email ?? state.contactEmail;
-      state.row = { ...state.row, revision: state.row.revision + 1 };
-    } else if (state.row) { state.city = typeof body.city === "string" ? body.city : state.city; state.row = { ...state.row, revision: state.row.revision + 1 }; }
-    if ("status" in body && state.row) decisionRevision = state.row.revision;
+    }
     if (state.loseResponse) { state.loseResponse = false; return route.abort(); }
     if (state.failReadback) { state.failRead = true; state.failReadback = false; }
-    return route.fulfill({ ...(method === "DELETE" ? { status: 204 } : { json: path.endsWith("/representatives/rep") ? profile()?.representatives[0] : path === "/api/v1/studios/s" || path.endsWith("/approval") ? profile() : state.row }) });
+    return route.fulfill({ ...(method === "DELETE" ? { status: 204 } : { json: studioReceipt ?? (path.endsWith("/representatives/rep") ? profile()?.representatives[0] : state.row) }) });
   });
   return state;
 }
@@ -307,9 +329,23 @@ test("saving verification retains the other decision draft and uses the latest r
   await page.getByRole("button", { name: label("Application.confirm"), exact: true }).click();
   await expect(page.getByText(label("Application.saved"), { exact: true })).toBeVisible();
   expect(state.writes).toEqual([
-    { revision: 1, status: "APPROVED", reason: null },
-    { revision: 2, status: "REJECTED", reason: "CAPACITY", canEditDuringReview: true },
+    { operationId: expect.any(String), expectedRevision: 1, status: "APPROVED", reason: null },
+    { revision: 1, studioRevision: 2, status: "REJECTED", reason: "CAPACITY", canEditDuringReview: true },
   ]);
+});
+
+test("profile save recovers a lost studio receipt without advancing the application", async ({ page }) => {
+  const state = await fixture(page);
+  state.loseResponse = true;
+  await page.goto("/app/events/e/studio?studio=s");
+  await page.locator("#profile-city").fill("Tartu");
+  await page.getByRole("button", { name: label("Application.saveProfile"), exact: true }).click();
+  await page.getByRole("button", { name: label("Setup.retrySame"), exact: true }).click();
+  await expect(page.getByText(label("Application.saved"), { exact: true })).toBeVisible();
+  expect(state.writes).toHaveLength(2);
+  expect(state.writes[0]).toEqual(state.writes[1]);
+  expect(state.row?.studio.revision).toBe(2);
+  expect(state.row?.revision).toBe(1);
 });
 
 test("application validation opens an optional section and focuses the invalid field", async ({ page }) => {
@@ -351,7 +387,7 @@ for (const locale of ["et", "en", "ru"] as const) {
     await expect(page.getByText(label("Application.saved", locale), { exact: true })).toBeVisible();
     await expect(page.locator(".application-receipt")).toBeFocused();
     expect(state.writes).toHaveLength(1);
-    expect(state.writes[0]).toMatchObject({ name: "Corrected contact", email: "corrected@example.invalid", expectedRevision: 1 });
+    expect(state.writes[0]).toEqual({ name: "Corrected contact", email: "corrected@example.invalid" });
     await expect(page.locator("#contact-name")).toHaveValue("Corrected contact");
     await expect(page.locator("#contact-email")).toHaveValue("corrected@example.invalid");
   });
@@ -373,6 +409,7 @@ test("synthetic signup, verification, application, independent review and return
   state.admin = false; await page.goto("/app/applications"); await page.getByRole("link", { name: "View status for Verified draft studio", exact: true }).click();
   await expect(page.locator(".application-approvals dd")).toHaveText([label("Registration.approved"), label("Registration.approved")]);
   await expect(page.getByText(label("Application.accepted"), { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: label("Roster.title"), exact: true })).toHaveAttribute("href", "/app/events/e/studios/s/dancers");
   await page.route("**/api/v1/events/e/studios/s/entry-context", route => route.fulfill({ json: {
     eventId: "e", studioId: "s", eventName: state.event.name, studioName: state.row?.studio.name, timeZone: state.event.timeZone,
     ageDate: "2099-06-01", settings: null, issues: [], writableFields: ["entries", "roster"], options: { categories: [], ages: [], formats: [] },
@@ -381,6 +418,7 @@ test("synthetic signup, verification, application, independent review and return
   await page.getByRole("link", { name: label("Roster.entries"), exact: true }).click();
   await expect(page).toHaveURL("/app/events/e/studios/s/performances");
   await expect(page.getByRole("link", { name: label("Roster.newEntry"), exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: label("Roster.title"), exact: true })).toHaveAttribute("href", "/app/events/e/studios/s/dancers");
   await page.getByRole("link", { name: label("Entry.application"), exact: true }).click();
   await expect(page).toHaveURL("/app/events/e/studio?studio=s");
 });

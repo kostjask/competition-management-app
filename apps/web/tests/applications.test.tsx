@@ -23,9 +23,11 @@ test("application and review affordances obey stage and exact cutoff independent
 });
 
 test("review commands, draft continuation and history strictly reject authority and private payloads", () => {
+  const command = { operationId: "3eb83190-beb5-4319-8d28-ab97bd190a59", expectedRevision: 2 };
   assert.equal(UpdateStudioApprovalBodySchema.safeParse({ status: "APPROVED" }).success, false);
-  assert.equal(UpdateStudioApprovalBodySchema.safeParse({ status: "REJECTED", reason: "CAPACITY", revision: 2 }).success, true);
-  assert.equal(UpdateStudioBodySchema.safeParse({ expectedRevision: 2 }).success, false);
+  assert.equal(UpdateStudioApprovalBodySchema.safeParse({ ...command, status: "REJECTED", reason: "CAPACITY" }).success, true);
+  assert.equal(UpdateStudioApprovalBodySchema.safeParse({ ...command, status: "REJECTED" }).success, false);
+  assert.equal(UpdateStudioBodySchema.safeParse(command).success, false);
   assert.equal(NewStudioRegistrationBodySchema.safeParse({ name: "Studio", onboardingRevision: 0 }).success, false);
   assert.equal(ApplicationReviewSchema.safeParse({ history: [], notifications: [], recipientEmail: "private@example.invalid" }).success, false);
   for (const path of ["/applications", "/events/e/register", "/events/e/studio", "/events/e/studio?studio=s", "/admin/events/e/applications"]) assert.equal(safeReturnPath(path), "/app" + path);

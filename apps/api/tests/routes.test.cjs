@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
 const { test } = require('node:test');
-const { randomBytes } = require('node:crypto');
+const { randomBytes, randomUUID } = require('node:crypto');
 
 // Isolated configuration; these tests never connect to an application database.
 process.env.NODE_ENV = 'test';
@@ -78,9 +78,9 @@ test('all mounted resource groups and invitation administration require authenti
     ['POST', '/events/e/studio-registrations/s/review/n/retry'],
     ['GET', '/studios'], ['GET', '/studios/s'], ['PATCH', '/studios/s'], ['DELETE', '/studios/s'],
     ['PATCH', '/studios/s/approval'], ['PATCH', '/studios/s/representatives/r'],
-    ['GET', '/studios/s/dancers'],
-    ['POST', '/studios/s/dancers'], ['GET', '/studios/s/dancers/d'],
-    ['PATCH', '/studios/s/dancers/d'], ['DELETE', '/studios/s/dancers/d'],
+    ['GET', '/events/e/studios/s/dancers'],
+    ['POST', '/events/e/studios/s/dancers'], ['GET', '/events/e/studios/s/dancers/d'],
+    ['PATCH', '/events/e/studios/s/dancers/d'], ['DELETE', '/events/e/studios/s/dancers/d'],
     ['POST', '/images/events/e'], ['GET', '/invitations'], ['POST', '/invitations'],
   ]) {
     const result = await request(`/api/v1${path}`, { method });
@@ -109,11 +109,15 @@ test('public auth and invitation operations reach handlers without a bearer toke
 
 test('versioned resources dispatch once using the injected authentication database', async (t) => {
   const { request, calls, prisma } = await fixture(t);
+  prisma.studioEventRegistration = { findUnique: async (args) => {
+    calls.push({ name: 'studio-registration', args });
+    return { id: 'registration' };
+  } };
   for (const [path, handler] of [
     ['/events', 'events'], ['/events/e/judges', 'judges'],
     ['/events/e/categories', 'categories'], ['/events/e/formats', 'formats'],
     ['/events/e/age-groups', 'age-groups'], ['/studios', 'studios'],
-    ['/studios/s/dancers', 'dancers'], ['/invitations', 'invitations'],
+    ['/events/e/studios/s/dancers', 'dancers'], ['/invitations', 'invitations'],
   ]) {
     calls.length = 0;
     if (['judges', 'categories', 'formats', 'age-groups'].includes(handler)) prisma.event.findUnique = async (args) => {
@@ -122,7 +126,7 @@ test('versioned resources dispatch once using the injected authentication databa
     const result = await request(`/api/v1${path}`, { user: 'admin' });
     assert.equal(result.status, 200, path);
     assert.deepEqual(result.body, []);
-    assert.deepEqual(calls.map(({ name }) => name), path.endsWith('/dancers') ? ['roles', 'studio', handler] :
+    assert.deepEqual(calls.map(({ name }) => name), handler === 'dancers' ? ['roles', 'studio-registration', handler] :
       ['judges', 'categories', 'formats', 'age-groups'].includes(handler) ? ['roles', 'event', handler] : ['roles', handler], path);
   }
 });
@@ -146,7 +150,7 @@ test('scoped admin cannot use any mounted global-admin operation', async t => {
   const { request, prisma } = await fixture(t);
   const { operations } = require('../../../docs/api-coverage.json');
   const adminOperations = operations.filter(row => row.tests.globalAdmin);
-  assert.equal(adminOperations.length, 29);
+  assert.equal(adminOperations.length, 30);
   let assignments;
   prisma.userRole.findMany = async ({ where }) => {
     assert.deepEqual(where, { userId: 'actor', removedAt: null });
@@ -254,7 +258,7 @@ function registrationRecord(status = 'PENDING') {
   return {
     id: 'registration', eventId: 'e', studioId: 's', revision: 1, decisionReason: null, status, canEditDuringReview: false,
     createdAt: new Date('2026-10-24T00:00:00Z'), updatedAt: new Date('2026-10-24T00:00:00Z'),
-    studio: { id: 's', name: 'Fixture', approvalStatus: 'PENDING', country: null, city: null },
+    studio: { id: 's', revision: 1, name: 'Fixture', approvalStatus: 'PENDING', country: null, city: null },
   };
 }
 
@@ -391,7 +395,7 @@ test('registration lists require active ownership even when the applicant has no
 
 test('event approval is independent of organization approval and reconciles access', async (t) => {
   const { request, prisma, calls } = await registrationFixture(t);
-  const options = { method: 'PATCH', body: { status: 'APPROVED', revision: 1 } };
+  const options = { method: 'PATCH', body: { status: 'APPROVED', revision: 1, studioRevision: 1 } };
   assert.equal((await request(`${registrationPath}/s?revision=1`, { ...options, user: 'applicant' })).status, 403);
   const result = await request(`${registrationPath}/s?revision=1`, { ...options, user: 'admin' });
   assert.equal(result.status, 200);
@@ -407,11 +411,11 @@ test('registration mutations reject wrong event scope and cannot create missing 
   const { request, prisma, calls } = await registrationFixture(t);
   for (const method of ['PATCH', 'DELETE']) {
     assert.equal((await request('/api/v1/events/other/studio-registrations/s?revision=1', {
-      user: 'admin', method, ...(method === 'PATCH' && { body: { status: 'APPROVED', revision: 1 } }),
+      user: 'admin', method, ...(method === 'PATCH' && { body: { status: 'APPROVED', revision: 1, studioRevision: 1 } }),
     })).status, 404);
   }
   prisma.studioEventRegistration.findUnique = async () => null;
-  assert.equal((await request(`${registrationPath}/s?revision=1`, { user: 'admin', method: 'PATCH', body: { status: 'APPROVED', revision: 1 } })).status, 404);
+  assert.equal((await request(`${registrationPath}/s?revision=1`, { user: 'admin', method: 'PATCH', body: { status: 'APPROVED', revision: 1, studioRevision: 1 } })).status, 404);
   assert.equal(calls.some(({ name }) => ['update', 'cancel', 'assign'].includes(name)), false);
 });
 
@@ -447,7 +451,7 @@ test('retired studio registration paths no longer execute handlers', async (t) =
   assert.equal(calls.some(({ name }) => ['create', 'update', 'cancel', 'assign'].includes(name)), false);
 });
 
-const dancerPath = '/api/v1/studios/s/dancers';
+const dancerPath = '/api/v1/events/e/studios/s/dancers';
 const dancerInput = { firstName: ' First ', lastName: ' Last ', birthDate: '2012-02-29' };
 const dancerRecord = () => ({ revision: 1,
   id: 'd', studioId: 's', firstName: 'First', lastName: 'Last',
@@ -508,13 +512,19 @@ test('dancer access requires matching event permission, ownership, and both appr
   const { request, prisma } = await dancerFixture(t);
   const original = prisma.studio.findFirst;
   for (const overrides of [
-    { eventId: 'other' }, { representatives: [] }, { approvalStatus: 'PENDING' },
-    { registrations: [] }, { registrations: [{ eventId: 'e', status: 'LOCKED' }] },
-    { registrations: [{ eventId: 'other', status: 'APPROVED' }] },
+    { representatives: [] }, { approvalStatus: 'PENDING' },
+    { registrations: [{ eventId: 'e', status: 'LOCKED' }] },
   ]) {
     prisma.studio.findFirst = async () => ({ ...await original(), ...overrides });
     assert.equal((await request(dancerPath, { user: 'owner' })).status, 403);
     assert.equal((await request(dancerPath, { user: 'owner', method: 'POST', body: dancerInput })).status, 403);
+  }
+  for (const overrides of [
+    { eventId: 'other' }, { registrations: [] }, { registrations: [{ eventId: 'other', status: 'APPROVED' }] },
+  ]) {
+    prisma.studio.findFirst = async () => ({ ...await original(), ...overrides });
+    assert.equal((await request(dancerPath, { user: 'owner' })).status, 404);
+    assert.equal((await request(dancerPath, { user: 'admin', method: 'POST', body: dancerInput })).status, 404);
   }
   prisma.studio.findFirst = original;
   prisma.userRole.findMany = async () => [];
@@ -545,7 +555,7 @@ test('dancer stage locks govern writes while reads remain available', async (t) 
 test('dancer item paths enforce their studio parent even for admins', async (t) => {
   const { request, calls } = await dancerFixture(t);
   for (const method of ['GET', 'PATCH', 'DELETE']) {
-    const result = await request('/api/v1/studios/other/dancers/d', {
+    const result = await request('/api/v1/events/e/studios/other/dancers/d', {
       user: 'admin', method, ...(method === 'PATCH' && { body: { firstName: 'Changed' } }),
     });
     assert.equal(result.status, 404);
@@ -559,7 +569,7 @@ test('dancer schemas reject invalid dates, blank names, empty patches, and clien
   for (const body of [
     { ...dancerInput, birthDate: '2011-02-29' }, { ...dancerInput, birthDate: '2012-02-30' },
     { ...dancerInput, birthDate: '2012-02-29T00:00:00Z' }, { ...dancerInput, firstName: '  ' },
-    { ...dancerInput, studioId: 'other' }, { ...dancerInput, deletedBy: 'other' },
+    { ...dancerInput, studioId: 'other' }, { ...dancerInput, eventId: 'other' }, { ...dancerInput, deletedBy: 'other' },
   ]) {
     const result = await request(dancerPath, { user: 'owner', method: 'POST', body });
     assert.equal(result.status, 400);
@@ -585,9 +595,10 @@ test('retired dancer paths have no handlers', async (t) => {
   const { request, calls } = await dancerFixture(t);
   for (const [method, path] of [
     ['GET', '/dancers/s/dancers'], ['POST', '/dancers/s/dancers'],
+    ['GET', '/studios/s/dancers'], ['PATCH', '/studios/s/dancers/d'],
     ['PATCH', '/dancers/d'], ['DELETE', '/dancers/d'],
   ]) assert.equal((await request(`/api/v1${path}`, { user: 'admin', method })).status, 404);
-  assert.deepEqual(calls, []);
+  assert.ok(calls.every(({ name }) => name === 'roles'));
 });
 
 const performancePath = '/api/v1/events/e/performances';
@@ -767,7 +778,7 @@ async function studioFixture(t) {
   const f = await fixture(t);
   const { prisma, calls } = f;
   const rep = { id: 'r', studioId: 's', userId: 'owner', name: 'Owner', email: 'owner@example.invalid', active: true, createdAt: new Date('2026-01-01') };
-  const studio = { id: 's', eventId: 'e', name: 'Studio', approvalStatus: 'PENDING', country: 'EE', city: 'Tallinn',
+  const studio = { id: 's', eventId: 'e', revision: 1, deletedAt: null, name: 'Studio', approvalStatus: 'PENDING', approvalReason: null, country: 'EE', city: 'Tallinn',
     directorName: null, directorPhone: null, invoiceDetails: null, logoUrl: null,
     representatives: [rep], registrations: [{ id: 'registration', studioId: 's', eventId: 'e', status: 'PENDING', revision: 1, decisionReason: null,
       canEditDuringReview: false, createdAt: new Date('2026-01-01'), updatedAt: new Date('2026-01-01') }],
@@ -780,13 +791,21 @@ async function studioFixture(t) {
   prisma.auditLog.create = async ({ data }) => { calls.push({ name: 'studio-audit', data }); return data; };
   prisma.studio.findFirst = async ({ where }) => {
     calls.push({ name: 'studio-find', where });
-    return where.id === 's' ? studio : null;
+    return where.id === 's' && !studio.deletedAt ? studio : null;
   };
   prisma.studio.findMany = async (args) => { calls.push({ name: 'studio-list', args }); return [studio]; };
   prisma.studioEventRegistration = { findFirst: async () => null, updateMany: async () => ({ count: 1 }), update: async () => ({ id: 'registration', studioId: 's', revision: 2 }) };
   prisma.reviewNotice = { create: async () => ({ id: 'notice' }) };
-  prisma.studio.update = async (args) => { calls.push({ name: 'studio-update', args }); return { ...studio, ...args.data }; };
-  prisma.studio.updateMany = async (args) => { calls.push({ name: 'studio-archive', args }); return { count: 1 }; };
+  const receipts = new Map();
+  prisma.studio.findUnique = async ({ where }) => where.id === 's'
+    ? { ...studio, registrations: studio.registrations.map(row => ({ ...row, event: studio.event })) }
+    : null;
+  prisma.studioOperation = { findUnique: async ({ where }) => receipts.get(where.operationId), create: async ({ data }) => receipts.set(data.operationId, data) };
+  prisma.studio.update = async (args) => {
+    calls.push({ name: 'studio-update', args });
+    Object.assign(studio, Object.fromEntries(Object.entries(args.data).filter(([, value]) => value !== undefined)));
+    return studio;
+  };
   prisma.studioRepresentative = {
     findMany: async () => [],
     findFirst: async ({ where }) => where.id === rep.id && where.studioId === rep.studioId && rep.active ? rep : null,
@@ -822,7 +841,8 @@ test('studio reads allow active roleless membership and return explicit identica
 test('studio writes derive permissions from the stored event and always require ownership', async (t) => {
   const { request, rep, calls, studio } = await studioFixture(t);
   studio.registrations[0].status = 'APPROVED';
-  const patch = (user) => request(studioPath, { user, method: 'PATCH', body: { directorName: ' Changed ' } });
+  studio.approvalStatus = 'APPROVED';
+  const patch = (user) => request(studioPath, { user, method: 'PATCH', body: { operationId: randomUUID(), expectedRevision: studio.revision, directorName: ' Changed ' } });
   assert.equal((await patch('owner')).status, 200);
   rep.userId = 'wrong-event'; assert.equal((await patch('wrong-event')).status, 403);
   rep.userId = 'global'; assert.equal((await patch('global')).status, 200);
@@ -832,43 +852,61 @@ test('studio writes derive permissions from the stored event and always require 
   assert.ok(calls.some(({ name }) => name === 'studio-transaction'));
 });
 
-test('studio stage locks cover profile, representative and archive while admin bypass remains explicit', async (t) => {
+test('studio commands honor stage and schedule freezes for the affected registration', async (t) => {
   const { request, studio } = await studioFixture(t);
   studio.registrations[0].canEditDuringReview = true;
-  for (const stage of ['DATA_REVIEW', 'FINALIZED', 'ENDED', 'CANCELLED']) {
+  const profile = (user) => request(studioPath, { user, method: 'PATCH', body: { operationId: randomUUID(), expectedRevision: studio.revision, name: 'New name' } });
+  for (const stage of ['DATA_REVIEW', 'SCHEDULED', 'LIVE', 'FINALIZED', 'ENDED', 'CANCELLED']) {
     studio.event.stage = stage;
     assert.equal((await request(studioPath, { user: 'owner' })).status, 200);
-    for (const [method, suffix, body] of [['PATCH', '', { name: 'x' }], ['DELETE', '', undefined],
-      ['PATCH', '/representatives/r', { name: 'x' }]]) {
-      assert.equal((await request(studioPath + suffix, { user: 'owner', method, body })).status, 403);
-      assert.equal((await request(studioPath + suffix, { user: 'admin', method, body })).status, method === 'DELETE' ? 204 : 200);
-    }
+    assert.equal((await profile('owner')).status, 403);
+    assert.equal((await request(studioPath + '/representatives/r', { user: 'owner', method: 'PATCH', body: { name: 'x' } })).status, 403);
+    assert.equal((await profile('admin')).status, ['SCHEDULED', 'LIVE'].includes(stage) ? 403 : 200);
+    studio.name = 'Studio';
   }
   studio.event.stage = 'PRE_REGISTRATION';
-  assert.equal((await request(studioPath, { user: 'owner', method: 'PATCH', body: { name: 'Open' } })).status, 200);
+  assert.equal((await profile('owner')).status, 200);
 });
 
 test('studio PATCH trims text, preserves omitted values, permits explicit clearing and validates strict bodies', async (t) => {
-  const { request, calls, prisma } = await studioFixture(t);
-  const patch = (body) => request(studioPath, { user: 'owner', method: 'PATCH', body });
+  const { request, calls, prisma, studio } = await studioFixture(t);
+  const patch = (body) => request(studioPath, { user: 'owner', method: 'PATCH', body: { operationId: randomUUID(), expectedRevision: studio.revision, ...body } });
   const updated = await patch({ directorName: ' New director ', city: null, invoiceDetails: { nested: { tax: 1 }, items: [null, true] } });
-  assert.equal(updated.status, 200); assert.equal(updated.body.directorName, 'New director');
-  assert.equal(updated.body.country, 'EE'); assert.equal(updated.body.city, null);
+  assert.equal(updated.status, 200); assert.equal(updated.body.revision, 2);
+  assert.equal(studio.directorName, 'New director'); assert.equal(studio.country, 'EE'); assert.equal(studio.city, null);
   assert.deepEqual(calls.find(({ name }) => name === 'studio-update').args.data,
-    { approvalStatus: 'PENDING', approvalReason: null, directorName: 'New director', city: null, invoiceDetails: { nested: { tax: 1 }, items: [null, true] } });
+    { revision: 2, approvalStatus: 'PENDING', approvalReason: null, directorName: 'New director', city: null, invoiceDetails: { nested: { tax: 1 }, items: [null, true] } });
   for (const body of [{}, { name: ' ' }, { name: null }, { country: '' }, { eventId: 'foreign' },
     { approvalStatus: 'APPROVED' }, { representatives: [] }, { logoUrl: 'url' }, { deletedAt: null }, { invoiceDetails: [] }]) {
     const result = await patch(body); assert.equal(result.status, 400); assert.equal(result.body.code, 'VALIDATION_ERROR');
   }
   const rename = await patch({ name: ' Display name ' });
   assert.equal(rename.status, 200);
-  assert.equal(rename.body.name, 'Display name');
+  assert.equal(studio.name, 'Display name');
   prisma.studio.update = async () => { throw new (require('@prisma/client').Prisma.PrismaClientKnownRequestError)(
     'Private conflicting record', { code: 'P2002', clientVersion: '7.10.1' },
   ); };
   const conflict = await patch({ name: 'Another display name' });
   assert.equal(conflict.status, 409);
-  assert.equal(conflict.body.reason, 'conflict');
+  assert.equal(conflict.body.reason, 'concurrentChange');
+});
+
+test('studio command retries a PostgreSQL commit serialization failure once', async (t) => {
+  const { request, prisma } = await studioFixture(t);
+  const transaction = prisma.$transaction;
+  const conflict = new Error('Commit did not serialize', { cause: { kind: 'TransactionWriteConflict' } });
+  conflict.name = 'DriverAdapterError';
+  let attempts = 0;
+  prisma.$transaction = async (work) => {
+    if (++attempts === 1) throw conflict;
+    return transaction(work);
+  };
+  const body = { operationId: randomUUID(), expectedRevision: 1, directorName: 'Corrected' };
+  assert.equal((await request(studioPath, { user: 'owner', method: 'PATCH', body })).status, 200);
+  assert.equal(attempts, 2);
+  prisma.$transaction = async () => { attempts++; throw conflict; };
+  assert.equal((await request(studioPath, { user: 'owner', method: 'PATCH', body })).status, 409);
+  assert.equal(attempts, 4);
 });
 
 test('studio representative and approval operations enforce active parents, self ownership and strict inputs', async (t) => {
@@ -886,23 +924,28 @@ test('studio representative and approval operations enforce active parents, self
   assert.equal((await request(route, { user: 'admin', method: 'PATCH', body: { name: 'Blocked' } })).status, 404);
   assert.equal((await request(`${studioPath}/representatives/foreign`, { user: 'admin', method: 'PATCH', body: { name: 'x' } })).status, 404);
   assert.equal((await request(`${studioPath}/approval`, { user: 'owner', method: 'PATCH', body: { status: 'APPROVED' } })).status, 403);
-  assert.equal((await request(`${studioPath}/approval`, { user: 'admin', method: 'PATCH', body: { status: 'APPROVED', revision: 1 } })).body.approvalStatus, 'APPROVED');
+  assert.equal((await request(`${studioPath}/approval`, { user: 'admin', method: 'PATCH', body: { status: 'APPROVED', expectedRevision: 1, operationId: randomUUID() } })).body.action, 'SET_APPROVAL');
   assert.equal((await request(`${studioPath}/approval`, { user: 'admin', method: 'PATCH', body: { status: 'APPROVED', eventId: 'other' } })).status, 400);
   prisma.studio.findFirst = async () => null;
   assert.equal((await request(route, { user: 'admin', method: 'PATCH', body: { name: 'x' } })).status, 404);
 });
 
-test('studio delete archives with actor and returns 204; missing/deleted resources and retired paths cannot mutate', async (t) => {
-  const { request, calls, prisma } = await studioFixture(t);
-  assert.equal((await request(studioPath, { user: 'owner', method: 'DELETE' })).status, 204);
-  const archived = calls.find(({ name }) => name === 'studio-archive').args;
-  assert.deepEqual(archived.where, { id: 's', deletedAt: null });
-  assert.equal(archived.data.deletedBy, 'owner'); assert.ok(archived.data.deletedAt instanceof Date);
+test('studio archive returns an exact acknowledgement and keeps retired paths unavailable', async (t) => {
+  const { request, calls, studio } = await studioFixture(t);
+  studio.registrations[0].status = 'APPROVED';
+  const command = { operationId: randomUUID(), expectedRevision: 1 };
+  assert.equal((await request(studioPath, { user: 'owner', method: 'DELETE' })).status, 400);
+  const archive = () => request(studioPath, { user: 'owner', method: 'DELETE', body: command });
+  const result = await archive();
+  assert.equal(result.status, 200);
+  assert.deepEqual(result.body, { operationId: command.operationId, studioId: 's', action: 'ARCHIVE', revision: 2, archived: true });
+  assert.deepEqual((await archive()).body, result.body);
+  assert.equal(studio.deletedBy, 'owner'); assert.ok(studio.deletedAt instanceof Date);
   assert.deepEqual(calls.find(({ name }) => name === 'studio-audit').data, {
-    action: 'STUDIO_ARCHIVED', actorKind: 'USER', actorId: 'owner', targetType: 'STUDIO', targetId: 's', eventId: 'e', studioId: 's', metadata: {},
+    action: 'STUDIO_ARCHIVED', actorKind: 'USER', actorId: 'owner', targetType: 'STUDIO', targetId: 's', eventId: null, studioId: 's',
+    metadata: { revision: 2, operationId: command.operationId },
   });
-  prisma.studio.findFirst = async () => null;
-  for (const [method, body] of [['GET', undefined], ['PATCH', { name: 'x' }], ['DELETE', undefined]])
+  for (const [method, body] of [['GET', undefined], ['PATCH', { ...command, name: 'x' }], ['DELETE', { ...command, operationId: randomUUID() }]])
     assert.equal((await request(studioPath, { user: 'admin', method, body })).status, 404);
   for (const [method, route, body] of [['PATCH', '/events/e/studios/s', { name: 'x' }],
     ['DELETE', '/events/e/studios/s', undefined], ['PATCH', '/studios/s/representative', { name: 'x' }]])

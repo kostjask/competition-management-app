@@ -195,6 +195,7 @@ async function main() {
       });
       await check('check-registration-lifecycle', { client, baseUrl, adminToken: token, login });
       await check('check-application-review', { client, baseUrl, adminToken: token, login });
+      await check('check-studios', { client, baseUrl, adminToken: token, login });
       await check('check-application-estimates', { client, baseUrl, adminToken: token, login });
       await check('check-music-model', { client });
       await check('check-music-delivery', { client, baseUrl, adminToken: token, login, musicRoot: env.MUSIC_STORAGE_PATH });
@@ -208,7 +209,6 @@ async function main() {
     await check('check-scoring', { client, baseUrl, adminToken: token, login });
     await check('check-entry-recovery', { client, baseUrl, adminToken: token, login });
     if (entryFoundationsOnly) { console.log('PASS: isolated entry foundations baseline (focused; full gate still required).'); return; }
-    await check('check-studios', { client, baseUrl, adminToken: token, login });
     await check('check-setup', { client, baseUrl, adminToken: token });
     await check('check-public-onboarding', { client, baseUrl, jwtSecret: env.JWT_SECRET });
     await check('check-staff-access', { client, baseUrl, adminToken: token, jwtSecret: env.JWT_SECRET });

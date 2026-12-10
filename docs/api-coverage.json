@@ -817,7 +817,7 @@
         "authentication": "studio writes derive permissions from the stored event",
         "permission": "studio writes derive permissions from the stored event",
         "crossParent": "N/A: studio scope is derived from the stored studio; ownership tests cover substitution",
-        "inactiveRecord": "studio delete archives with actor",
+        "inactiveRecord": "studio archive returns an exact acknowledgement",
         "conflict": "N/A: read-only operation"
       }
     },
@@ -833,7 +833,7 @@
         "authentication": "studio writes derive permissions from the stored event",
         "permission": "studio writes derive permissions from the stored event",
         "crossParent": "N/A: studio scope is derived from the stored studio; ownership tests cover substitution",
-        "inactiveRecord": "studio delete archives with actor",
+        "inactiveRecord": "studio archive returns an exact acknowledgement",
         "conflict": "N/A: read-only operation"
       }
     },
@@ -849,7 +849,7 @@
         "authentication": "studio writes derive permissions from the stored event",
         "permission": "studio writes derive permissions from the stored event",
         "crossParent": "N/A: studio scope is derived from the stored studio; ownership tests cover substitution",
-        "inactiveRecord": "studio delete archives with actor",
+        "inactiveRecord": "studio archive returns an exact acknowledgement",
         "conflict": "studio PATCH trims text"
       }
     },
@@ -860,12 +860,12 @@
       "method": "DELETE",
       "path": "/:studioId",
       "tests": {
-        "success": "studio delete archives with actor",
-        "invalidInput": "N/A: no writable body; missing/parent identifiers are covered in resource tests",
+        "success": "studio archive returns an exact acknowledgement",
+        "invalidInput": "studio archive returns an exact acknowledgement",
         "authentication": "studio writes derive permissions from the stored event",
         "permission": "studio writes derive permissions from the stored event",
         "crossParent": "N/A: studio scope is derived from the stored studio; ownership tests cover substitution",
-        "inactiveRecord": "studio delete archives with actor",
+        "inactiveRecord": "studio archive returns an exact acknowledgement",
         "conflict": "studio PATCH trims text"
       }
     },
@@ -881,8 +881,36 @@
         "authentication": "studio writes derive permissions from the stored event",
         "permission": "studio writes derive permissions from the stored event",
         "crossParent": "N/A: studio scope is derived from the stored studio; ownership tests cover substitution",
-        "inactiveRecord": "studio delete archives with actor",
+        "inactiveRecord": "studio archive returns an exact acknowledgement",
         "conflict": "studio PATCH trims text",
+        "globalAdmin": "scoped admin cannot use any mounted global-admin operation"
+      }
+    },
+    {
+      "router": "studios",
+      "exportName": "studiosRouter",
+      "mount": "/studios",
+      "method": "GET",
+      "path": "/:studioId/review",
+      "tests": {
+        "success": "scripts/check-application-review.cjs",
+        "authentication": "coverage inventory protected operations reject unauthenticated requests before data access",
+        "permission": "scripts/check-application-review.cjs",
+        "conflict": "N/A: read-only studio review"
+      }
+    },
+    {
+      "router": "studios",
+      "exportName": "studiosRouter",
+      "mount": "/studios",
+      "method": "POST",
+      "path": "/:studioId/review/:notificationId/retry",
+      "tests": {
+        "success": "scripts/check-application-review.cjs",
+        "invalidInput": "scripts/check-application-review.cjs",
+        "authentication": "coverage inventory protected operations reject unauthenticated requests before data access",
+        "permission": "scripts/check-application-review.cjs",
+        "crossParent": "scripts/check-application-review.cjs",
         "globalAdmin": "scoped admin cannot use any mounted global-admin operation"
       }
     },
@@ -898,16 +926,16 @@
         "authentication": "studio writes derive permissions from the stored event",
         "permission": "studio writes derive permissions from the stored event",
         "crossParent": "studio representative and approval operations",
-        "inactiveRecord": "studio delete archives with actor",
+        "inactiveRecord": "studio archive returns an exact acknowledgement",
         "conflict": "studio PATCH trims text"
       }
     },
     {
       "router": "dancers",
       "exportName": "dancersRouter",
-      "mount": "/studios",
+      "mount": "/events",
       "method": "GET",
-      "path": "/:studioId/dancers",
+      "path": "/:eventId/studios/:studioId/dancers",
       "tests": {
         "success": "dancer CRUD accepts event-scoped permission",
         "invalidInput": "N/A: no writable body; missing/parent identifiers are covered in resource tests",
@@ -921,9 +949,9 @@
     {
       "router": "dancers",
       "exportName": "dancersRouter",
-      "mount": "/studios",
+      "mount": "/events",
       "method": "POST",
-      "path": "/:studioId/dancers",
+      "path": "/:eventId/studios/:studioId/dancers",
       "tests": {
         "success": "dancer CRUD accepts event-scoped permission",
         "invalidInput": "dancer schemas reject invalid dates",
@@ -937,9 +965,9 @@
     {
       "router": "dancers",
       "exportName": "dancersRouter",
-      "mount": "/studios",
+      "mount": "/events",
       "method": "GET",
-      "path": "/:studioId/dancers/:dancerId",
+      "path": "/:eventId/studios/:studioId/dancers/:dancerId",
       "tests": {
         "success": "dancer CRUD accepts event-scoped permission",
         "invalidInput": "N/A: no writable body; missing/parent identifiers are covered in resource tests",
@@ -953,9 +981,9 @@
     {
       "router": "dancers",
       "exportName": "dancersRouter",
-      "mount": "/studios",
+      "mount": "/events",
       "method": "PATCH",
-      "path": "/:studioId/dancers/:dancerId",
+      "path": "/:eventId/studios/:studioId/dancers/:dancerId",
       "tests": {
         "success": "dancer CRUD accepts event-scoped permission",
         "invalidInput": "dancer schemas reject invalid dates",
@@ -969,9 +997,9 @@
     {
       "router": "dancers",
       "exportName": "dancersRouter",
-      "mount": "/studios",
+      "mount": "/events",
       "method": "DELETE",
-      "path": "/:studioId/dancers/:dancerId",
+      "path": "/:eventId/studios/:studioId/dancers/:dancerId",
       "tests": {
         "success": "dancer CRUD accepts event-scoped permission",
         "invalidInput": "N/A: no writable body; missing/parent identifiers are covered in resource tests",

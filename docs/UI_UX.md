@@ -153,7 +153,7 @@ parameters must be encoded. Keep canonical existing auth URLs and `/login` alias
 | S06 | `/admin/events/:eventId/applications` | Independent decisions/history/notification states plus day-count estimate review and reasoned correction |
 | S07 | `/applications`; `/representative` | Both routes use the application landing. Consolidate the entry points in the redesign. |
 | S08 | `/events/:id/register`, `/events/:id/studio?studio=:studioId`; P `/studios/:studioId` | Application/status/profile/contact and revisioned event-day estimates delivered; standalone studio route remains proposed |
-| S09 | `/studios/:studioId/dancers` | Local roster/editor/archive, P5-ENTRIES |
+| S09 | `/events/:eventId/studios/:studioId/dancers` | Local roster/editor/archive, P5-ENTRIES |
 | S10 | `/events/:eventId/studios/:studioId/performances`, nested `/new`, `/:performanceId/edit` | Local nullable unscheduled draft/participant editor, P5-ENTRIES |
 | S11 | `/app/events/:eventId/studios/:studioId/music` | P5-MUSIC; S08 preparation and S10 `?performance=` child |
 | S12 | `/admin/events/:eventId/performances`; `/events/:eventId/studios/:studioId/performances` | Organizer register and representative checkpoints are delivered locally, each within its workbench. |

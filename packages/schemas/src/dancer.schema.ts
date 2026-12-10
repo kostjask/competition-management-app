@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { IdSchema } from "./common.schema.js";
 
-export const DancerCollectionParamsSchema = z.object({ studioId: IdSchema });
+export const DancerCollectionParamsSchema = z.object({ eventId: IdSchema, studioId: IdSchema });
 export const DancerItemParamsSchema = DancerCollectionParamsSchema.extend({ dancerId: IdSchema });
+export type DancerScope = z.infer<typeof DancerCollectionParamsSchema>;
 export const DancerBirthDateSchema = z.iso.date().refine(value => !value.startsWith("0000-"), {
   message: "A calendar birth date must use a supported year", params: { reason: "calendarDate" },
 });

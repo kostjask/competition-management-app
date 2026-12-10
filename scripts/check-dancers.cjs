@@ -38,7 +38,7 @@ module.exports = async function checkDancers({ client, baseUrl, adminToken, logi
   for (const userId of [owner.id, outsider.id]) await client.userRole.create({ data: { userId, roleId: role.id, eventId: event.id } });
   const ownerToken = await login(baseUrl, owner.email);
   const outsiderToken = await login(baseUrl, outsider.email);
-  const collection = `/studios/${studio.id}/dancers`;
+  const collection = `/events/${event.id}/studios/${studio.id}/dancers`;
   const request = async (route, token = ownerToken, method = 'GET', body) => {
     if (['POST','PATCH','DELETE'].includes(method)) {
       const id = route.split('/').at(-1);
@@ -106,12 +106,13 @@ module.exports = async function checkDancers({ client, baseUrl, adminToken, logi
 
   for (const method of ['GET', 'PATCH', 'DELETE']) {
     const body = method === 'PATCH' ? { firstName: 'Changed' } : undefined;
-    assert.equal((await request(`/studios/${sibling.id}/dancers/${dancer.id}`, adminToken, method, body)).status, 404);
+    assert.equal((await request(`/events/${event.id}/studios/${sibling.id}/dancers/${dancer.id}`, adminToken, method, body)).status, 404);
     assert.equal((await request(item, outsiderToken, method, body)).status, 403);
   }
-  assert.equal((await request(`/studios/${otherStudio.id}/dancers`)).status, 403, 'Ownership in another event cannot substitute for that event permission');
+  const otherRoster = `/events/${otherEvent.id}/studios/${otherStudio.id}/dancers`;
+  assert.equal((await request(otherRoster)).status, 403, 'Ownership in another event cannot substitute for that event permission');
   await client.userRole.create({ data: { userId: owner.id, roleId: role.id, eventId: null } });
-  assert.equal((await request(`/studios/${otherStudio.id}/dancers`)).status, 200, 'Global permission still requires studio membership');
+  assert.equal((await request(otherRoster)).status, 200, 'Global permission still requires studio membership');
   const otherContext = await request(otherContextPath);
   assert.equal(otherContext.status, 200);
   assert.deepEqual(EntryContextSchema.parse(otherContext.body).options, otherOptions);
@@ -203,6 +204,7 @@ module.exports = async function checkDancers({ client, baseUrl, adminToken, logi
   assert.equal((await request(item, ownerToken, 'DELETE')).status, 404);
   assert.equal((await request(collection)).body.some((record) => record.id === dancer.id), false);
   assert.ok(await client.dancer.findUnique({ where: { id: dancer.id } }), 'Deletion must archive the row');
+  assert.equal((await request(`/studios/${studio.id}/dancers`, adminToken)).status, 404);
   assert.equal((await request(`/dancers/${studio.id}/dancers`, adminToken)).status, 404);
   console.log('PASS: dancer CRUD, scoped entry options, event-local calendar dates, permissions, stage/review rules, and audited soft deletion.');
 };

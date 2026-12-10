@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import type { Dancer, EntryContext } from "@dance/schemas";
-import { getStudio } from "../../api/studios";
+import type { Dancer, DancerScope, EntryContext } from "@dance/schemas";
 import { getDancers } from "../../api/dancers";
 import { getEntryContext } from "../../api/entry-workflow";
 import { toUiError, type UiError } from "../../api/error";
@@ -13,7 +12,7 @@ import EntryLoading from "../performances/EntryLoading";
 import DancerEditor from "./DancerEditor";
 import "./entries.css";
 
-function Roster({ studioId }: { studioId: string }) {
+function Roster({ eventId, studioId }: DancerScope) {
   const { t, locale } = useTranslation(); const [params, setParams] = useSearchParams();
   const [value, setValue] = useState<{ rows: Dancer[]; context: EntryContext } | null>(null);
   const [error, setError] = useState<UiError | null>(null); const [attempt, setAttempt] = useState(0); const [dirty, setDirty] = useState(false);
@@ -21,11 +20,10 @@ function Roster({ studioId }: { studioId: string }) {
   const [notice, setNotice] = useState<"saved" | "archived" | null>(null);
   const [createdId, setCreatedId] = useState<string | null>(null);
   useEffect(() => { let active = true;
-    void getStudio(studioId).then(async studio => {
-      const [rows, context] = await Promise.all([getDancers(studioId), getEntryContext(studio.eventId, studioId)]);
+    void Promise.all([getDancers(eventId, studioId), getEntryContext(eventId, studioId)]).then(([rows, context]) => {
       if (active) { setValue({ rows, context }); setError(null); }
     }).catch((err: unknown) => { if (active) setError(toUiError(err)); }); return () => { active = false; };
-  }, [studioId, attempt]);
+  }, [eventId, studioId, attempt]);
   const selected = params.get("dancer"); const search = params.get("q") ?? "";
   const returnFocus = useRef<string | null>(null);
   useLayoutEffect(() => {
@@ -47,7 +45,7 @@ function Roster({ studioId }: { studioId: string }) {
   }
   return <div className="event-workbench studio-workbench"><header className="event-masthead"><div><h1>{t("Roster.title")}</h1>
     {value && <p>{value.context.eventName}{value.context.studioName && <> · {value.context.studioName}</>}</p>}</div>
-    {value && <Link className="ui-button ui-button-quiet" to={`/events/${value.context.eventId}/studios/${studioId}/performances`}>{t("Roster.entries")}</Link>}</header>
+    {value && <Link className="ui-button ui-button-quiet" to={`/events/${eventId}/studios/${studioId}/performances`}>{t("Roster.entries")}</Link>}</header>
     <ErrorSummary error={error} title={t("Events.loadError")} />
     {error && <Button onClick={() => { setError(null); setAttempt(value => value + 1); }}>{t("Shell.retry")}</Button>}
     {!value ? !error && <EntryLoading /> : <>
@@ -64,7 +62,7 @@ function Roster({ studioId }: { studioId: string }) {
           <Button id={`dancer-open-${row.id}`} variant="quiet" onClick={() => select(selected === "new" && createdId === row.id ? "new" : row.id)} aria-expanded={(selected === "new" ? createdId : selected) === row.id} aria-label={`${t("Roster.edit")}: ${row.firstName} ${row.lastName}`}>{t("Entry.edit")}</Button></td></tr>)}</tbody>
       </table>}
       </div>
-      {selected && (selected === "new" || editor) && <DancerEditor key={selected} row={editor ?? null} studioId={studioId} editable={!error && value.context.writableFields.includes("roster")} dirtyChanged={dirtyChanged}
+      {selected && (selected === "new" || editor) && <DancerEditor key={selected} row={editor ?? null} eventId={eventId} studioId={studioId} editable={!error && value.context.writableFields.includes("roster")} dirtyChanged={dirtyChanged}
         saved={(row, archived) => {
           setValue(current => current && { ...current, rows: archived ? current.rows.filter(value => value.id !== row.id)
             : current.rows.some(value => value.id === row.id) ? current.rows.map(value => value.id === row.id ? row : value) : [...current.rows, row] });
@@ -77,4 +75,8 @@ function Roster({ studioId }: { studioId: string }) {
     </>}
   </div>;
 }
-export default function DancerRoster() { const { studioId = "" } = useParams(); const { user } = useAuth(); return <Roster key={`${user?.id}:${studioId}`} studioId={studioId} />; }
+export default function DancerRoster() {
+  const { eventId = "", studioId = "" } = useParams();
+  const { user } = useAuth();
+  return <Roster key={`${user?.id}:${eventId}:${studioId}`} eventId={eventId} studioId={studioId} />;
+}

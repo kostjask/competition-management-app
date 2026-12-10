@@ -67,13 +67,20 @@ Music remains independently gated. No whole M3 or external release is claimed.
   registration. The legacy event agreement still guards access during cutover.
   Withdrawn and terminal performance and schedule reads use the exact captured
   revision and show unavailable studio or roster evidence if it is missing.
-  Roster writes enforce each affected active event's locks and advance its
+  S09 roster requests and links carry the event explicitly and require its exact
+  registration. The legacy event agreement still controls eligibility. Roster
+  writes enforce each affected active event's locks and advance its
   enabled FINAL checkpoint in the same transaction. Entry context reports this
-  availability. [ADR-036](../adr/036-versioned-studio-profile.md) proposes
-  the versioned shared profile commands. The disposable upgrade fixture passed
-  the replacement-key rehearsal. Next, implement the proposed commands and
-  migrate their clients. Recheck the intended deployment and run the combined
-  verification before replacing the event column under ADR-001.
+  availability. [ADR-036](../adr/036-versioned-studio-profile.md) documents
+  the versioned profile, approval and archive commands and studio-scoped notices
+  in migration 55. The S06/S08 clients use the independent studio revision.
+  [Local checks](../TESTING.md#versioned-studio-profile-checks-2026-12-10).
+  The migration 55 upgrade fixture connects the read-only preflight to the
+  replacement-key refusal and verifies preservation of studio command receipts,
+  notices, delivery, audit and checkpoint evidence. Dancer photo scope and
+  studio logo authority are the next local consumers. The intended deployment
+  audit and [application cutover checks](../TESTING.md#application-cutover-checks)
+  precede replacement of the event column under ADR-001.
   P5-REUSE follows the completed schema and access migration.
 - [x] P3-STUDIO-NAMES (local technical scope, 2026-12-04):
   [ADR-034](../adr/034-studio-display-names.md) defines shared display names and

@@ -210,16 +210,19 @@ model EmailDelivery {
 }
 
 model ReviewNotice {
-  id             String                  @id @default(uuid())
-  registrationId String
+  id             String                   @id @default(uuid())
+  registrationId String?
+  studioId       String?
   revision       Int
   axis           String
   mode           String
-  createdAt      DateTime                @default(now())
-  registration   StudioEventRegistration @relation(fields: [registrationId], references: [id], onDelete: Restrict)
+  createdAt      DateTime                 @default(now())
+  registration   StudioEventRegistration? @relation(fields: [registrationId], references: [id], onDelete: Restrict)
+  studio         Studio?                  @relation(fields: [studioId], references: [id], onDelete: Restrict)
   deliveries     EmailDelivery[]
 
   @@unique([registrationId, revision, axis])
+  @@unique([studioId, revision])
 }
 
 model Event {
@@ -311,6 +314,7 @@ model Studio {
   id             String               @id @default(cuid())
   eventId        String
   name           String
+  revision       Int                  @default(1)
   approvalStatus StudioApprovalStatus @default(PENDING)
   approvalReason String?
   country        String?
@@ -329,8 +333,26 @@ model Studio {
   registrations   StudioEventRegistration[]
   invitations     Invitation[]
   performances    Performance[]
+  operations      StudioOperation[]
+  reviewNotices   ReviewNotice[]
 
   @@unique([id, eventId])
+}
+
+model StudioOperation {
+  operationId String   @id @db.Uuid
+  studioId    String
+  actorId     String
+  revision    Int
+  action      String
+  digest      String
+  archived    Boolean
+  createdAt   DateTime @default(now())
+  studio      Studio   @relation(fields: [studioId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actor       User     @relation(fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([studioId])
+  @@index([actorId])
 }
 
 model StudioRepresentative {
@@ -934,6 +956,7 @@ model User {
   auditActions          AuditLog[]             @relation("AuditActor")
   performanceRevisions  PerformanceRevision[]
   dancerOperations      DancerOperation[]
+  studioOperations      StudioOperation[]
   performanceOperations PerformanceOperation[]
   entryReceipts         EntryReceipt[]
   reviewDeliveries      EmailDelivery[]

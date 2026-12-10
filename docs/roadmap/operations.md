@@ -58,8 +58,9 @@ introduce new test libraries only for a concrete need.
   is prepared locally. Collect a matched hosted pair after publication and
   before a build-cache pilot. The [fixture dependency map](../TESTING.md#baseline-fixture-dependencies)
   identifies shared HTTP state. Only the four schema-isolated historical migration
-  checks now run concurrently. Next, measure the existing content-only baseline
-  as a candidate for the first independent HTTP group.
+  checks now run concurrently. Two [content-only baseline runs](../TESTING.md#content-only-baseline-timing-2026-12-10)
+  passed in 27.14 and 28.18 s, including migration, seed and cleanup. The HTTP
+  suites continue in sequence. A matched hosted comparison remains open.
   Keep browser workers at two pending repeated comparative measurements.
   The inherited coverage-inventory recognition mismatch is corrected (2026-11-11):
   awaited timed/direct suites count; comments, strings and unused imports do not.

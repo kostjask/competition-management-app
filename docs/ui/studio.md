@@ -46,13 +46,13 @@ remaining human, real-inbox and hosted release gates.
 
 ## S09 — Dancer management
 
-- **Purpose / roles / route:** manage an authorized roster; approved reps/admins; mounted `/app/studios/:studioId/dancers`.
+- **Purpose / roles / route:** manage an authorized roster for the selected event. Approved representatives and administrators use `/app/events/:eventId/studios/:studioId/dancers`.
 - **Primary action:** add/edit dancer or archive with impact confirmation.
 - **Data:** scoped dancer DTOs, calendar birth dates, event approval/stage/review permission, agreed age policy and historical usage summary when supported.
 - **Sections / components:** studio context and lock state, search and Add dancer beside the roster, named edit actions, changed-field comparison and a separate archive confirmation. The selected editor replaces the list on phones and sits beside it on desktop. Closing returns focus to the row or Add dancer.
 - **States:** no dancers, no search matches, list retry, field/date errors, stage lock or approval denied, stale write, missing/archived record.
 - **Responsive / accessibility:** mobile labeled rows/editor; desktop table; birth-date label and accessible calendar/manual entry, explicit archive action name.
-- **API:** studio-nested dancers GET/POST/PATCH/DELETE; photos via images after gates; server search/pagination pending if volume requires it.
+- **API:** event- and studio-scoped dancer reads and writes. Photos use the images API. Server search and pagination remain volume-dependent.
 - **Acceptance:** leap/calendar date stable in each timezone; another studio's dancer cannot be read/changed; archival does not claim historical deletion or restore support. F04.
 
 ## S10 — Performance registration

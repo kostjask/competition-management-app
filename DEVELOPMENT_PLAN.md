@@ -1,6 +1,6 @@
 # Development checkpoint
 
-Updated: 2026-12-04. This file owns current priority, state summary and release
+Updated: 2026-12-10. This file owns current priority, state summary and release
 gates. [Product scope](docs/PRODUCT_SCOPE.md) owns audiences/features; roadmaps own
 task checkboxes. [The map](docs/README.md) routes selected work to its docs/source.
 
@@ -263,10 +263,11 @@ historical migration checks now run concurrently. Two paired local rounds
 took 33–34 seconds in parallel and 52–61 seconds in sequence. The HTTP checks
 still run in order. [Fixture dependencies and timing](docs/TESTING.md#baseline-fixture-dependencies).
 
-**Next local quality action.** Measure the existing content-only baseline as
-the first candidate for an independent HTTP group, including its extra migration
-and seed cost. Legacy file and token cleanup remains subject to a retention
-decision under P8-DELIVERY-HARDENING.
+**Content-only baseline measured.** The two runs passed in 27.14 and 28.18 s,
+including 15.39 and 15.61 s outside the content checks. HTTP suites continue in
+sequence. [Timing breakdown](docs/TESTING.md#content-only-baseline-timing-2026-12-10).
+Hosted comparison remains open. Legacy file and token cleanup remains subject
+to a retention decision under P8-DELIVERY-HARDENING.
 
 **P3-STUDIO-NAMES delivered locally.** Independently owned studios can share a
 display name in the same event. Migration 53 removes global name uniqueness.
@@ -284,8 +285,8 @@ legacy registrations. [Migration and access checks](docs/TESTING.md#studio-ident
 
 **P3-STUDIO-IDENTITY access and history slice delivered locally.** Applications,
 entry workspaces, performance access, derived representative access and private
-music now use the exact event registration. Roster and dancer-photo permission
-checks use the registration for the event named by the legacy route context.
+music now use the exact event registration. Dancer-photo permissions still use
+the event from the legacy studio context.
 Withdrawn and terminal performance and queue reads use the exact saved revision
 for studio and participant evidence. Missing evidence is reported as unavailable.
 [Performance contract](docs/api/performances.md) and [schedule contract](docs/api/schedule.md).
@@ -296,8 +297,8 @@ the affected enabled FINAL checkpoints. Entry context uses the same guard.
 Exact current authority still controls the legacy route, and saved receipts
 remain available to authorized callers. [Dancer contract](docs/api/dancers.md).
 
-**P3-STUDIO-IDENTITY contract and key rehearsal recorded.** The proposed studio
-revision covers shared profile edits, organization decisions, archive and
+**P3-STUDIO-IDENTITY contract and key rehearsal recorded.** The studio profile
+contract covers shared profile edits, organization decisions, archive and
 retry acknowledgements. A disposable upgrade fixture verified the replacement
 performance and invitation keys, preservation of retained records, and rollback
 when an invitation lacks its exact registration. The local preflight reported
@@ -305,11 +306,37 @@ zero scope or missing-registration findings.
 [Profile contract](docs/adr/036-versioned-studio-profile.md) and
 [identity rehearsal](docs/TESTING.md#studio-identity-preflight).
 
-**Next major development action.** Implement the studio-revision commands and
-migrate the application review callers. Verify cross-event locks, notices,
-reconciliation and archived history. Replace `Studio.eventId` after the
-intended deployment passes the relationship audit and the combined cutover
-checks.
+**P3-STUDIO-IDENTITY profile commands implemented locally.** Migration 55 gives
+profile changes, organization decisions and studio archive their own revision
+and immutable operation receipts. Event review submits both revisions. Shared
+profile writes honor applicable windows and competition locks. Studio notices
+and audit history have a studio scope. S06 and S08 use the new commands and
+preserve the operation on retry. [Local checks](docs/TESTING.md#versioned-studio-profile-checks-2026-12-10).
+
+**P3-STUDIO-IDENTITY cutover rehearsal updated.** The verified local Compose
+database has 48 migrations, one pending studio and zero relationship findings.
+The migration 55 upgrade fixture flags a retained studio invitation that
+satisfies the legacy key but lacks the exact registration. The candidate refuses
+it, then preserves studio command receipts, review and delivery history and a
+checkpoint receipt after clearing the synthetic blocker. The candidate changes
+roll back. Fresh and upgrade parity and the full migration 55 API baseline
+passed. [Audit and rehearsal](docs/TESTING.md#studio-identity-preflight).
+
+**P3-STUDIO-IDENTITY event-scoped roster implemented locally.** S09 and its
+entry and application links carry the selected event into the roster API.
+Each roster request requires the exact registration, including administrator
+requests. Shared locks and saved operation receipts still apply.
+[Dancer contract](docs/api/dancers.md) and
+[local checks](docs/TESTING.md#event-scoped-roster-verification-2026-12-10).
+
+**Next local cutover step.** Carry event context through dancer photo access
+and review studio logo authority before removing the legacy event dependency.
+
+**Next major development action.** Run the read-only relationship audit on the
+intended deployment when its target is verified. Complete the linked
+[application checks](docs/TESTING.md#application-cutover-checks) with the matching
+API/web revision and replacement schema before dropping `Studio.eventId`.
+P5-REUSE follows that cutover.
 [P3-STUDIO-IDENTITY](docs/roadmap/registration.md#phase-3--registration-and-entry-data-foundations).
 
 **Next release action.** Once hosting ownership and access are authorized,
@@ -592,12 +619,12 @@ their dates; no hosted or application-database state is inferred.
   Existing event/judge/image authentication remains required. Wix archive
   attribution, placeholder contact and owner/export/rights verification remain
   migration/release gates. Public raster cleanup is independent of private music.
-- The repository contains **48 migrations**. Migration 48 adds immutable private
+- The repository contains **55 migrations**. Migration 55 adds studio revisions,
+  immutable command receipts and studio-owned review notices. Migration 48 adds immutable private
   result revisions and event-local finalization without reclassifying terminal
   events. Migration 47 adds immutable exact
   rubric/sheet/operation/calculation history with relational ownership and retained
-  calculation inputs. All 47 pass fresh/upgrade/catalog parity and the full
-  disposable API baseline. Legacy Float scores are unchanged. Migration 46 adds explicit session
+  calculation inputs. Legacy Float scores are unchanged. Migration 46 adds explicit session
   queues and immutable schedule acknowledgements; no legacy order/history is
   rewritten. Browser/integration limits are in the schedule evidence above. Migration 43 adds immutable
   application estimates; migration 44 adds private music metadata, exact-owner

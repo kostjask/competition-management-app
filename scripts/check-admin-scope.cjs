@@ -20,11 +20,11 @@ module.exports = async function checkAdminScope({ client, baseUrl, adminToken, j
     return { status: response.status, body: response.status === 204 ? null : await response.json() };
   };
   const snapshot = async () => Object.fromEntries(await Promise.all([
-    'user', 'userRole', 'invitation', 'event', 'studio', 'studioRepresentative',
+    'user', 'userRole', 'invitation', 'event', 'studio', 'studioOperation', 'studioRepresentative',
     'studioEventRegistration', 'judge', 'danceCategory', 'danceFormat', 'ageGroup', 'auditLog', 'reviewNotice', 'emailDelivery',
-  ].map(async model => [model, await client[model].findMany({ orderBy: { id: 'asc' } })])));
+  ].map(async model => [model, await client[model].findMany({ orderBy: model === 'studioOperation' ? { operationId: 'asc' } : { id: 'asc' } })])));
   const operations = require('../docs/api-coverage.json').operations.filter(row => row.tests.globalAdmin);
-  assert.equal(operations.length, 29);
+  assert.equal(operations.length, 30);
 
   const matrices = [
     [], [{ roleId: roles.admin.id, eventId: event.id }],

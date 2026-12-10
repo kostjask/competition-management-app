@@ -4,9 +4,13 @@ import { eventStageTargets } from "@dance/schemas";
 import { appendAudit } from "./audit";
 import { eventStudioRegistrationWhere } from "./eventStudioRegistration";
 
+export function applicationWindowOpen(event: { stage: EventStage; registrationDeadline: Date | null }, now: Date) {
+  return ["PRE_REGISTRATION", "REGISTRATION_OPEN"].includes(event.stage)
+    && (event.registrationDeadline == null || now < event.registrationDeadline);
+}
+
 export function assertApplicationWindow(event: { stage: EventStage; registrationDeadline: Date | null }, now = new Date()) {
-  if (!["PRE_REGISTRATION", "REGISTRATION_OPEN"].includes(event.stage)
-    || (event.registrationDeadline != null && now >= event.registrationDeadline)) {
+  if (!applicationWindowOpen(event, now)) {
     throw new ForbiddenError("Registration window is closed", "stageLocked");
   }
 }
@@ -24,13 +28,22 @@ export function assertStageTransition(from: EventStage, to: EventStage, expected
   throw new ForbiddenError("Unsupported event transition", "stageLocked");
 }
 
-export async function registrationTransaction<T>(prisma: PrismaClient, work: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
-  try { return await prisma.$transaction(work, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }); }
-  catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && ["P2034", "P2025"].includes(error.code)) {
-      throw new ConflictError("Reload before retrying", undefined, "concurrentChange");
+export async function registrationTransaction<T>(prisma: PrismaClient, work: (tx: Prisma.TransactionClient) => Promise<T>,
+  { retryWriteConflict = false } = {}): Promise<T> {
+  for (let retry = retryWriteConflict; ; retry = false) {
+    try { return await prisma.$transaction(work, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }); }
+    catch (error) {
+      const code = error instanceof Prisma.PrismaClientKnownRequestError ? error.code : undefined;
+      // The PostgreSQL adapter can surface a failed COMMIT before Prisma maps it to P2034.
+      const commitConflict = error instanceof Error && error.name === "DriverAdapterError"
+        && typeof error.cause === "object" && error.cause !== null
+        && "kind" in error.cause && error.cause.kind === "TransactionWriteConflict";
+      if (retry && (code === "P2034" || commitConflict)) continue;
+      if (code === "P2034" || code === "P2025" || commitConflict) {
+        throw new ConflictError("Reload before retrying", undefined, "concurrentChange");
+      }
+      throw error;
     }
-    throw error;
   }
 }
 

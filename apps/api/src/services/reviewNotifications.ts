@@ -1,5 +1,5 @@
 import type { Prisma } from "@prisma/client";
-import { ApplicationReviewSchema, AuditMetadataSchema } from "@dance/schemas";
+import { ApplicationReviewSchema, AuditMetadataSchema, StudioReviewSchema } from "@dance/schemas";
 import { config } from "../config/env";
 import { queueEmail } from "./emailQueue";
 import { ConflictError, ForbiddenError, NotFoundError } from "../errors";
@@ -10,18 +10,20 @@ function expiredDelivery(delivery: { state: string; expiresAt: Date }, now: Date
   return delivery.state === "CANCELLED" || (delivery.state === "PENDING" && delivery.expiresAt <= now);
 }
 
-export async function queueReviewNotice(tx: Prisma.TransactionClient, registration: { id: string; studioId: string; revision: number }, axis: "ORGANIZATION" | "EVENT") {
+export async function queueReviewNotice(tx: Prisma.TransactionClient, subject: { studioId: string; revision: number; registrationId?: string }) {
   // Contact fields are editable business details, never notification identity.
-  const members = await tx.studioRepresentative.findMany({ where: { studioId: registration.studioId, active: true,
+  const members = await tx.studioRepresentative.findMany({ where: { studioId: subject.studioId, active: true,
     user: { active: true, emailVerified: true } }, select: { user: { select: { id: true, email: true, preferredLocale: true } } } });
-  const notice = await tx.reviewNotice.create({ data: { registrationId: registration.id, revision: registration.revision, axis,
+  const notice = await tx.reviewNotice.create({ data: { revision: subject.revision,
+    ...(subject.registrationId ? { registrationId: subject.registrationId, axis: "EVENT" } : { studioId: subject.studioId, axis: "ORGANIZATION" }),
     mode: !members.length ? "NO_RECIPIENT" : config.email.provider === "fake" ? "SIMULATED" : "QUEUED" } });
   for (const { user } of members) await queueEmail(tx, { kind: "reviewChanged", to: user.email, locale: user.preferredLocale ?? "et" }, notice.id, user.id);
 }
 
-export async function retryReviewNotice(tx: Prisma.TransactionClient, eventId: string, studioId: string, noticeId: string) {
+export async function retryReviewNotice(tx: Prisma.TransactionClient, subject: { studioId: string; eventId?: string }, noticeId: string) {
+  const { eventId, studioId } = subject;
   const notice = await tx.reviewNotice.findFirst({ where: { id: noticeId,
-    registration: { ...eventStudioRegistrationWhere(eventId), studioId } },
+    ...(eventId ? { registration: { ...eventStudioRegistrationWhere(eventId), studioId } } : { studio: { id: studioId, deletedAt: null } }) },
     include: { deliveries: { where: { supersededAt: null } } } });
   if (!notice) throw new NotFoundError("Notification");
   if (notice.mode !== "QUEUED") return;
@@ -40,14 +42,13 @@ export async function retryReviewNotice(tx: Prisma.TransactionClient, eventId: s
   }
 }
 
-export async function readApplicationReview(tx: Prisma.TransactionClient, eventId: string, studioId: string, registrationId: string) {
-  const history = await tx.auditLog.findMany({ where: { eventId, studioId, action: { in: ["STUDIO_APPROVAL_CHANGED", "REGISTRATION_APPROVAL_CHANGED", "REGISTRATION_CORRECTED", "REGISTRATION_CANCELLED", "REGISTRATION_REAPPLIED", "REGISTRATION_CREATED"] } },
+async function readReview(tx: Prisma.TransactionClient, auditScope: Prisma.AuditLogWhereInput, noticeScope: Prisma.ReviewNoticeWhereInput) {
+  const history = await tx.auditLog.findMany({ where: auditScope,
     select: { action: true, metadata: true, createdAt: true }, orderBy: [{ createdAt: "asc" }, { id: "asc" }] });
-  const notices = await tx.reviewNotice.findMany({ where: { registrationId }, select: { id: true, revision: true, axis: true, mode: true, createdAt: true,
+  const notices = await tx.reviewNotice.findMany({ where: noticeScope, select: { id: true, revision: true, axis: true, mode: true, createdAt: true,
     deliveries: { where: { supersededAt: null }, select: { state: true, attempts: true, expiresAt: true, reviewRecipientId: true } } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
   const now = new Date();
-  const estimates = await tx.applicationEstimateRevision.findMany({ where: { registrationId }, orderBy: { revision: "desc" } });
-  return ApplicationReviewSchema.parse({ estimates: estimates.map(serializeEstimate), history: history.map(row => { const metadata = AuditMetadataSchema.parse(row.metadata); return {
+  return StudioReviewSchema.parse({ history: history.map(row => { const metadata = AuditMetadataSchema.parse(row.metadata); return {
     action: row.action, createdAt: row.createdAt.toISOString(), revision: metadata.revision ?? null,
     fromStatus: metadata.fromStatus ?? null, toStatus: metadata.toStatus ?? null, reason: metadata.reasonCode ?? null,
   }; }), notifications: notices.map(row => ({ id: row.id, revision: row.revision, axis: row.axis, createdAt: row.createdAt.toISOString(),
@@ -57,4 +58,16 @@ export async function readApplicationReview(tx: Prisma.TransactionClient, eventI
       : row.deliveries.length && row.deliveries.every(d => d.state === "ACCEPTED") ? "ACCEPTED"
       : row.deliveries.some(d => d.attempts > 0) ? "RETRYING" : "QUEUED",
   })) });
+}
+
+export async function readApplicationReview(tx: Prisma.TransactionClient, eventId: string, studioId: string, registrationId: string) {
+  const review = await readReview(tx, { eventId, studioId, action: { in: ["STUDIO_APPROVAL_CHANGED", "REGISTRATION_APPROVAL_CHANGED",
+    "REGISTRATION_CORRECTED", "REGISTRATION_CANCELLED", "REGISTRATION_REAPPLIED", "REGISTRATION_CREATED"] } }, { registrationId });
+  const estimates = await tx.applicationEstimateRevision.findMany({ where: { registrationId }, orderBy: { revision: "desc" } });
+  return ApplicationReviewSchema.parse({ ...review, estimates: estimates.map(serializeEstimate) });
+}
+
+export function readStudioReview(tx: Prisma.TransactionClient, studioId: string) {
+  return readReview(tx, { studioId, eventId: null, targetType: "STUDIO", targetId: studioId,
+    action: { in: ["STUDIO_APPROVAL_CHANGED", "STUDIO_PROFILE_UPDATED", "STUDIO_ARCHIVED"] } }, { studioId });
 }

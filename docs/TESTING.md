@@ -372,6 +372,40 @@ The integrated full baseline passed in 160.09 s. An injected token-upgrade
 failure confirmed that the other three checks finished before cleanup ran.
 The baseline skipped seeding, reported the failed check and dropped its database.
 
+#### Content-only baseline timing 2026-12-10
+
+Two sequential runs of `node scripts/test-baseline.cjs --content-only` passed
+against the local PostgreSQL 16 Compose fixture. Each run created and cleaned
+up its own database and storage roots. The API was built before timing.
+
+| Trial | Migration | Seed | CMS, public pages and cleanup | Total with startup and cleanup |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 6.30 s | 4.96 s | 11.75 s | 27.14 s |
+| 2 | 6.67 s | 4.84 s | 12.57 s | 28.18 s |
+
+A separate invocation adds 15.39–15.61 s outside the three content checks
+on this host. Keep HTTP suites in sequence while hosted timing is pending.
+Assess any future split with a matched serial and split run on the intended
+runner.
+
+### Versioned studio profile checks 2026-12-10
+
+The registration baseline exercises independent revisions, normalized operation
+replay, changes to pending approval, current membership and exact authority,
+cross-event deadlines and checkpoint locks, and archive with retained history.
+It also verifies that a failed notice or audit write rolls back its command.
+The migration check preserves a legacy organization notice on its original
+application and compares fresh and upgraded catalogs.
+
+The first Chromium run passed 183 of 195 cases across applications, entries,
+entry recovery and the performance register. The final focused run passed 14
+cases, including all 12 localized review cases that needed the studio notice
+fixture, and profile recovery after a lost response. Workspace tests, typecheck,
+lint, build and Prisma generation, validation and format checks passed.
+The final full PostgreSQL baseline passed in 141.34 s, including the 30-operation
+global administrator scope check and studio notice delivery. The profile command
+regression covers one retry for a serialization failure at commit.
+
 ### Studio display-name checks
 
 On 2026-12-04 the disposable development database contained one active studio
@@ -448,16 +482,65 @@ On 2026-12-05, the local aggregate preflight reported zero legacy relationship
 mismatches, including `studio_invitations_missing_registration`. That count
 tests the replacement invitation key against the exact registration pair.
 
+On 2026-12-10, the verified local Compose database (`dance_comp`, `public`,
+PostgreSQL 16, 48 applied migrations) had one active studio with its expected
+pending registration, zero studio-scoped invitations and zero relationship
+findings. The aggregate audit distinguishes the total number of studio-scoped
+invitations, those with an exact registration and those missing it. Record the
+intended deployment's host, database, schema and migration state alongside its
+counts. The intended deployment audit remains open.
+
 `scripts/test-migrations.ps1` runs the [studio key rehearsal](../scripts/test-studio-identity-keys.sql)
-after fresh and upgrade catalog parity. In its disposable upgrade fixture, the
-candidate first refuses a used invitation with no matching registration and
-rolls back the partial key change. After resolving the synthetic blocker, the
-candidate validates the replacement keys, removes the legacy event column in
-the fixture, and verifies unchanged studio, invitation, entry, participant,
-score and revision rows. It accepts a second-event entry and invitation for
-the shared studio, rejects scope substitutions, and preserves captured labels.
-The rehearsal rolls back all candidate changes. The deployment still requires
-its own aggregate audit and application verification.
+after fresh and upgrade catalog parity. In the migration 55 upgrade fixture,
+the audit reports two studio-scoped invitations. Both satisfy the legacy key,
+and one lacks the exact registration. The candidate refuses that same
+invitation and rolls back its partial key change. After clearing the synthetic
+blocker, the candidate validates the new keys and removes the event column in
+the fixture. The retained-row comparison covers the old data, studio approval
+and archive receipts, legacy and studio review notices, delivery bindings,
+audit history and an entry receipt with an exact performance revision.
+The fixture accepts a second-event entry and invitation for the shared studio,
+rejects substitutions and verifies the original column, revision and invite
+after rollback.
+
+#### Application cutover checks
+
+The current application runs against migration 55 with the legacy event
+agreement. Before deploying a drop-column migration, verify the replacement
+schema and its matching API/web revision together. Confirm both exact event
+registrations and retained evidence through these paths.
+
+| Area | Verification |
+| --- | --- |
+| Application and authority | Registration creation, decisions, notices, role reconciliation, entry context, performance and private music use the named registration. Deny a different studio or an unrelated event. Verify schedule and results evidence reads. |
+| Studio profile and contact | List/read the studio by stable ID. A profile save or archive reconciles affected roles and can replay its receipt. A contact edit stays scoped to the member. |
+| Roster and images | The roster page and API carry the selected event. A second event's lock still applies. Verify explicit dancer photo scope and studio logo authority before cutover. |
+| Invitations and startup | Retain legacy and staff invitation scope and verify the replacement exact pair for studio invitations. Build, seed and start the application against the replacement schema. |
+
+Current dependencies include the exact-registration query's legacy equality,
+the organizer's studio lookup, profile and contact authority, the studio DTO,
+image access and demo studio creation. The rehearsal tests
+the SQL key replacement. The current build and full disposable API baseline
+passed against migration 55. The baseline took 147.65 s. The coordinated release
+still requires the intended target audit and end-to-end checks with the
+replacement schema.
+
+#### Event-scoped roster verification 2026-12-10
+
+The roster lives under `/events/:eventId/studios/:studioId/dancers` in the API
+and workspace. The entry and application pages pass their selected event,
+including on sign-in return. The API requires the exact registration and
+continues to enforce the legacy event agreement.
+
+All 78 focused API tests and the disposable entry-foundations baseline passed.
+The peer-event fixture verifies 404 for representative and administrator roster
+requests even when the studio has a retained registration for the peer event.
+It also verifies that the peer's lock protects the same roster from an edit
+through its original event. All 196 Chromium cases passed across entries,
+entry recovery, performance editing and applications.
+The workspace tests and full disposable PostgreSQL baseline passed when run
+in sequence, with the baseline taking 149.01 s. Typecheck, lint, build and Prisma
+format, validation and generation passed.
 
 For reproducible schema suitability and synthetic query-plan evidence, run
 `node scripts/audit-schema-fixture.cjs` with the Compose PostgreSQL service running.

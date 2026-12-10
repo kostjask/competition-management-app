@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { Prisma, type PrismaClient, type ContentDocument, type ContentOperation } from "@prisma/client";
 import { CmsPayloadSchema, CmsDocumentSchema, CmsReceiptSchema, CmsPublicSchema, CmsPublicPortalSchema, CmsIdSchema, cmsReadiness, cmsText, eventAgeDate,
   type CmsPayload, type CmsLocale, type CmsPublic, type CmsPublicPortal, type CmsIssue, type AuthoredContent, type AuditRecord } from "@dance/schemas";
@@ -6,13 +5,11 @@ import { ConflictError, ForbiddenError, NotFoundError } from "../errors";
 import type { AuthContext } from "../middleware/auth";
 import { appendAudit } from "./audit";
 import { assertApplicationWindow } from "./registrationPolicy";
+import { jsonDigest as contentDigest } from "./jsonDigest";
+
+export { contentDigest };
 
 type Db = Prisma.TransactionClient;
-export function contentDigest(value: unknown): string {
-  const normalize = (node: unknown): unknown => Array.isArray(node) ? node.map(normalize) : node && typeof node === "object"
-    ? Object.fromEntries(Object.entries(node).sort(([a], [b]) => a.localeCompare(b)).map(([key, row]) => [key, normalize(row)])) : node;
-  return createHash("sha256").update(JSON.stringify(normalize(value))).digest("hex");
-}
 export async function contentAdmin(db: Db, auth: AuthContext) {
   const account = await db.user.findFirst({ where: { id: auth.userId, active: true, emailVerified: true, sessionVersion: auth.sessionVersion,
     roles: { some: { eventId: null, removedAt: null, role: { key: "admin" } } } }, select: { id: true } });

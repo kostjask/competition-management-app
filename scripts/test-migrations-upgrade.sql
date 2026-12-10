@@ -1,8 +1,13 @@
 DO $$
 BEGIN
-    IF EXISTS (SELECT FROM studio_identity_before b LEFT JOIN "Studio" s USING (id) WHERE to_jsonb(s) IS DISTINCT FROM b.record)
+    IF EXISTS (SELECT FROM studio_identity_before b LEFT JOIN "Studio" s USING (id) WHERE to_jsonb(s) - 'revision' IS DISTINCT FROM b.record)
        OR EXISTS (SELECT FROM studio_registration_before b LEFT JOIN "StudioEventRegistration" r USING (id) WHERE to_jsonb(r) IS DISTINCT FROM b.record) THEN
         RAISE EXCEPTION 'Studio registration preparation changed a retained identity or application';
+    END IF;
+    IF EXISTS (SELECT FROM "Studio" WHERE revision <> 1)
+       OR NOT EXISTS (SELECT FROM "ReviewNotice" WHERE id = 'legacy-org-notice' AND "registrationId" = 'registration'
+        AND "studioId" IS NULL AND revision = 4 AND axis = 'ORGANIZATION' AND mode = 'SIMULATED' AND "createdAt" = '2026-01-03') THEN
+        RAISE EXCEPTION 'Studio revision migration changed historical review ownership or initialized an invalid revision';
     END IF;
     IF (SELECT count(*) FROM "StudioEventRegistration" WHERE "studioId" IN ('legacy-unregistered', 'legacy-archived')
         AND "eventId" = 'event' AND status = 'PENDING' AND NOT "canEditDuringReview" AND revision = 1
@@ -61,3 +66,12 @@ BEGIN
         RAISE EXCEPTION 'Shared display name must preserve distinct active studios';
     END IF;
 END $$;
+
+-- Both invitations satisfy the deployed studio foreign key. Only the first has
+-- a registration for the event named on the retained invitation.
+INSERT INTO "Role" (id, key, name) VALUES ('identity-rehearsal-representative', 'representative', 'Representative')
+ON CONFLICT (key) DO NOTHING;
+INSERT INTO "Invitation" (id, email, "roleKey", "roleId", "studioId", "eventId", "createdBy", "createdAt", "expiresAt", "usedAt")
+SELECT fixture.id, 'fixture@example.invalid', r.key, r.id, fixture.studio_id, 'event', 'user', '2026-01-01', '2026-01-02', '2026-01-01'
+FROM (VALUES ('identity-retained-invitation', 'studio'), ('identity-unmatched-invitation', 'legacy-ambiguous')) AS fixture(id, studio_id)
+JOIN "Role" r ON r.key = 'representative';

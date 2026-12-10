@@ -42,7 +42,7 @@ export default function PerformanceEditor({ row, saved, close, context: initialC
   }
   useEffect(() => { if (options && hash.startsWith("#edit-")) document.getElementById(hash.slice(1))?.focus(); }, [hash, options]);
   useEffect(() => { let active = true;
-    void Promise.all([context ? Promise.resolve(context.options.categories) : getCategories(row.eventId), context ? Promise.resolve(context.options.ages) : getAgeGroups(row.eventId), context ? Promise.resolve(context.options.formats) : getFormats(row.eventId), getDancers(row.studioId)])
+    void Promise.all([context ? Promise.resolve(context.options.categories) : getCategories(row.eventId), context ? Promise.resolve(context.options.ages) : getAgeGroups(row.eventId), context ? Promise.resolve(context.options.formats) : getFormats(row.eventId), getDancers(row.eventId, row.studioId)])
       .then(([categories, ages, formats, dancers]) => { if (active) { setOptions({ categories, ages, formats, dancers }); setError(null); } })
       .catch((err: unknown) => { if (active) setError(toUiError(err)); }); return () => { active = false; };
   }, [row.eventId, row.studioId, attempt, context]);

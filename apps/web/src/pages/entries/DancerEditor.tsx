@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CreateDancerBodySchema, UpdateDancerBodySchema, type Dancer, type CreateDancerInput, type UpdateDancerInput } from "@dance/schemas";
+import { CreateDancerBodySchema, UpdateDancerBodySchema, type Dancer, type DancerScope, type CreateDancerInput, type UpdateDancerInput } from "@dance/schemas";
 import { createDancer, updateDancer, deleteDancer, getDancer } from "../../api/dancers";
 import { ApiError, toUiError, type UiError } from "../../api/error";
 import { AccountField } from "../../auth/AccountField";
@@ -9,8 +9,8 @@ import { formatCalendarDate } from "../../i18n/format";
 import { useUnsaved } from "./useUnsaved";
 
 type Operation = { action: "create"; body: CreateDancerInput } | { action: "edit"; body: UpdateDancerInput } | { action: "archive"; body: { operationId: string; expectedRevision: number } };
-export default function DancerEditor({ row: initial, studioId, editable, saved, close, dirtyChanged }: {
-  row: Dancer | null; studioId: string; editable: boolean; saved: (row: Dancer, archived: boolean) => void; close: () => void; dirtyChanged: (dirty: boolean) => void;
+export default function DancerEditor({ row: initial, eventId, studioId, editable, saved, close, dirtyChanged }: DancerScope & {
+  row: Dancer | null; editable: boolean; saved: (row: Dancer, archived: boolean) => void; close: () => void; dirtyChanged: (dirty: boolean) => void;
 }) {
   const { t, locale } = useTranslation();
   const [row, setRow] = useState(initial);
@@ -28,7 +28,7 @@ export default function DancerEditor({ row: initial, studioId, editable, saved, 
   useUnsaved(dirty || operation !== null);
   async function compare() {
     if (!row) return;
-    try { setComparison(await getDancer(studioId, row.id)); setReviewed(false); } catch (err) { setError(toUiError(err)); }
+    try { setComparison(await getDancer(eventId, studioId, row.id)); setReviewed(false); } catch (err) { setError(toUiError(err)); }
   }
   async function save() {
     if (lock.current || comparison || (!operation && (!editable || (archive ? !confirmed : !!row && !dirty)))) return;
@@ -47,9 +47,9 @@ export default function DancerEditor({ row: initial, studioId, editable, saved, 
     }
     const frozen = command; setOperation(frozen); setBusy(true); lock.current = true; setError(null); setAcknowledged(false);
     try {
-      if (frozen.action === "archive" && row) { await deleteDancer(studioId, row.id, frozen.body); saved(row, true); }
+      if (frozen.action === "archive" && row) { await deleteDancer(eventId, studioId, row.id, frozen.body); saved(row, true); }
       else {
-        const response = frozen.action === "create" ? await createDancer(studioId, frozen.body) : frozen.action === "edit" && row ? await updateDancer(studioId, row.id, frozen.body) : null;
+        const response = frozen.action === "create" ? await createDancer(eventId, studioId, frozen.body) : frozen.action === "edit" && row ? await updateDancer(eventId, studioId, row.id, frozen.body) : null;
         if (!response) throw new Error("Missing dancer response");
         setRow(response); setRevision(response.revision); setFields({ firstName: response.firstName, lastName: response.lastName, birthDate: response.birthDate }); saved(response, false);
       }

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { IdSchema } from "./common.schema.js";
+import { StudioProfileFieldSchema } from "./studio.schema.js";
 
 export const AuditActionSchema = z.enum([
   "SCORING_CHANGED", "SCHEDULE_CHANGED", "RESULTS_CALCULATED", "RESULTS_FINALIZED",
@@ -11,7 +12,7 @@ export const AuditActionSchema = z.enum([
   "EVENT_UPDATED", "REGISTRATION_CREATED", "REGISTRATION_CORRECTED", "REGISTRATION_CANCELLED", "REGISTRATION_REAPPLIED",
   "ONBOARDING_SAVED", "ONBOARDING_CANCELLED", "SESSION_REVOKED", "IMAGE_REPLACED", "ACCOUNT_REGISTERED", "EMAIL_VERIFIED", "EMAIL_CORRECTED", "PASSWORD_RESET",
   "TOKEN_ROTATED", "INVITATION_CREATED", "INVITATION_ACCEPTED", "INVITATION_REVOKED",
-  "INVITATION_ROTATED", "ACCESS_GRANTED", "ACCESS_RECONCILED", "ACCESS_REMOVED", "STUDIO_ARCHIVED", "STUDIO_APPROVAL_CHANGED", "REGISTRATION_APPROVAL_CHANGED",
+  "INVITATION_ROTATED", "ACCESS_GRANTED", "ACCESS_RECONCILED", "ACCESS_REMOVED", "STUDIO_ARCHIVED", "STUDIO_PROFILE_UPDATED", "STUDIO_APPROVAL_CHANGED", "REGISTRATION_APPROVAL_CHANGED",
 ]);
 export const AuditActorSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("USER"), userId: IdSchema }),
@@ -21,6 +22,7 @@ export const AuditMetadataSchema = z.strictObject({
   sessionScope: z.enum(["browser", "account"]).optional(),
   operationId: z.uuid().optional(), documentId: z.uuid().optional(), revisionId: z.uuid().nullable().optional(), assetId: z.uuid().optional(),
   revision: z.int().positive().optional(),
+  studioFields: z.array(StudioProfileFieldSchema).optional(),
   reasonCode: z.enum(["CONTACT_ORGANIZER", "INCOMPLETE_DETAILS", "INELIGIBLE", "CAPACITY"]).nullable().optional(),
   reviewAllowed: z.boolean().optional(),
   fromStage: z.enum(["PRE_REGISTRATION", "REGISTRATION_OPEN", "DATA_REVIEW", "SCHEDULED", "LIVE", "FINALIZED", "ENDED", "CANCELLED"]).optional(),

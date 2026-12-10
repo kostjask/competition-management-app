@@ -103,7 +103,7 @@ studios and contradictory legacy cross-event registrations are not exposed.
 `PATCH /events/:eventId/studio-registrations/:studioId` is global-admin-only:
 
 ```json
-{ "status": "APPROVED", "revision": 1, "canEditDuringReview": false }
+{ "status": "APPROVED", "revision": 1, "studioRevision": 2, "canEditDuringReview": false }
 ```
 
 Review accepts PENDING/APPROVED/REJECTED in pre/open/review stages. CANCELLED and
@@ -119,7 +119,8 @@ rejection defaults to CONTACT_ORGANIZER, other decisions clear it. These codes
 have ET/EN/RU copy; no authored review prose is accepted. Omitted review allowance
 is preserved. It governs existing entry correction gates, never pending profile
 corrections or new applications in DATA_REVIEW. Matching immediate retries are
-no-ops; stale conflicting revisions return 409. Concurrent operations serialize.
+no-ops while the reviewed studio revision still matches. Stale registration or
+studio revisions return 409. Concurrent operations serialize.
 
 `DELETE /events/:eventId/studio-registrations/:studioId?revision=3` returns 204.
 An active owner/global admin may cancel only PENDING in pre/open/review, also
@@ -130,7 +131,7 @@ cannot cancel a newer reapplication. Missing/malformed revision is 400; stale is
 
 DTO: id, studioId, eventId, status (PENDING/APPROVED/REJECTED/LOCKED/CANCELLED),
 revision, nullable decisionReason, canEditDuringReview, ISO UTC createdAt/updatedAt,
-nextActor (ORGANIZER/APPLICANT/NONE) and studio { id, name, approvalStatus, country,
+nextActor (ORGANIZER/APPLICANT/NONE) and studio { id, revision, name, approvalStatus, country,
 city }. nextActor describes who should inspect next; it grants no permission or
 promise that a closed window permits a write. Private contacts/billing/storage,
 creator and retry digests are omitted. The studio summary also includes nullable
@@ -138,7 +139,7 @@ approvalReason using the same semantic reason vocabulary. Studio profile registr
 revision/reason but omit nextActor. All errors use the global localized envelope.
 
 Frontend helpers use shared inferred contracts; createStudio also accepts the
-reapplication body, updateStudioRegistration requires revision and cancellation
+reapplication body, updateStudioRegistration requires both revisions and cancellation
 requires revision as a separate argument. P4/P5 mount review/status/correction
 pages; [current evidence](../APPLICATION_REVIEW_VALIDATION.md) records their scope.
 
@@ -162,9 +163,11 @@ active event/studio and active owner or global admin. It returns:
 - notifications: id, revision, axis (ORGANIZATION/EVENT), createdAt and state.
 
 No audit actors, recipients, encrypted bodies, provider IDs or credentials appear.
-History is chronological and notification intents newest first. Organization and
-event decisions each increment the same application revision and atomically queue
-one notice per changed decision. Matching retries add neither notice nor audit.
+History is chronological and notification intents newest first. Event decisions
+advance the application revision and queue a notice on that registration.
+Historical organization notices retain their original scope. Current organization
+decisions and notices use the studio revision and the [studio review endpoint](studios.md#representative-contact-and-review-history).
+Matching retries add neither notice nor audit.
 Notification persistence/audit/access failure rolls back the entire decision.
 
 States are SIMULATED (fake mode, no email), NO_RECIPIENT (no eligible verified

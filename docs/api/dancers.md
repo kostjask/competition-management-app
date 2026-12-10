@@ -2,24 +2,27 @@
 
 [API index](../API.md) · Paths are relative to `/api/v1` unless shown in full.
 
-Dancer collection routes are `GET`/`POST /api/v1/studios/:studioId/dancers`.
-Item routes use `GET`, `PATCH`, and `DELETE` at
-`/api/v1/studios/:studioId/dancers/:dancerId`. The old `/api/v1/dancers` paths
-are removed. Authentication runs once at the studio mount; controllers derive
-event scope from the stored studio, not submitted body/query relationships.
+Dancer collection routes are `GET` and `POST /api/v1/events/:eventId/studios/:studioId/dancers`.
+Item routes use `GET`, `PATCH` and `DELETE` at the same path followed by
+`/:dancerId`. The earlier studio-only routes return 404 after authentication.
+Authentication runs at the event mount. Every request needs an active studio
+and its exact registration for the event named in the path. Body fields cannot
+supply a different event or studio.
 
 Non-admin access requires all of:
 
-- `dancer.manage` permission for the studio's event or globally.
+- `dancer.manage` permission for the requested event or globally.
 - Active representative membership in that studio.
-- An active, organization-approved studio and an `APPROVED` registration matching
-  its current `Studio.eventId`. Another event's registration does not grant access.
+- An organization-approved studio and an `APPROVED` registration in that event.
+
+The legacy `Studio.eventId` agreement still guards that registration during
+the identity migration. Global administrators also need the exact registration
+and can read its roster before approval.
 
 These requirements apply to reads and writes. Reads remain available when event
 stages prohibit edits. Unconfigured events allow representative writes in
 `REGISTRATION_OPEN`, or in `DATA_REVIEW` with that registration's review allowance.
-Configured events use the checkpoint policy below. The route still derives
-authority from the studio's stored event during the identity migration.
+Configured events use the checkpoint policy below.
 
 POST accepts trimmed, nonblank `firstName`, `lastName`, and calendar `birthDate`:
 

@@ -31,7 +31,10 @@ module.exports = async function checkStudioRegistrations({ client, baseUrl, admi
     const match = route.match(/^\/events\/([^/]+)\/studio-registrations\/([^/?]+)/);
     if (match && ['PATCH', 'DELETE'].includes(method)) {
       const row = await client.studioEventRegistration.findUnique({ where: { studioId_eventId: { studioId: match[2], eventId: match[1] } } });
-      if (method === 'PATCH' && body.revision === undefined) body = { ...body, revision: row?.revision ?? 1 };
+      if (method === 'PATCH') {
+        const studio = await client.studio.findUnique({ where: { id: match[2] } });
+        body = { revision: row?.revision ?? 1, studioRevision: studio?.revision ?? 1, ...body };
+      }
       if (method === 'DELETE' && !route.includes('?')) route += '?revision=' + (row?.revision ?? 1);
     }
     const response = await fetch(`${baseUrl}/api/v1${route}`, {

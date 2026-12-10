@@ -13,7 +13,7 @@ export function DecisionForm({ row, axis, disabled, primary, locked, submit }: {
   const [allow, setAllow] = useState(row.canEditDuringReview);
   const prefix = axis === "ORGANIZATION" ? "organization" : "event";
   const headingId = `${prefix}-decision`;
-  return <form className="application-decision" aria-labelledby={headingId} onSubmit={event => { event.preventDefault(); const parsed = UpdateStudioRegistrationBodySchema.safeParse({ revision: row.revision, status, reason: status === "REJECTED" ? reason : null, ...(axis === "EVENT" && { canEditDuringReview: allow }) }); if (parsed.success) submit(parsed.data); }}>
+  return <form className="application-decision" aria-labelledby={headingId} onSubmit={event => { event.preventDefault(); const parsed = UpdateStudioRegistrationBodySchema.safeParse({ revision: row.revision, studioRevision: row.studio.revision, status, reason: status === "REJECTED" ? reason : null, ...(axis === "EVENT" && { canEditDuringReview: allow }) }); if (parsed.success) submit(parsed.data); }}>
     <h3 id={headingId}>{t(axis === "ORGANIZATION" ? "Application.organization" : "Application.event")}</h3>
     {locked && <p className="ui-help">{t("Application.eventDecisionLocked")}</p>}
     <fieldset disabled={disabled || locked}>

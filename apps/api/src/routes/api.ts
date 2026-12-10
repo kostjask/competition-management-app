@@ -39,6 +39,7 @@ export function apiRouter(prisma: PrismaClient, recoveryDelivery?: RecoveryDeliv
     authenticate,
     eventsRouter(prisma),
     studioRegistrationsRouter(prisma),
+    dancersRouter(prisma),
     judgesRouter(prisma),
     staffRouter(prisma),
     categoriesRouter(prisma),
@@ -51,7 +52,7 @@ export function apiRouter(prisma: PrismaClient, recoveryDelivery?: RecoveryDeliv
     scoringRouter(prisma),
     resultsRouter(prisma),
   );
-  router.use("/studios", authenticate, studiosRouter(prisma), dancersRouter(prisma));
+  router.use("/studios", authenticate, studiosRouter(prisma));
   router.use("/images", authenticate, imagesRouter(prisma));
 
   // users.ts is empty; user management remains deferred.

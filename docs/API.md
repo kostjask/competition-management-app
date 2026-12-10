@@ -49,7 +49,7 @@ Use only the methods listed in the linked contract. Shared schemas own exact sha
 | Application estimates | PATCH /events/:eventId/studio-registrations/:studioId/estimates; history in registration /review | [Planning estimates](api/registrations.md#planning-estimates) |
 | Private music | Revisioned policy/preparation, multipart replacement, current-version private ranges and separate acceptance/correction | [Music](api/music.md) |
 | Studios | /studios; /:studioId; approval/representatives actions | [Studios](api/studios.md) |
-| Dancers | /studios/:studioId/dancers; /:dancerId | [Dancers](api/dancers.md) |
+| Dancers | /events/:eventId/studios/:studioId/dancers; /:dancerId | [Dancers](api/dancers.md) |
 | Performances | /events/:eventId/performances; /:performanceId; POST /:performanceId/restore | [Performances](api/performances.md) |
 | Studio checkpoints | /events/:eventId/entry-configuration; /events/:eventId/studios/:studioId/entry-review | [Entry checkpoints](api/entry-workflow.md) |
 | Entry editor context | /events/:eventId/studios/:studioId/entry-context | [Scoped options and locks](api/entry-context.md) |

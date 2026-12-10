@@ -48,7 +48,7 @@ user-management, deletion, or other product features.
 | Studio registrations | `GET, POST /events/:eventId/studio-registrations` | `PATCH, DELETE /events/:eventId/studio-registrations/:studioId` |
 | Studios | `GET /studios` | `GET, PATCH, DELETE /studios/:studioId`; `PATCH /studios/:studioId/approval` |
 | Representatives | under `/studios/:studioId` | `PATCH /representatives/:representativeId` |
-| Dancers | `GET, POST /studios/:studioId/dancers` | `GET, PATCH, DELETE /studios/:studioId/dancers/:dancerId` |
+| Dancers | `GET, POST /events/:eventId/studios/:studioId/dancers` | `GET, PATCH, DELETE /events/:eventId/studios/:studioId/dancers/:dancerId` |
 | Performances | `GET, POST /events/:eventId/performances` | `GET, PATCH, DELETE /events/:eventId/performances/:performanceId` |
 | Invitations | `GET, POST /invitations` | `GET /invitations/:token`; `POST /invitations/accept` |
 | Images | `/images` | `POST /events/:eventId`, `/users/:userId`, `/dancers/:dancerId`, `/studios/:studioId` |

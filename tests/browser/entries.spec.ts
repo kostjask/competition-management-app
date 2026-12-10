@@ -1,11 +1,13 @@
 import { test, expect, type Page } from "@playwright/test";
 import { chooseWorkspaceLanguage } from "./workspace-language";
 import { CreateDancerBodySchema, UpdateDancerBodySchema, DancerArchiveBodySchema, CreatePerformanceBodySchema, UpdatePerformanceBodySchema,
-  DancerSchema, PerformanceSchema, StudioSchema, EntryContextSchema, EntryFieldSchema, EntryReviewSchema, EntryCommandSchema, EntryReceiptSchema, type Dancer, type Performance, type UserProfile } from "../../packages/schemas/src/index";
+  DancerSchema, PerformanceSchema, EntryContextSchema, EntryFieldSchema, EntryReviewSchema, EntryCommandSchema, EntryReceiptSchema, type Dancer, type Performance, type UserProfile } from "../../packages/schemas/src/index";
 import { getTranslation, type TranslationKey } from "../../apps/web/src/i18n/translations";
 import type { Locale } from "../../apps/web/src/i18n/locale";
 
 const base = "/app/events/e/studios/s/performances";
+const roster = "/app/events/e/studios/s/dancers";
+const rosterApi = "/api/v1/events/e/studios/s/dancers";
 const denied = { code: "FORBIDDEN", reason: "stageLocked", params: {}, issues: [] };
 async function fixture(page: Page, locale: Locale = "en", width = 390) {
   await page.setViewportSize({ width, height: 950 });
@@ -13,8 +15,7 @@ async function fixture(page: Page, locale: Locale = "en", width = 390) {
   const instant = "2026-01-01T00:00:00.000Z";
   const dancer = DancerSchema.parse({ id: "d", revision: 1, studioId: "s", firstName: "Synthetic", lastName: "Dancer", birthDate: "2012-02-29", photoUrl: null });
   const user: UserProfile = { id: "rep", name: "Synthetic representative", email: "rep@example.invalid", isAdmin: false, roles: [], permissions: [{ eventId: "e", keys: ["performance.manage", "dancer.manage"] }], preferredLocale: null, createdAt: instant };
-  const studio = StudioSchema.parse({ id: "s", eventId: "e", name: "Synthetic studio", approvalStatus: "APPROVED", country: null, city: null, directorName: null, directorPhone: null, invoiceDetails: null, logoUrl: null, registrations: [], representatives: [] });
-  const context = EntryContextSchema.parse({ eventId: "e", studioId: "s", studioName: studio.name, eventName: "Synthetic competition", ageDate: "2026-11-01", timeZone: "Europe/Tallinn", settings: null, issues: [], writableFields: EntryFieldSchema.options,
+  const context = EntryContextSchema.parse({ eventId: "e", studioId: "s", studioName: "Synthetic studio", eventName: "Synthetic competition", ageDate: "2026-11-01", timeZone: "Europe/Tallinn", settings: null, issues: [], writableFields: EntryFieldSchema.options,
     options: { categories: [{ id: "c", eventId: "e", name: "Dance" }], ages: [{ id: "a", eventId: "e", name: "Children", minAge: 0, maxAge: 17 }], formats: [{ id: "f", eventId: "e", name: "Solo", minParticipants: 1, maxParticipants: 1, maxDurationSeconds: 210 }] } });
   const state = { dancers: [dancer], entries: [] as Performance[], operations: new Map<string, Dancer>(), creates: [] as unknown[], updates: [] as unknown[],
     lose: false, expired: false, reject: false, fail: false, context, adminReads: 0, hold: Promise.resolve(), readHold: Promise.resolve() };
@@ -24,9 +25,8 @@ async function fixture(page: Page, locale: Locale = "en", width = 390) {
     if (path.endsWith("/auth/login")) { state.expired = false; return route.fulfill({ json: { session: "cookie", expiresAt: "2099-01-01T00:00:00Z", user: { id: user.id, email: user.email, name: user.name } } }); }
     if (state.expired) return route.fulfill({ status: 401, json: { ...denied, code: "UNAUTHORIZED", reason: "authenticationRequired" } });
     if (path.endsWith("/entry-context")) { await state.readHold; return state.fail ? route.abort() : route.fulfill({ json: state.context }); }
-    if (path === "/api/v1/studios/s") return route.fulfill({ json: studio });
-    if (path.startsWith("/api/v1/studios/s/dancers")) {
-      const id = path.split("/")[6];
+    if (path === rosterApi || path.startsWith(rosterApi + "/")) {
+      const id = path.split("/")[8];
       if (method === "GET") return route.fulfill(id ? state.dancers.find(row => row.id === id) ? { json: state.dancers.find(row => row.id === id) } : { status: 404, json: { ...denied, reason: "notFound" } } : { json: state.dancers });
       const body = method === "POST" ? CreateDancerBodySchema.parse(route.request().postDataJSON()) : method === "PATCH" ? UpdateDancerBodySchema.parse(route.request().postDataJSON()) : DancerArchiveBodySchema.parse(route.request().postDataJSON());
       state.updates.push(body); await state.hold;
@@ -70,7 +70,7 @@ for (const locale of ["et", "en", "ru"] as const) for (const width of [320, 390,
     const state = await fixture(page, locale, width); const t = (key: TranslationKey) => getTranslation(key, locale);
     await page.addInitScript(mode => localStorage.setItem("workspace-appearance", mode), width === 320 || width === 1440 ? "night" : "day");
     const errors: string[] = []; page.on("pageerror", error => errors.push(error.message));
-    await page.goto("/app/studios/s/dancers"); await expect(page.getByRole("table")).toBeVisible();
+    await page.goto(roster); await expect(page.getByRole("table")).toBeVisible();
     await expect(page).toHaveTitle(new RegExp(t("Roster.title")));
     await page.getByRole("button", { name: t("Roster.add"), exact: true }).click();
     await expect(page.locator("#dancer-editor-title")).toBeFocused();
@@ -97,7 +97,7 @@ for (const locale of ["et", "en", "ru"] as const) for (const width of [320, 390,
 }
 
 test("dancer uncertain response, session retry, comparison and archive retain their exact operation", async ({ page }, info) => {
-  const state = await fixture(page); await page.goto("/app/studios/s/dancers");
+  const state = await fixture(page); await page.goto(roster);
   await page.getByRole("button", { name: "Edit dancer: Synthetic Dancer" }).click();
   await page.locator("#dancer-firstName").fill("Retained"); state.expired = true;
   await page.getByRole("button", { name: getTranslation("Entry.save", "en"), exact: true }).click(); await expect(page.getByRole("dialog")).toBeVisible();
@@ -139,11 +139,26 @@ test("selected correction enables only its field and links the server's saved-dr
 test("roster loading, read failure and retry preserve editor fields", async ({ page }, info) => {
   const state = await fixture(page); let release = () => {};
   state.readHold = new Promise<void>(resolve => { release = resolve; });
-  await page.goto("/app/studios/s/dancers"); await expect(page.locator(".entry-loading")).toBeVisible();
+  await page.goto(roster); await expect(page.locator(".entry-loading")).toBeVisible();
   await page.screenshot({ path: info.outputPath("roster-loading.png"), fullPage: true }); release();
   await page.getByRole("button", { name: "Edit dancer: Synthetic Dancer" }).click(); await page.locator("#dancer-lastName").fill("Keep local");
   state.fail = true; await page.getByRole("button", { name: "Refresh options and locks", exact: true }).click(); await expect(page.locator(".ui-error-summary")).toBeFocused(); await expect(page.locator("#dancer-lastName")).toHaveValue("Keep local");
   state.fail = false; await page.getByRole("button", { name: "Try again", exact: true }).click(); await expect(page.locator("#dancer-lastName")).toBeEnabled(); await expect(page.locator("#dancer-lastName")).toHaveValue("Keep local");
+});
+
+test("roster requests stay on the event in the URL when the registration is unavailable", async ({ page }) => {
+  await fixture(page);
+  const savedRosterRequests: string[] = [];
+  page.on("request", request => {
+    if (new URL(request.url()).pathname === rosterApi) savedRosterRequests.push(request.url());
+  });
+  const requestedRoster = page.waitForRequest(request =>
+    request.method() === "GET" && new URL(request.url()).pathname === "/api/v1/events/other/studios/s/dancers");
+  await page.goto("/app/events/other/studios/s/dancers");
+  await requestedRoster;
+  await expect(page.locator(".ui-error-summary")).toBeVisible();
+  await expect(page.getByRole("table")).toHaveCount(0);
+  expect(savedRosterRequests).toEqual([]);
 });
 
 async function submissionFixture(page: Page, locale: Locale = "en", width = 390) {
