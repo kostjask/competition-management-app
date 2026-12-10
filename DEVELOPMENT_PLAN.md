@@ -1,6 +1,6 @@
 # Development checkpoint
 
-Updated: 2026-12-10. This file owns current priority, state summary and release
+Updated: 2026-12-11. This file owns current priority, state summary and release
 gates. [Product scope](docs/PRODUCT_SCOPE.md) owns audiences/features; roadmaps own
 task checkboxes. [The map](docs/README.md) routes selected work to its docs/source.
 
@@ -12,6 +12,14 @@ rendered Material Studio and Backstage implementation. The
 source and rendered findings, control decisions and acceptance by role.
 Keep the Material action hierarchy and reduce the corner radius. The redesign
 must address role and event navigation, task hierarchy and complete Day and Night modes.
+
+The [organizer workspace audit](docs/UX_REDESIGN_PLAN.md#organizer-workspace-audit-2026-12-11)
+and follow-up are implemented locally. The organizer landing puts live events
+first and opens the stage-specific task directly. Event names open the
+overview, preferred dates and venue help distinguish editions, and both
+pending-review shortcuts stay scoped to the row. The next local design slice
+is the expanded mobile event menu and its event context. Director and venue
+acceptance remain open.
 
 The first implementation pass is locally available. The development-only
 `/app/__fixtures/redesign` exercises organizer event-to-Live, applicant-to-next-task,

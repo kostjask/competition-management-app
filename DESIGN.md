@@ -17,8 +17,10 @@ trigger style.
 
 The working organizer routes use a shared rail for all nine event destinations.
 At narrow widths it becomes a Manage event disclosure with the current section
-visible. The top bar handles app-wide navigation. The organizer overview
-promotes the next action for the event stage and keeps the applicant form available.
+visible. The top bar handles app-wide navigation. Organizer workspace rows show
+the event stage, date and venue beside the next task and pending review links.
+Live events appear first. The event name opens the overview, which promotes the
+same stage action and keeps the applicant form available.
 
 The live console pairs current and next performance with the queue controls.
 Later performances are available in a disclosure. The judge sheet keeps the

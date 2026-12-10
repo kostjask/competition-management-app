@@ -9,21 +9,10 @@ import { useAuth } from "../../auth/useAuth";
 import { OrganizerEvent } from "../../components/layouts/OrganizerEventLayout";
 import { Button, ErrorSummary, LoadingState } from "../../components/ui/Foundation";
 import { discoveryTime, eventDateRange, eventLocality } from "../../features/events/discovery";
-import { stageKey } from "../../features/events/setup";
+import { organizerStageAction, stageKey } from "../../features/events/setup";
 import { EventContent } from "./EventContent";
 import { PrivateEventImage } from "./EventImage";
 import "./event-discovery.css";
-
-const organizerActions = {
-  PRE_REGISTRATION: { path: "setup", label: "Setup.title" },
-  REGISTRATION_OPEN: { path: "applications", label: "Application.review" },
-  DATA_REVIEW: { path: "applications", label: "Application.review" },
-  SCHEDULED: { path: "schedule", label: "Schedule.title" },
-  LIVE: { path: "live", label: "Events.sectionLive" },
-  FINALIZED: { path: "results", label: "Results.title" },
-  ENDED: { path: "results", label: "Results.title" },
-  CANCELLED: { path: "setup", label: "Setup.title" },
-} as const satisfies Record<Event["stage"], { path: string; label: string }>;
 
 export default function EventInfo() {
   const [now, setNow] = useState(() => Date.now());
@@ -52,7 +41,7 @@ export default function EventInfo() {
   }, [id, attempt]);
 
   const open = data && ["PRE_REGISTRATION", "REGISTRATION_OPEN"].includes(data.stage) && (!data.registrationDeadline || now < Date.parse(data.registrationDeadline));
-  const organizerAction = isAdmin && data ? organizerActions[data.stage] : null;
+  const organizerAction = isAdmin && data ? organizerStageAction[data.stage] : null;
   const eventTime = (instant: string, event: Event) => discoveryTime(instant, locale, event.timeZone, event.country, user?.preferredDateFormat);
 
   const content = (

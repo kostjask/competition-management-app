@@ -11,12 +11,12 @@ const event = (): Event => ({ id: "e", name: "Synthetic competition", startsAt: 
 const error = (reason = "concurrentChange") => ({ code: "CONFLICT", reason, params: {}, issues: [] });
 async function install(page: Page, locale: Locale = "en", width = 390) {
   await page.setViewportSize({ width, height: 950 }); await page.addInitScript(value => localStorage.setItem("app-language", value), locale);
-  const state = { current: event(), admin: true, valid: true, readFail: false, writeFailure: 0, loseResponse: false, writes: [] as Record<string, unknown>[], creates: [] as Record<string, unknown>[], empty: false };
+  const state = { current: event(), additionalEvents: [] as Event[], dateFormat: null as UserProfile["preferredDateFormat"], admin: true, valid: true, readFail: false, writeFailure: 0, loseResponse: false, writes: [] as Record<string, unknown>[], creates: [] as Record<string, unknown>[], empty: false };
   await page.route("**/api/v1/**", async route => {
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith("/auth/login")) { state.valid = true; return route.fulfill({ json: { session: "cookie", expiresAt: "2027-06-01T00:00:00.000Z", user: { id: "organizer", email: "organizer@example.invalid", name: "Synthetic organizer" } } }); }
     if (!state.valid) return route.fulfill({ status: 401, json: error("authenticationRequired") });
-    if (path.endsWith("/auth/profile")) return route.fulfill({ json: user(state.admin) });
+    if (path.endsWith("/auth/profile")) return route.fulfill({ json: { ...user(state.admin), preferredDateFormat: state.dateFormat } });
     if (route.request().method() === "POST" && path.endsWith("/events")) {
       const body: Record<string, unknown> = route.request().postDataJSON(); state.creates.push(body);
       const { operationId: _operationId, ...fields } = body;
@@ -33,7 +33,7 @@ async function install(page: Page, locale: Locale = "en", width = 390) {
       return route.fulfill({ json: state.current });
     }
     if (state.readFail) return route.abort();
-    if (path === "/api/v1/events") return route.fulfill({ json: state.empty ? [] : [state.current] });
+    if (path === "/api/v1/events") return route.fulfill({ json: state.empty ? [] : [state.current, ...state.additionalEvents] });
     if (path === "/api/v1/events/e") return route.fulfill({ json: state.current });
     if (path.endsWith("/studio-registrations") && route.request().method() === "GET") return route.fulfill({ json: [] });
     return route.fulfill({ status: 404, json: error("recordNotFound") });
@@ -256,6 +256,41 @@ test("organizer overview offers the task for the current event stage", async ({ 
   await page.reload();
   await expect(actions.getByRole("link", { name: label("Events.sectionLive"), exact: true })).toHaveAttribute("href", "/app/admin/events/e/live");
 });
+
+for (const locale of ["et", "en", "ru"] as const) for (const [mode, width] of [["night", 320], ["day", 1440]] as const) {
+  test(`${locale} organizer workspace puts the live event and its action first in ${mode} at ${width}px`, async ({ page }, info) => {
+    const state = await install(page, locale, width);
+    state.current.venue = null;
+    state.additionalEvents = [{ ...event(), id: "live", name: "Synthetic festival on stage", stage: "LIVE" }];
+    state.dateFormat = "DAY_MONTH_YEAR";
+    await page.addInitScript(value => localStorage.setItem("workspace-appearance", value), mode);
+    await page.goto("/app/admin");
+    const events = page.getByRole("main").getByRole("listitem");
+    const current = events.first();
+    await expect(current.getByRole("heading", { name: "Synthetic festival on stage" })).toBeVisible({ timeout: 2000 });
+    await expect(current.getByText("01.06.2027", { exact: true })).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("data-workspace-mode", mode);
+    const overview = current.getByRole("link", { name: "Synthetic festival on stage", exact: true });
+    await expect(overview).toHaveAttribute("href", "/app/events/live");
+    const live = current.getByRole("link", { name: new RegExp(label("Events.sectionLive", locale)) });
+    await expect(live).toHaveAttribute("href", "/app/admin/events/live/live");
+    await expect(events.nth(1).getByRole("link", { name: new RegExp(label("Setup.title", locale)) })).toHaveAttribute("href", "/app/admin/events/e/setup");
+    for (const axis of ["ORGANIZATION", "EVENT"]) {
+      await expect(current.locator(`a[href="/app/admin/events/live/applications?axis=${axis}&status=PENDING"]`)).toBeVisible();
+    }
+    await overview.focus();
+    await page.keyboard.press("Tab");
+    await expect(live).toBeFocused();
+    expect(await live.evaluate(element => {
+      const { bottom, height, right } = element.getBoundingClientRect();
+      return bottom <= innerHeight && right <= innerWidth && height >= 44;
+    })).toBe(true);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: info.outputPath("organizer-workspace.png"), fullPage: true });
+    await live.press("Enter");
+    await expect(page).toHaveURL("/app/admin/events/live/live");
+  });
+}
 
 for (const [locale, width] of [["en", 320], ["ru", 390], ["et", 768], ["en", 1440]] as const) {
   test(`${locale} S01/S02/S05 organizer screens and discovery states at ${width}px`, async ({ page }, info) => {

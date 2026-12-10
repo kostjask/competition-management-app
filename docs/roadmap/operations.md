@@ -227,7 +227,11 @@ for screen-by-screen decisions, control coverage and Day/Night requirements.
    in Day and Night and corrected the save-to-preview focus handoff. The
    [local runner](../CONTENT_EDITOR_VALIDATION.md#local-rehearsal-setup) supplies
    the real workspace, disposable publication and signed-out public pages. The
-   user deferred manual testing. When it resumes, start with the
+   [organizer landing audit](../UX_REDESIGN_PLAN.md#organizer-workspace-audit-2026-12-11)
+   delivered direct stage actions, live-first ordering and scoped review
+   shortcuts locally. Next, review the shared mobile event menu and event
+   context across organizer destinations. The user deferred manual testing.
+   When it resumes, start with the
    [director rehearsal](../CONTENT_EDITOR_VALIDATION.md#director-rehearsal),
    then record feedback on the remaining role journeys, including sign-out and
    the personal date format.

@@ -101,6 +101,52 @@ Stop a slice from advancing when an advertised destination is unusable for the r
 | S13–S16 | [Schedule and session editor](../apps/web/src/pages/schedule/), [scoring setup](../apps/web/src/pages/scoring/ScoringPage.tsx), [stage controls](../apps/web/src/pages/moderator/ModeratorControls.tsx), [judge controls](../apps/web/src/pages/judge/JudgeInterface.tsx) and [private results](../apps/web/src/pages/results/ResultsPage.tsx). |
 | S18–S20 | [Public site shell and page bodies](../packages/public-site/src/index.tsx), [public route variants](../packages/public-site/src/routes.ts), [CMS commands](../apps/web/src/pages/content/ContentPage.tsx) and [CMS field controls](../apps/web/src/pages/content/ContentFields.tsx). |
 
+## Organizer workspace audit 2026-12-11
+
+Impeccable critique and technical audit focused on S05, from the organizer
+workspace to the event overview and Live console. Playwright rendered synthetic
+events and accounts. The baseline review used the 320–1440 px workspace and
+expanded event menu, a two-event Night trace at 320 px, and the assigned Live
+console at 390 px. The original workspace scored **22/40** for usability and
+**13/20** for technical quality on the sampled flow. The scores are heuristic
+judgments. The workspace made the stage visible and the two approval records
+independent. Its generic administration layout gave event creation more visual
+weight than the work already in progress.
+
+Status visibility, consistency and recovery scored 3/4 each. Efficiency
+scored 1/4. Terminology, user control, error prevention, recognition, visual
+hierarchy and help scored 2/4 each. The technical review scored accessibility,
+theming and reflow at 3/4, with performance and implementation at 2/4 each.
+
+| Priority | Observed friction | Disposition |
+| --- | --- | --- |
+| P1 | A pre-registration event with missing fields appears ahead of a running event. Live is absent from both actions in the running event's row. | Put live events first and share the stage action with the event overview. Create event stays secondary when the list has events. |
+| P2 | Event titles repeat in each action. At 320 px the labels wrap and the organizer has no direct overview link or date and venue on the landing. | Link the title to the event overview. Show the stage, event-local date and venue together. Keep the event name in each action's accessible name. |
+| P2 | The approval totals are unlabeled as pending and the generic retry has little context in a multi-event list. | Group both filtered links under Pending reviews and label the retry Reload pending reviews. Keep their event scope in the accessible names. |
+| P2 | The expanded mobile event menu gives nine links equal prominence and pushes the selected event below the menu. | Review grouping and current-event context in the next shared-navigation slice. Keep Overview, Setup and Live directly reachable by keyboard. |
+
+The weakest usability dimensions were efficiency for a returning stage lead,
+event recognition for a director comparing editions, and visual hierarchy on a
+phone. The technical pass checked keyboard order, target size, reflow, token use
+and request structure. A pending-review read still runs once per event. Its
+latency at real event volumes remains unmeasured.
+
+The new browser regression failed on the original list ordering. Six localized
+cases pass after the change, with mobile Night and desktop Day captures in ET,
+EN and RU. They check the event-local preferred date format, both scoped review
+links, a keyboard jump to the correct Live route and a 44 px action at 320 px.
+All 73 Chromium checks passed across event setup, account preferences,
+moderation and the redesign preview. The retained setup path still opens
+registration through F05. Workspace tests, typecheck, lint, build and Prisma
+generation and validation passed. Prisma's format check flagged the unchanged
+schema.
+The Impeccable detector returned no findings on the four edited UI source files
+or on the rendered organizer landing at 320 px in Russian Night and 1440 px in
+English Day. Hallmark reported two observations in the shared stylesheet about
+the display font and the catalog of filled button variants. Playwright supplied
+the rendered check.
+Director, assistive-technology and venue acceptance remain open.
+
 ## Evidence boundaries
 
 This pass used the live VS Code preview's local URL for real organizer sign-in and the unassigned moderator reproduction. Isolated Chromium fixtures supplied repeatable roles, contents and state transitions. The source inventory spanned 88 TSX files and enumerated 236 button and 151 link declarations across shared, routed and fixture UI. Those are source counts. Repeated rows, roles and data create more rendered instances.
