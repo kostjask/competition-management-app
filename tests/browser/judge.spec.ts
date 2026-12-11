@@ -60,6 +60,7 @@ async function fixture(page: Page, locale: Locale = "en") {
     if (url.pathname.endsWith("/auth/login")) { state.expired = false; return route.fulfill({ json: { session: "cookie", expiresAt: "2099-01-01T00:00:00.000Z", user } }); }
     if (state.denied) return route.fulfill({ status: 403, json: error("permissionDenied") });
     if (state.expired) return route.fulfill({ status: 401, json: error("authenticationRequired") });
+    if (url.pathname.endsWith("/dance-express/workspace")) return route.fulfill({ json: { kind: "judge", eventId: "e" } });
     if (url.pathname.endsWith("/scoring/judge")) {
       const op = url.searchParams.get("operationId"); state.reads.push(op);
       return route.fulfill({ json: { ...workspace, acknowledgement: op ? state.acks.get(op) ?? null : null } });
@@ -89,12 +90,30 @@ async function fixture(page: Page, locale: Locale = "en") {
   return state;
 }
 
+test("Dance Express leaves other assigned judging links usable after the edition changes", async ({ page }) => {
+  await fixture(page, "en");
+  let assigned = true;
+  await page.route("**/api/v1/events/dance-express/workspace?role=judge", route => route.fulfill({
+    json: assigned ? { kind: "judge", eventId: "e" } : { kind: "noAssignment" },
+  }));
+  await page.goto("/app/judge");
+  await expect(page).toHaveURL(scorePath);
+  assigned = false;
+  await page.goto("/app/judge");
+  await expect(page.getByRole("heading", { name: getTranslation("DanceExpress.noAssignment", "en") })).toBeVisible();
+  await page.getByRole("link", { name: getTranslation("DanceExpress.assignments", "en"), exact: true }).click();
+  await expect(page.getByRole("link", { name: "Winter competition" })).toHaveAttribute("href", scorePath);
+  await expect(page).toHaveTitle(`${getTranslation("DanceExpress.assignments", "en")} | ${getTranslation("Shell.brand", "en")}`);
+  await page.getByRole("link", { name: "Winter competition" }).click();
+  await expect(page.getByRole("textbox", { name: labels.en, exact: true })).toBeEditable();
+});
+
 for (const [locale, width] of [["et", 320], ["en", 390], ["ru", 768], ["en", 1440], ["ru", 1920]] as const) {
   test(`judge scores and locks in ${locale} at ${width}px`, async ({ page }, info) => {
     const state = await fixture(page, locale);
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/app/judge");
-    await page.getByRole("link", { name: "Winter competition", exact: true }).click();
+    await expect(page).toHaveURL(scorePath);
     const score = page.getByRole("textbox", { name: labels[locale], exact: true });
     const review = page.getByRole("button", { name: getTranslation("Judge.review", locale), exact: true });
     await expect(score).toBeEditable();

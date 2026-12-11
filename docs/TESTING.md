@@ -17,6 +17,9 @@ in package.json. On Windows PowerShell, use pnpm.cmd in place of pnpm.
 
 ## Workspace checks
 
+For a step-by-step manual rehearsal of the delivered user flows, use the
+[base app checklist](MANUAL_TEST_CHECKLIST.md).
+
 ```text
 pnpm install --frozen-lockfile
 pnpm db:generate
@@ -47,6 +50,31 @@ It does not restore node_modules, build outputs or a Turbo cache. See the
 [official caching guidance](https://github.com/actions/setup-node/blob/main/docs/advanced-usage.md#caching-packages-data).
 
 ## Fast development loop
+
+The Dance Express organizer dashboard uses `event-setup.spec.ts` for edition
+selection and clearing, unconfirmed-save reload, stage actions and retained
+event links. Filter the browser spec by `Dance Express` during development.
+`routes.test.cjs` covers authorization and revision handling. The disposable
+content baseline covers the real selection API, same-festival foreign key,
+unpublished editions, auditing and the relink guard. `test-migrations.ps1` also
+checks that existing edition links survive and start with no workspace selection.
+For the Dance Express public homepage, filter `content.spec.ts` and
+`public-pages.spec.ts` by `Dance Express` during development. The browser checks
+cover the director control, recovery, anonymous locale routing and the
+between-editions page. The disposable content baseline verifies selection,
+public handoff, stable archives and withdrawal against PostgreSQL.
+`test-migrations.ps1` verifies that the homepage migration preserves an
+existing workspace selection.
+Studio and staff landings use `applications.spec.ts`, `judge.spec.ts`,
+`moderator.spec.ts` and `shell-session.spec.ts`. Include `entries.spec.ts` when
+checking the handoff from application history to the entry editor. Filter by
+`Dance Express` for current edition retries, both approval checks, ET/EN/RU
+keyboard entry access and links back to assigned staff work. Filter
+`applications.spec.ts` by `synthetic signup` for the shared signup, review,
+entry creation and reopening journey. It simulates a 403 for another studio
+and checks that no editor appears. API authorization needs its own database
+evidence. The content baseline verifies
+exact staff records, session assignments and access removal against PostgreSQL.
 
 P7-CALCULATE and private S16 finalization use `results.spec.ts` for localized
 rank/tie/zero rendering, URL group and history filters, keyboard confirmation,
@@ -513,13 +541,13 @@ registrations and retained evidence through these paths.
 | Area | Verification |
 | --- | --- |
 | Application and authority | Registration creation, decisions, notices, role reconciliation, entry context, performance and private music use the named registration. Deny a different studio or an unrelated event. Verify schedule and results evidence reads. |
-| Studio profile and contact | List/read the studio by stable ID. A profile save or archive reconciles affected roles and can replay its receipt. A contact edit stays scoped to the member. |
-| Roster and images | The roster page and API carry the selected event. A second event's lock still applies. Verify explicit dancer photo scope and studio logo authority before cutover. |
+| Studio profile and contact | List/read the studio by stable ID. Read event IDs from registration summaries. A profile save or archive reconciles affected roles and can replay its receipt. A member contact edit uses the agreed registration's window and stays scoped to that member. |
+| Roster and images | The roster page and dancer photo API carry the selected event. The photo API requires the exact registration for reads and writes, including for global admins. Shared roster locks and studio logo stage checks include affected active registrations. Recheck this matrix with the replacement schema. |
 | Invitations and startup | Retain legacy and staff invitation scope and verify the replacement exact pair for studio invitations. Build, seed and start the application against the replacement schema. |
 
 Current dependencies include the exact-registration query's legacy equality,
-the organizer's studio lookup, profile and contact authority, the studio DTO,
-image access and demo studio creation. The rehearsal tests
+the organizer's studio lookup, profile and contact authority, filtering of
+registration summaries, image access and demo studio creation. The rehearsal tests
 the SQL key replacement. The current build and full disposable API baseline
 passed against migration 55. The baseline took 147.65 s. The coordinated release
 still requires the intended target audit and end-to-end checks with the
@@ -541,6 +569,32 @@ entry recovery, performance editing and applications.
 The workspace tests and full disposable PostgreSQL baseline passed when run
 in sequence, with the baseline taking 149.01 s. Typecheck, lint, build and Prisma
 format, validation and generation passed.
+
+#### Studio identity image verification 2026-12-11
+
+The full disposable PostgreSQL baseline passed. Its image fixture rejects
+cross-studio and cross-event dancer photo requests, requires one explicit event
+ID and verifies that a retained peer registration cannot grant access before
+cutover. It verifies a second active event's stage can lock logo writes while
+members retain read access, and checks audit scope, in-flight permission loss,
+atomic replacement and cleanup. All 78 focused API route tests and three web API
+client tests passed.
+
+#### Studio profile and contact verification 2026-12-11
+
+The 79 API route tests and disposable registration baseline passed. The studio
+profile exposes event IDs on its registration summaries. A member contact write
+fails when the only retained registration is for another event. The tests also
+cover the agreed registration's deadline for roleless applicants and the global
+administrator's ability to correct an active member's contact.
+
+All 17 focused Chromium cases passed in `applications.spec.ts`. They cover
+S06/S08 in ET/EN/RU at 320–1440 px, field-level contact validation, profile save
+recovery and returning through My applications.
+
+The read-only preflight on the local Compose `dance_comp` database, public
+schema, PostgreSQL 16.16, found one expected pending registration and zero
+relationship mismatches. The intended deployment audit remains open.
 
 For reproducible schema suitability and synthetic query-plan evidence, run
 `node scripts/audit-schema-fixture.cjs` with the Compose PostgreSQL service running.

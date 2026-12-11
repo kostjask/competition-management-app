@@ -9,9 +9,10 @@ import { toUiError, type UiError } from "../../api/error";
 import { Alert, Button, EmptyState, ErrorSummary, LoadingState, StatusBadge } from "../../components/ui/Foundation";
 import { useTranslation } from "../../i18n/useTranslation";
 import { useAuth } from "../../auth/useAuth";
+import { studioWorkspacePath } from "../../auth/workspaces";
 import { studioDisplayLabel } from "../../features/studios/labels";
 import { ApprovalStates } from "./ApprovalStates";
-import { applicationOpen } from "./policy";
+import { applicationLinks, applicationOpen } from "./policy";
 import "./application.css";
 
 export default function ApplicationsPage() {
@@ -40,14 +41,14 @@ function OwnedApplications({ userId, admin }: { userId: string; admin: boolean }
   const draftEvent = value?.events.find(event => event.id === savedDraft?.intendedEventId);
   const canResume = draftEvent && applicationOpen(draftEvent) && !applications.some(({ registration }) => registration.eventId === draftEvent.id);
   const draftTarget = canResume ? `/events/${encodeURIComponent(draftEvent.id)}/register` : "/auth/onboarding";
-  const browseEvents = <Link className="ui-button ui-button-secondary" to="/events">{t("Shell.events")}</Link>;
-  return <div className="event-workbench application-owned"><header className="event-masthead application-page-heading"><h1>{t("Application.title")}</h1>{value && (!!applications.length || !!savedDraft) && browseEvents}</header>
+  const currentEdition = <Link className="ui-button ui-button-secondary" to={studioWorkspacePath}>{t("DanceExpress.studioWorkspace")}</Link>;
+  return <div className="event-workbench application-owned"><header className="event-masthead application-page-heading"><h1>{t("Application.title")}</h1>{value && (!!applications.length || !!savedDraft) && currentEdition}</header>
     <ErrorSummary error={error} title={t("Events.loadError")} />
     {error ? <Button onClick={() => { setError(null); setAttempt(value => value + 1); }}>{t("Shell.retry")}</Button> : !value ? <LoadingState label={t("Access.loading")} /> : <>
       {draftError && !admin && <Alert tone="warning"><p>{t("Application.draftUnavailable")}</p><Button variant="secondary" onClick={() => { setDraftError(false); setDraftAttempt(value => value + 1); }}>{t("Shell.retry")}</Button></Alert>}
       {!applications.length && !savedDraft && (savedDraft === undefined && !draftError
         ? <LoadingState label={t("Access.loading")} />
-        : <EmptyState title={t("Application.none")} description={t("Application.emptyHelp")} action={browseEvents} />)}
+        : <EmptyState title={t("Application.none")} description={t("Application.emptyHelp")} action={currentEdition} />)}
       {(savedDraft || applications.length > 0) && <ul className="application-owned-list">
         {savedDraft && <li className="application-owned-draft">
           <div><h2>{savedDraft.details.studioName || t("Application.savedDraft")}</h2>{draftEvent && <p>{draftEvent.name}</p>}</div>
@@ -56,14 +57,19 @@ function OwnedApplications({ userId, admin }: { userId: string; admin: boolean }
         </li>}
         {applications.map(({ studio, registration }) => {
           const label = studioDisplayLabel(studio, value.studios);
+          const links = applicationLinks(studio, registration);
           const needsAction = studio.approvalStatus === "REJECTED" || registration.status === "REJECTED" || registration.status === "CANCELLED";
           return <li key={registration.id}>
             <div><h2>{label}</h2><p>{value.events.find(event => event.id === registration.eventId)?.name}</p></div>
             <ApprovalStates organization={studio} event={registration} />
-            <Link className={`ui-button ${needsAction ? "ui-button-primary" : "ui-button-secondary"}`} to={`/events/${encodeURIComponent(registration.eventId)}/studio?studio=${encodeURIComponent(studio.id)}`}
-              aria-label={needsAction ? t("Application.nextStepsFor", { studio: label }) : t("Application.viewStatusFor", { studio: label })}>
-              {t(needsAction ? "Application.nextSteps" : "Application.viewStatus")}
-            </Link>
+            <div className="application-owned-links">
+              {links.entries && <Link className="ui-button ui-button-primary" to={links.entries}
+                aria-label={`${t("Roster.entries")}: ${label}`}>{t("Roster.entries")}</Link>}
+              <Link className={`ui-button ${needsAction ? "ui-button-primary" : "ui-button-secondary"}`} to={links.status}
+                aria-label={needsAction ? t("Application.nextStepsFor", { studio: label }) : t("Application.viewStatusFor", { studio: label })}>
+                {t(needsAction ? "Application.nextSteps" : "Application.viewStatus")}
+              </Link>
+            </div>
           </li>;
         })}
       </ul>}

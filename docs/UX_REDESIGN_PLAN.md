@@ -147,6 +147,138 @@ the display font and the catalog of filled button variants. Playwright supplied
 the rendered check.
 Director, assistive-technology and venue acceptance remain open.
 
+## Organizer event navigation audit 2026-12-11
+
+The Impeccable review checked the organizer's expanded event menu in the event
+overview and its use from direct organizer routes. At 320 px the old menu moved
+the overview heading down by 236 px. The nine destinations formed a flat grid,
+and the event name sat below it. On a phone the director had to scan every
+destination to find Live or go back to the organizer list to switch events.
+
+The shared navigation now groups destinations under Event, Registration and
+Competition. The selected event and All events sit above the groups on both
+phone and desktop. The phone panel opens without moving the page, marks the
+current section, closes when focus leaves or the user taps outside, and returns
+focus to the trigger on Escape. Links keep their event scope and current-section
+query. Event names come from the authorized view already loaded by each screen.
+
+The layout-shift regression failed before the change. The 320 × 568 px Night
+checks in ET, EN and RU verify that Live fits in the open panel, keeps a touch
+target of at least 44 px and leaves the underlying heading in place. The delayed
+event-switch regression confirms that the former name clears, the new name
+appears without moving keyboard focus, and reopening the panel makes no extra
+event request. Localized overview and results checks verify the groups, selected
+links and event identity.
+
+The broad Chromium run passed 292 of 293 cases. The single failure came from
+the previous dashboard locator, which expected a review link without its event
+name. The corrected test and all five other final focused cases passed.
+Workspace tests, typecheck, lint, build and Prisma generation and validation
+passed. The public-server startup case passed with Chromium closed after two
+timeouts during parallel browser validation. Prisma's format check flagged the
+unchanged schema.
+
+Impeccable's source scan and 1440 px English Day render returned no findings.
+Its 320 px Russian Night render flagged the page text covered by the open panel.
+The panel dismisses when focus leaves and the Playwright checks verify Escape
+and outside-click dismissal. Hallmark reported no floor failures and granted the
+documented waiver for the navigation controls that stay available during view
+loading. Director, assistive-technology and venue acceptance remain open.
+
+## Button and link naming audit 2026-12-11
+
+Impeccable Critique covered the signed-in workspace, account and access flows,
+and both public sites. The source inventory reviewed 99 product TSX files and
+identified 417 declarations: 234 buttons, 148 links and 35 disclosure summaries.
+Fifty-four links explicitly use a button-like variant or the public primary
+style. Repeated records, localized branches and authored names produce more
+rendered instances. The inventory includes ET/EN/RU labels and accessible-name
+overrides where statically available. It keeps runtime labels as expressions.
+Development fixtures and browser-provided picker controls are outside the count.
+
+Fresh Chromium evidence covers Events at 320 px in Russian Night and 1440 px in
+English Day, and studio and festival pages at 320 and 1440 px with JavaScript
+disabled. The design review also used existing synthetic workspace captures.
+Impeccable's detector returned zero findings on the two product source trees
+and both Events renders. The copy, hierarchy and voice-control findings below
+come from manual review. Other data-dependent states have source coverage and
+remain candidates for rendered checks when changed.
+
+### Events row
+
+The [Events list](../apps/web/src/pages/events/EventsList.tsx) renders **More info**
+as an outlined link and **Event setup: {event}** as a plain link. The latter
+appends the event name directly to its visible label. The [discovery stylesheet](../apps/web/src/pages/events/event-discovery.css)
+underlines links without a button variant. At 1440 px the setup link takes
+339 × 24 px in the synthetic render, beside a 109 × 44 px More info action.
+On the 320 px Russian render, setup wraps to a second line. The selected event's
+name is already the row heading.
+
+Link the event title to its overview and show one compact outlined **Setup**
+action for authorized organizers. Reuse **Setup / Seaded / Настройки** from the
+event rail. Include the event name in the action's accessible name after the
+visible label so an assistive-technology user can distinguish rows. Use **Event
+setup** for the page heading. Align the organizer landing's setup link to the
+same short label.
+
+### Naming and presentation rules for the follow-up
+
+- Links open a page or resource, including file downloads, contacts and real
+  section jumps. Keep a real destination when an important navigation link uses
+  the filled or outlined action style. This supports opening another tab,
+  copying the target and browser navigation history.
+- Buttons run commands, submit forms, open dialogs or change the current view.
+  A filter can store its state in the URL while remaining a button. A disclosure
+  names the content it reveals. Reserve the strongest treatment for the current
+  task, and use underlined links for record names, contextual jumps and inline
+  references.
+- Use a short visible label when the object is already named next to it. For
+  repeated controls, include the visible wording first in the accessible name
+  and add the record's name. Name the object visibly when it clarifies the
+  operation or its consequence, such as **Submit and lock sheet**.
+- Give review and commitment separate labels. Put the operation's consequence
+  and recovery details beside the control. Use distinct labels for reloading
+  current data, retrying an exact operation and discarding local work.
+
+These rules follow the W3C [button pattern](https://www.w3.org/WAI/ARIA/apg/patterns/button/),
+[link pattern](https://www.w3.org/WAI/ARIA/apg/patterns/link/) and
+[Label in Name guidance](https://www.w3.org/WAI/WCAG22/Understanding/label-in-name.html).
+
+### Findings and proposed labels
+
+| Priority | Surface and finding | Proposed treatment |
+| --- | --- | --- |
+| P1 | Events row repeats the event name and gives **More info** stronger styling than the direct organizer task. [Events list](../apps/web/src/pages/events/EventsList.tsx) | Link the event title to Overview. Style **Setup** as the compact row action and include the event name in its accessible name. |
+| P1 | The English and Estonian dancer **Edit details** labels are overwritten by accessible names starting with **Edit dancer**. The Estonian staff removal label also diverges from its accessible name. [Roster](../apps/web/src/pages/entries/DancerRoster.tsx) · [Staff records](../apps/web/src/pages/admin/StaffRecords.tsx) | Use **Edit** plus the dancer name in the localized accessible name. Keep **Remove access** at the start of the corresponding accessible name in each language, then identify the person. |
+| P1 | **Publish revision** opens review and **Confirm** changes the public page. The same confirmation control can publish, unpublish, archive or change media rights. [Content editor](../apps/web/src/pages/content/ContentPage.tsx) | Use **Review publication** to open and **Publish revision** to commit. Give each other final command its own verb, including **Unpublish**, **Archive edition** and **Revoke rights**. Keep the revision, target and impact in review. |
+| P1 | Live's **Advance** and **Pause** leave the stage lead to infer whether they affect the current performance or the queue. [Live console](../apps/web/src/pages/moderator/ModeratorControls.tsx) | Use **Next performance** while another slot remains, **Finish queue** when the action ends it and **Pause queue** for pause. Retain the distinct missing-sheets exception and its confirmation. |
+| P2 | **Administrator**, **Organizer workspace** and **Competition operations** lead to the same organizer landing. **All events** in the event rail leads there too, while the nearby **Back to events** leads to discovery. [Workspace links](../apps/web/src/auth/workspaces.ts) · [Event rail](../apps/web/src/components/layouts/OrganizerEventLayout.tsx) · [Event overview](../apps/web/src/pages/events/EventInfo.tsx) | Use **Organizer** in app-wide navigation and **Organizer workspace** for the organizer return. Use **All events** for the event discovery list. |
+| P2 | The staff **Create invitation** jump scrolls to the form, whose submit button has the same name. The all-invitations list repeats the event name in **Manage staff for {event}**. [Event staff](../apps/web/src/pages/admin/StaffPage.tsx) · [Invitation form](../apps/web/src/pages/admin/StaffInvitationForm.tsx) · [Staff records](../apps/web/src/pages/admin/StaffRecords.tsx) | Use **New invitation** for the jump and **Create invitation** to submit. Use **Staff** in a row where the event is already visible. Keep the event in the accessible name. |
+| P2 | Three account forms share **Submit request**, and several registration entries use **Start studio signup** for different steps. [Recovery](../apps/web/src/auth/RecoveryPage.tsx) · [Sign-up](../apps/web/src/auth/RegisterPage.tsx) · [Sign-in](../apps/web/src/auth/LoginPage.tsx) | Use **Send reset link**, **Send verification email** and **Request email change** for the three recovery submits. Use **Create studio account** for account creation and **Start studio signup** where it opens the flow. |
+| P2 | Event setup uses **Confirm change** for opening or closing registration and for transitions involving schedule and Live. [Event setup](../apps/web/src/pages/events/EventEdit.tsx) | Name the commitment directly, such as **Open registration**, **Close registration** or **Start Live**, with the selected event and next stage visible in the confirmation. |
+| P2 | Applicant and entry workspaces use **Prepare music**, **Music**, **Studio checkpoints**, **View status** and **Review next steps**. Review, return and status labels vary across these adjacent views. [Applications](../apps/web/src/pages/applications/ApplicationsPage.tsx) · [Application detail](../apps/web/src/pages/applications/ApplicationDetail.tsx) · [Entry workspace](../apps/web/src/pages/entries/EntryWorkspace.tsx) | Use **Music** and **Checkpoints** for section destinations. Use **View application** for a status link and the specific next task when the applicant can act. Keep **Resume application** for saved drafts. |
+| P2 | The application confirmation button uses **Confirm action** after different commands. [Application confirmation](../apps/web/src/pages/applications/Confirmation.tsx) | Repeat the actual commitment on the final button, such as **Cancel application** or **Reapply**, with the target and consequence in the dialog. Use **Back** for dismissing a dialog that confirms cancellation. |
+| P2 | **Close** navigates away from the music page and can return to either the entry list or final details. The organizer and studio entry editors use similar generic labels for local close and route return. [Music](../apps/web/src/pages/music/MusicPage.tsx) · [Entry workspace](../apps/web/src/pages/entries/EntryWorkspace.tsx) · [Entry editor](../apps/web/src/pages/performances/PerformanceEditor.tsx) | Use **Back to entries** or **Back to final details** for the existing route return. Use **Close editor** for the local panel, with the established discard guard. |
+| P2 | **Validate preview** and **Review queue changes** open the same schedule review. **Generate remaining queue** appends eligible entries. [Schedule](../apps/web/src/pages/schedule/SchedulePage.tsx) | Use **Review schedule** at both entry points. Use **Add remaining eligible entries** for the append action and **Remove from queue** for removal from the draft queue. |
+| P2 | **Review scoring preview** and **Review setup changes** open the same scoring preview. [Scoring setup](../apps/web/src/pages/scoring/ScoringPage.tsx) | Use **Review scoring setup** at both entry points and **Save scoring setup** for the commit. |
+| P2 | Recovery uses **Reconcile and retry the same operation**, **I compared server state; resolve this attempt**, **Compared, start again** and several versions of **Try again**. [Schedule](../apps/web/src/pages/schedule/SchedulePage.tsx) · [Music](../apps/web/src/pages/music/MusicPage.tsx) · [Results](../apps/web/src/pages/results/ResultsPage.tsx) | Use labels that match each handler, such as **Check save status**, **Retry save**, **Review current tracks** or **Clear pending attempt**. Explain exact retries, preserved drafts and replacement effects beside the controls. |
+| P2 | CMS repeaters expose identical **Move up**, **Move down** and **Remove** names in every row. [Content fields](../apps/web/src/pages/content/ContentFields.tsx) | Keep the concise visible labels and add a localized record name or position to each accessible name, such as **Move up: Class 2**. |
+| P2 | Public festival **Open registration** opens the approved provider. Organizer **Open registration** opens the event's application stage. [Festival](../packages/public-site/src/festival.tsx) · [Event setup copy](../apps/web/src/i18n/eventSetupTranslations.ts) | Label the visitor handoff **Go to registration** with an external cue. Keep **Open registration** for the organizer command. |
+| P2 | Studio **Ask about joining** links to the site's joining guidance. Repeated **See class times** links lead to different timetable anchors. [Studio](../packages/public-site/src/studio.tsx) | Use **How to join** for the guidance page. Keep **See class times** and add the class name to each accessible name. |
+| Keep | **Find a class** leads the studio homepage and **View timetable** supports it. **Review scores** precedes **Submit and lock sheet**. **Save calculation** and **Review finalization** have different effects. [Public home](../packages/public-site/src/index.tsx) · [Judge](../apps/web/src/pages/judge/JudgeInterface.tsx) · [Results](../apps/web/src/pages/results/ResultsPage.tsx) | Keep the visual hierarchy and the explicit distinction between reviewing and committing. |
+| Keep | Profile uses separate save controls for language and date format. **Sign out** and **Sign out everywhere** identify different session scopes. [Account language](../apps/web/src/auth/AccountLanguage.tsx) · [Date format](../apps/web/src/auth/AccountDateFormat.tsx) · [Sign-out](../apps/web/src/auth/SignOutActions.tsx) | Keep the object and scope visible on these commands. |
+
+The scoped heuristic score is **21/40**. Status visibility and user control each
+scored 3/4. Consistency scored 1/4. Terminology, error prevention, recognition,
+efficiency, visual restraint, error recovery and help each scored 2/4. The
+largest usability costs are inconsistent action labels, repeated context and
+unclear commitment points across consecutive screens.
+
+Start the follow-up with the Events row and shared destination labels. Then fix
+accessible-name mismatches and specific commit labels on staff, live and
+publication screens. Check each group with its existing ET/EN/RU flows and keep
+the returning applicant review in the cross-role queue.
+
 ## Evidence boundaries
 
 This pass used the live VS Code preview's local URL for real organizer sign-in and the unassigned moderator reproduction. Isolated Chromium fixtures supplied repeatable roles, contents and state transitions. The source inventory spanned 88 TSX files and enumerated 236 button and 151 link declarations across shared, routed and fixture UI. Those are source counts. Repeated rows, roles and data create more rendered instances.

@@ -55,6 +55,7 @@
 .application-owned-list > li { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.35fr) auto; gap: var(--space-sm) var(--space-md); align-items: center; padding: var(--space-md) var(--space-sm); border-block-end: 1px solid var(--color-rule-2); }
 .application-owned-list p { color: var(--color-ink-secondary); }
 .application-owned-list h2 { overflow-wrap: anywhere; }
+.application-owned-links { display: grid; gap: var(--space-xs); }
 .application-owned-list .application-owned-draft { background: var(--color-surface-muted); }
 .application-owned-draft .ui-badge { justify-self: start; }
 .application-event-facts { padding: var(--space-md); border-radius: var(--radius-control); background: var(--color-surface-muted); }

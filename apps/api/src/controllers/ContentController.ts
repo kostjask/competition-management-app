@@ -1,15 +1,47 @@
 import type { Request, Response } from "express";
 import { randomUUID } from "node:crypto";
 import { CmsCommandSchema, CmsSaveSchema, CmsPublishSchema, CmsFestivalCreateSchema, CmsEditionCreateSchema, CmsLinkSchema, CmsPayloadSchema, CmsIdSchema,
-  CmsPreviewQuerySchema, CmsHistoryQuerySchema, CmsLocaleQuerySchema, CmsSlugSchema, CmsIndexSchema, CmsRevisionSchema, CmsPreviewSchema, CmsInitializeSchema, emptyCmsPayload } from "@dance/schemas";
+  CmsPreviewQuerySchema, CmsHistoryQuerySchema, CmsLocaleQuerySchema, CmsSlugSchema, CmsIndexSchema, CmsRevisionSchema, CmsPreviewSchema, CmsInitializeSchema, SelectWorkspaceEditionSchema, SelectHomepageEditionSchema, emptyCmsPayload } from "@dance/schemas";
 import { BaseController } from "./BaseController";
 import { ForbiddenError, NotFoundError, ConflictError } from "../errors";
 import { contentAdmin, contentTransaction, contentOperation, contentDigest, documentRow, contentDetail, saveRevision, canonicalFacts, validateContentReferences, projectContent, receipt, readPublishedContent } from "../services/content";
 import { appendAudit } from "../services/audit";
+import { readWorkspaceEdition, selectWorkspaceEdition } from "../services/workspaceEdition";
+import { readHomepageEdition, selectHomepageEdition } from "../services/homepageEdition";
 
 export class ContentController extends BaseController {
   private auth(req: Request) { if (!req.auth?.isAdmin) throw new ForbiddenError(); return req.auth; }
   private id(req: Request) { return CmsIdSchema.parse(req.params.documentId); }
+  async workspaceEdition(req: Request, res: Response) {
+    const auth = this.auth(req);
+    res.json(await contentTransaction(this.prisma, async db => {
+      await contentAdmin(db, auth);
+      return readWorkspaceEdition(db);
+    }));
+  }
+  async changeWorkspaceEdition(req: Request, res: Response) {
+    const auth = this.auth(req);
+    const body = SelectWorkspaceEditionSchema.parse(req.body);
+    res.json(await contentTransaction(this.prisma, async db => {
+      await contentAdmin(db, auth);
+      return selectWorkspaceEdition(db, auth, body);
+    }));
+  }
+  async homepageEdition(req: Request, res: Response) {
+    const auth = this.auth(req);
+    res.json(await contentTransaction(this.prisma, async db => {
+      await contentAdmin(db, auth);
+      return readHomepageEdition(db);
+    }));
+  }
+  async changeHomepageEdition(req: Request, res: Response) {
+    const auth = this.auth(req);
+    const body = SelectHomepageEditionSchema.parse(req.body);
+    res.json(await contentTransaction(this.prisma, async db => {
+      await contentAdmin(db, auth);
+      return selectHomepageEdition(db, auth, body);
+    }));
+  }
   async index(req: Request, res: Response) {
     const auth = this.auth(req);
     res.json(await contentTransaction(this.prisma, async db => {
@@ -87,7 +119,8 @@ export class ContentController extends BaseController {
     const auth = this.auth(req); const body = CmsFestivalCreateSchema.parse(req.body);
     const portal = await this.prisma.contentDocument.findFirst({ where: { kind: "FESTIVAL_PORTAL" } }); if (!portal) throw new ConflictError("Load the CMS first");
     res.json(await contentOperation(this.prisma, auth, portal.id, "FESTIVAL", body, "CONTENT_CREATED", async db => {
-      await db.festival.create({ data: { slug: body.slug, name: body.name } }); return portal.draftRevisionId;
+      // Festival ID also participates in the nullable edition selection relations.
+      await db.festival.create({ data: { id: randomUUID(), slug: body.slug, name: body.name } }); return portal.draftRevisionId;
     }));
   }
   async edition(req: Request, res: Response) {
@@ -123,6 +156,9 @@ export class ContentController extends BaseController {
     res.json(await contentOperation(this.prisma, auth, document.id, "LINK", body, "CONTENT_LINKED", async (db, current) => {
       if (current.publishedRevisionId) throw new ConflictError("Unpublish before changing the event");
       const edition = await db.festivalEdition.findUniqueOrThrow({ where: { id: editionId } });
+      if (edition.eventId !== body.eventId && await db.festival.findFirst({ where: { workspaceEditionId: editionId }, select: { id: true } })) {
+        throw new ConflictError("Move or clear the workspace edition before relinking", undefined, "workspaceEditionInUse");
+      }
       if (edition.everPublished && !body.migrationReviewed) throw new ConflictError("Review URL and canonical facts before relinking", undefined, "invalidConfiguration");
       if (body.eventId && !await db.event.findUnique({ where: { id: body.eventId } })) throw new NotFoundError("Event");
       await db.festivalEdition.update({ where: { id: editionId }, data: { eventId: body.eventId } }); return document.draftRevisionId;

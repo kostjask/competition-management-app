@@ -1,0 +1,9 @@
+/* Hallmark · app workspace · Material action hierarchy · selected edition and next task */
+/* Hallmark · critique: keep edition changes after the current task and place other records in management. */
+.dance-express-dashboard { max-width: 72rem; }
+.dance-express-current { border-block-start: 1px solid var(--color-border-control); }
+.dance-express-selection { margin-block: var(--space-md); }
+.dance-express-selection form { max-width: 35rem; }
+.dance-express-selection select { max-width: 100%; }
+.dance-express-selection .ui-alert { margin-block-start: var(--space-sm); }
+.dance-express-event-records { display: inline-flex; min-height: 2.75rem; align-items: center; }

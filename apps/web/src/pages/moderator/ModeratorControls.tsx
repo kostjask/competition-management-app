@@ -6,6 +6,7 @@ import { commandScoring } from "../../api/scoring";
 import { ApiError, toUiError, type UiError } from "../../api/error";
 import { useAuth } from "../../auth/useAuth";
 import { ErrorFeedback } from "../../components/ErrorFeedback";
+import { useOrganizerEventName } from "../../components/layouts/organizerEventContext";
 import { Alert, Button, EmptyState, Field, LoadingState, StatusBadge } from "../../components/ui/Foundation";
 import { stageKey } from "../../features/events/setup";
 import { formatNumber } from "../../i18n/format";
@@ -39,9 +40,9 @@ export default function ModeratorControls({ organizer = false }: { organizer?: b
     assignment.role.key === "moderator" && assignment.event ? [[assignment.event.id, assignment.event] as const] : []));
   if (!events.size && user?.isAdmin) return <Navigate to="/admin" replace />;
   return <div className="event-workbench moderator-workbench">
-    <h1>{t("Moderator.title")}</h1>
+    <h1>{t("DanceExpress.assignments")}</h1>
     {events.size ? <ul className="moderator-event-list">{[...events.values()].map(event => <li key={event.id}>
-      <Link className="ui-button ui-button-secondary" to={"events/" + encodeURIComponent(event.id) + "/live"}>{event.name}</Link>
+      <Link className="ui-button ui-button-secondary" to={`/moderator/events/${encodeURIComponent(event.id)}/live`}>{event.name}</Link>
     </li>)}</ul> : <EmptyState title={t("Moderator.noEvents")} description={t("Moderator.contact")} />}
   </div>;
 }
@@ -83,6 +84,7 @@ function LiveConsole({ eventId, sessionId, organizer, focusSelector, selectSessi
   const connection = useLiveConnection(eventId, sending || sessionExpired, read, reconcile, clearProtectedState);
   const { snapshot, failure, loading, online, connected, interrupted, fresh, invalidate, refresh } = connection;
   const workspace = snapshot?.workspace;
+  useOrganizerEventName(workspace?.eventName);
   const session = workspace?.session;
 
   useEffect(() => {
@@ -145,7 +147,7 @@ function LiveConsole({ eventId, sessionId, organizer, focusSelector, selectSessi
   return <div className="event-workbench moderator-workbench" data-live-surface>
     <header className="moderator-header">
       <div className="moderator-identity">
-        {!organizer && <Link className="moderator-link" to="/moderator">{t("Moderator.assignments")}</Link>}
+        {!organizer && <Link className="moderator-link" to="/moderator/assignments">{t("Moderator.assignments")}</Link>}
         {workspace && <p>{t(stageKey[workspace.eventStage])}</p>}
       </div>
       <h1>{workspace?.eventName ?? t("Moderator.title")}</h1>

@@ -15,12 +15,13 @@ The header shows the current language by name. Appearance explains
 selected preference. Language, Appearance and Account use the same quiet
 trigger style.
 
-The working organizer routes use a shared rail for all nine event destinations.
-At narrow widths it becomes a Manage event disclosure with the current section
-visible. The top bar handles app-wide navigation. Organizer workspace rows show
-the event stage, date and venue beside the next task and pending review links.
-Live events appear first. The event name opens the overview, which promotes the
-same stage action and keeps the applicant form available.
+The organizer dashboard opens on Dance Express. The selected edition shows the
+event stage, date and venue beside the next task and pending review links. The
+edition selector sits below that task. Other event records open from private
+management and keep their live-first order. The event name opens the overview.
+The desktop rail and phone's Manage event panel show the selected event and a
+link back to Dance Express. The phone control opens the panel over the page and
+keeps the scroll position. The rail groups Event, Registration and Competition.
 
 The live console pairs current and next performance with the queue controls.
 Later performances are available in a disclosure. The judge sheet keeps the
@@ -70,9 +71,11 @@ confirm the person, event and role. All invitations links back to event
 staff. The acceptance page keeps the invited email, event and role visible
 through account switching and offers the assigned workspace after verification.
 
-The public studio has a warm paper palette, clay actions and serif headings.
-The homepage leads to Find a class and shows a published studio photo when
-available. Its timetable preview uses published class names, times and
+The public studio pairs a midnight teal stage with a flame orange action,
+a three-stroke mark and locally hosted Oswald headings. The homepage leads
+to Find a class. A published studio photo replaces the decorative dancer
+artwork when available. Put the photograph above the text on phones and
+alongside it on wide screens. The timetable below uses published class names, times and
 locations. The full timetable groups slots by weekday and links back to each
 class. Joining puts the studio's published contact details beside its guidance.
 Public studio pages follow the device's Day or Night preference through CSS.
@@ -105,7 +108,7 @@ compact disclosure. A system sans-serif stack covers Latin and Cyrillic.
 The live console and judge sheet use charcoal surfaces, amber actions and a
 prominent current-performance identity. Queue, completion and connection
 states keep separate text labels. The printable stage handoff uses light
-paper styles. The public studio site uses the light palette. Festival
+paper styles. The public studio keeps its dark stage in both appearances. Festival
 homepages use a dark opening when the edition has published artwork.
 
 The [web foundation](apps/web/src/index.css) defines the shared controls.

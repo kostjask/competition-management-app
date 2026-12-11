@@ -34,3 +34,54 @@
   --shadow-key-press: inset 0 1px 2px oklch(21% 0.028 262 / 0.14);
   --tracking-display: -0.028em; --display-weight: 600;
 }
+
+/* Neposedõ public studio */
+html[data-surface="studio"] {
+  color-scheme: light;
+  --color-paper: #faf9f5;
+  --color-paper-2: #f5ebe2;
+  --color-paper-3: #ffffff;
+  --color-ink: #101b1c;
+  --color-muted: #495657;
+  --color-rule-2: #c9cfcb;
+  --color-control: #667170;
+  --color-accent: #aa310c;
+  --color-accent-deep: #7d260b;
+  --color-accent-ink: #fff;
+  --color-focus: #ab320d;
+  --stage: #041618;
+  --spotlight: #fffaf3;
+  --flame: #ff6335;
+  --flame-hover: #ff895c;
+  --font-display: Oswald, "Arial Narrow", sans-serif;
+  --display-weight: 600;
+  --tracking-display: -0.035em;
+  --container: 100rem;
+  --gutter: clamp(1.125rem, 6vw, 6rem);
+  --gap-columns: clamp(1rem, 4vw, 4rem);
+  --radius-control: 0.25rem;
+  --radius-card: 0;
+  --text-display: clamp(3rem, 6.7vw, 6.5rem);
+  --text-display-s: clamp(2.5rem, 6vw, 6rem);
+  --text-section: clamp(2rem, 3.4vw, 3.5rem);
+  --text-title: clamp(1.625rem, 2.4vw, 2.5rem);
+  --studio-panel-padding: clamp(1rem, 3vw, 2rem);
+  --studio-page-lead: clamp(2rem, 5vw, 5rem);
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  html[data-surface="studio"] {
+    color-scheme: dark;
+    --color-paper: #0c1719;
+    --color-paper-2: #213033;
+    --color-paper-3: #152426;
+    --color-ink: #faf9f5;
+    --color-muted: #bdc9c6;
+    --color-rule-2: #405052;
+    --color-control: #9babaf;
+    --color-accent: #ff895c;
+    --color-accent-deep: #ffb79b;
+    --color-accent-ink: #101b1c;
+    --color-focus: #ffab84;
+  }
+}

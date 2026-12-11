@@ -16,6 +16,11 @@ Target screen contracts, not an implementation claim. Inherit all shared
 - **API:** event CRUD, category/age-group/format clients; lifecycle/checklist/deadline contracts and private image controls are delivered in P4-CORE; see [event API](../api/events.md).
 - **Acceptance:** organizer can open valid registration without SQL; scoring setup does not block studio applications; raw stage selection cannot bypass transition validation. F05.
 
+The Dance Express dashboard target opens the director's selected workspace
+edition. Show stage-specific actions there and keep access to other editions in
+private management. Changing the workspace default leaves public homepage
+selection and event lifecycle intact.
+
 P4-CORE implements S05 setup/dashboard with the [Cobalt baseline](../../DESIGN.md).
 P4-REVIEW adds independently loaded organization/event pending counts and queue
 links; read failures have their own retry and are never rendered as zero.

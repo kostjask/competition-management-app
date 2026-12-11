@@ -171,6 +171,11 @@ keyboard equivalence and ET/EN/RU text. No arbitrary tabIndex ordering or clicka
 divs. Name, role and value must match visible purpose. Icon-only actions have
 translated accessible names and a discoverable visible hint.
 
+A workspace page heading keeps its plain appearance when the shell focuses it
+on route arrival. This handoff gives assistive technology the page context and
+sets the starting point for the next Tab. Keyboard controls, explicit skip-link
+targets and focused validation summaries use visible focus indicators.
+
 Native disabled controls prevent action but are not focusable; place the reason
 as readable nearby text. If aria-disabled is necessary for discoverability, block
 pointer and keyboard activation in code. Read-only data remains selectable and

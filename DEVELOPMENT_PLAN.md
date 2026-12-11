@@ -6,6 +6,76 @@ task checkboxes. [The map](docs/README.md) routes selected work to its docs/sour
 
 ## Next action
 
+**P9-BROWSER — check music isolation between two entries.** Open a second
+draft in the same studio and verify that Music excludes the first draft's
+attached track. Return through the filtered list and reopen the first track.
+The individual upload and replacement checks already run separately.
+This work can proceed locally while
+venue rehearsal and the intended deployment audit need external access.
+[Operations roadmap](docs/roadmap/operations.md#app-redesign-delivery-order).
+
+**Studio music (2026-12-11).** The returning applicant journey now creates
+a linked track from the saved draft, checks its entry title and returns via
+the editor to the same studio's list. Music shows the title only when the
+performance, registration, studio and event match. Upload limits sit beside
+the file controls on desktop and before the picker on phones. Render review
+covered 320px Russian Night, 390px English Day and 1440px English Night.
+Of 131 Chromium cases across applications, entries and music, 130 passed
+together. The 1920px Russian roster timed out waiting for its initial table
+and passed twice in isolation. Human review of the
+[S11 workflow](docs/ui/studio.md#s11--music-upload) remains open.
+
+Use the [base app manual checklist](docs/MANUAL_TEST_CHECKLIST.md) to rehearse
+the delivered workflows and record gaps in human acceptance.
+
+**Public studio redesign (S18, 2026-12-11).** The studio homepage now opens
+with a dance image and Find a class, followed by published timetable details.
+The [studio roadmap](docs/roadmap/website.md) keeps director approval and
+hosted checks open. Review the new design with actual classes and an approved
+studio photo. The local preview uses synthetic content and generated artwork.
+
+**Dance Express dashboard (2026-12-11).** Load failures preserve keyboard
+focus. Both edition migrations are applied to the local development database.
+The workspace lookup succeeds with no linked edition. Link an event to a
+festival edition before checking the organizer selection in rehearsal.
+
+**Studio and staff navigation (2026-12-11).** My applications now links directly
+to entries after both approvals and retains the status link. Retrying a failed
+studio or draft lookup checks the director's selection again. Studio workspace
+and staff assignment tabs use localized page titles. Chromium verified keyboard
+access to the entry editor in ET/EN/RU and access to assigned work with no
+current assignment or edition. The synthetic signup and approval journey now
+saves and reopens the first draft through the current edition and verifies
+that a denied studio link shows no editor. All 164 Chromium cases across
+applications, entries, judge, moderator and shell passed. The extended signup
+case passed separately against the same synthetic server. Workspace tests,
+typecheck, lint, build and Prisma checks passed. Human acceptance remains open.
+
+**Dance Express public homepage (P4-DANCE-EXPRESS-HOME).** The director can
+choose a published edition independently of the signed-in workspace. The
+ET/EN/RU roots feature that edition and link to its registration, rules,
+judges, results and contact. Clearing or withdrawing the selection restores the
+general Dance Express homepage. The existing edition URLs continue to resolve
+published content. All 140 public-page and CMS Chromium scenarios passed with
+synthetic material. Fresh and upgrade migration checks preserved the existing
+workspace choice. The full PostgreSQL baseline and workspace tests passed when
+rerun separately. Hosted acceptance still needs approved copy, artwork, live
+registration and verification of any links selected for publication.
+[Public homepage contract](docs/api/public-pages.md#content-language-and-metadata).
+
+**Dance Express signed-in workspace (P9-UI-REDESIGN).** The organizer dashboard
+and revisioned edition selector are implemented locally. The director's choice
+also guides studio applications or approved entries, judge scoring, and the
+moderator's first assigned session. No edition or assignment has an explicit
+empty state. My applications, My assignments and private event records preserve
+access to older work, and direct links retain their event, studio and session.
+All 29 focused Chromium scenarios passed across ET/EN/RU, with the studio chooser
+rerun after adding the edition name. The full disposable PostgreSQL baseline
+verified role destinations, same-event staff scope and removed access. Workspace
+tests, typecheck, lint and build passed after rerunning two timing-sensitive tests.
+Fresh and upgrade parity for the workspace selection migration passed in the
+organizer slice. Human acceptance remains open.
+
 **Local redesign delivery (P9-UI-REDESIGN).** The user rejected the
 rendered Material Studio and Backstage implementation. The
 [app-wide UX audit and redesign plan](docs/UX_REDESIGN_PLAN.md) records
@@ -17,9 +87,16 @@ The [organizer workspace audit](docs/UX_REDESIGN_PLAN.md#organizer-workspace-aud
 and follow-up are implemented locally. The organizer landing puts live events
 first and opens the stage-specific task directly. Event names open the
 overview, preferred dates and venue help distinguish editions, and both
-pending-review shortcuts stay scoped to the row. The next local design slice
-is the expanded mobile event menu and its event context. Director and venue
-acceptance remain open.
+pending-review shortcuts stay scoped to the row. The [event navigation audit](docs/UX_REDESIGN_PLAN.md#organizer-event-navigation-audit-2026-12-11)
+delivered a grouped phone panel and desktop rail with the selected event and a
+route back to All events. The open phone panel keeps the page's scroll position.
+Shared workspace headings keep their plain appearance during automatic route
+focus, with visible keyboard focus for controls and the skip link.
+All 57 browser checks for the shell, roles and shared controls passed.
+The [button and link audit](docs/UX_REDESIGN_PLAN.md#button-and-link-naming-audit-2026-12-11)
+records 417 control declarations and proposed labels. Apply relevant control
+labels in the Dance Express workspace pass. The returning applicant's entry handoff is covered locally.
+Director and venue acceptance remain open.
 
 The first implementation pass is locally available. The development-only
 `/app/__fixtures/redesign` exercises organizer event-to-Live, applicant-to-next-task,
@@ -293,8 +370,7 @@ legacy registrations. [Migration and access checks](docs/TESTING.md#studio-ident
 
 **P3-STUDIO-IDENTITY access and history slice delivered locally.** Applications,
 entry workspaces, performance access, derived representative access and private
-music now use the exact event registration. Dancer-photo permissions still use
-the event from the legacy studio context.
+music now use the exact event registration.
 Withdrawn and terminal performance and queue reads use the exact saved revision
 for studio and participant evidence. Missing evidence is reported as unavailable.
 [Performance contract](docs/api/performances.md) and [schedule contract](docs/api/schedule.md).
@@ -337,8 +413,20 @@ requests. Shared locks and saved operation receipts still apply.
 [Dancer contract](docs/api/dancers.md) and
 [local checks](docs/TESTING.md#event-scoped-roster-verification-2026-12-10).
 
-**Next local cutover step.** Carry event context through dancer photo access
-and review studio logo authority before removing the legacy event dependency.
+**P3-STUDIO-IDENTITY image access implemented locally.** Dancer photo uploads
+and downloads carry an explicit event ID and require the dancer's exact studio
+registration. Representative logo changes follow studio management authority
+and the edit stage of every active registration. Logo replacement is audited
+against the studio. The legacy event agreement still limits event-scoped
+authority until cutover. [Image contract](docs/api/images.md) and
+[local checks](docs/TESTING.md#studio-identity-image-verification-2026-12-11).
+
+**P3-STUDIO-IDENTITY profile and contact contract prepared locally.** Studio
+profiles carry event IDs in registration summaries. A representative's contact
+update uses the agreed registration's event and requires that registration to
+exist. Global administrators can correct active member contacts by studio ID.
+[Studio contract](docs/api/studios.md) and
+[local checks](docs/TESTING.md#studio-profile-and-contact-verification-2026-12-11).
 
 **Next major development action.** Run the read-only relationship audit on the
 intended deployment when its target is verified. Complete the linked
@@ -516,8 +604,8 @@ record routing, roster/draft/participant UI, retry/concurrency and isolated
 migration/API/browser checks. Existing S20 and organizer entry review are reused.
 Representative submission is delivered locally; entry and music workflows retain external release gates.
 
-P9-WIX-TRANSITION stays open for real content/rights/archive/URL inventory,
-ownership/TLS, replacement costs and hosted/human cutover evidence. Keep Wix live.
+P9-WIX-TRANSITION was retired on 2026-12-11. The festival site launches
+independently of Wix inventory, migration or redirects.
 No deployment, DNS, cookie-scope change or cancellation is authorized. Public
 websites retain independent release gates and do not depend on finishing M3/M5.
 
@@ -527,17 +615,17 @@ One organization, two public experiences, one shared administration workspace:
 
 | Area | Target | Scope |
 | --- | --- | --- |
-| Studio website | neposedo.ee | New public pages: studio/about, teachers, classes/groups, timetable, joining, selected media and contact/social links |
-| Festival portal | fest.neposedo.ee | Replace Wix: editions/branding, rules, judges, registration handoff, results/archive and contact |
-| Private workspace | fest.neposedo.ee/app initially | Developer/director content administration plus authorized festival representatives, staff and judges |
+| Studio website | neposedo.ee | Lightweight studio introduction, classes and joining/contact information. Updates are optional. |
+| Dance Express website | fest.neposedo.ee | Homepage for the director's chosen edition, with rules, judges, venue, registration and contact. Preserve verified historical links. |
+| Private workspace | fest.neposedo.ee/app initially | Dance Express dashboard and role-specific tasks for the director's chosen workspace edition, plus shared content administration. |
 
 These are target addresses, not verified DNS or hosted services. The private
 `/app` base is implemented and rehearsed locally.
-Neposedõ has two teachers and one or two festivals/competitions yearly. Only the
-developer and director need content/organization administration. Studio public
-content is created from scratch; social accounts continue to carry frequent
-updates. No CRM, student/guardian registry, enrolment, attendance, tuition billing,
-parent portal or multi-organizer offering. [Scope](docs/PRODUCT_SCOPE.md) owns detail.
+Neposedõ has two teachers and runs Dance Express about once a year. The director
+can prepare the next edition privately and switch public and workspace defaults
+independently. The first live run targets applications through private results
+review. A browsable Past editions page and public calculated scores follow
+separately. [Scope](docs/PRODUCT_SCOPE.md) owns audience, content and exclusions.
 
 ## Current state
 
@@ -624,10 +712,10 @@ their dates; no hosted or application-database state is inferred.
   consumers and live metadata/sitemaps. The coordinated `/app`/legacy identity-link
   transition and opt-in loopback festival cohost are implemented and rehearsed;
   production ingress and cutover remain unverified external work.
-  Existing event/judge/image authentication remains required. Wix archive
-  attribution, placeholder contact and owner/export/rights verification remain
-  migration/release gates. Public raster cleanup is independent of private music.
-- The repository contains **55 migrations**. Migration 55 adds studio revisions,
+  Existing event/judge/image authentication remains required. Verify published
+  contacts, rights and attribution for selected content before release. Public raster cleanup is independent of private music.
+- The repository contains **57 migrations**. Migrations 56 and 57 add the independent
+  workspace and homepage edition selections. Migration 55 adds studio revisions,
   immutable command receipts and studio-owned review notices. Migration 48 adds immutable private
   result revisions and event-local finalization without reclassifying terminal
   events. Migration 47 adds immutable exact
@@ -684,7 +772,7 @@ Existing task IDs and technical completion remain valid.
 | Phase 5 applicant / representative UI | [Studio](docs/roadmap/studio.md) |
 | Phase 6–7 scheduling / judging / results | [Competition](docs/roadmap/competition.md) |
 | Phase 8–9 providers / quality / operations; optional backlog | [Operations](docs/roadmap/operations.md) |
-| Cross-phase studio/festival websites / CMS / Wix replacement | [Website](docs/roadmap/website.md) |
+| Cross-phase studio/festival websites / CMS | [Website](docs/roadmap/website.md) |
 | Cross-phase I18N tasks | [Localization](docs/roadmap/localization.md) |
 | Documentation tasks | [Documentation](docs/roadmap/documentation.md) |
 
@@ -706,26 +794,27 @@ changes and cancelling Wix require explicit authorization after reviewable check
 
 ## Implementation order
 
-This queue supersedes the 2026-11-14 ordering. It prioritizes a coherent public
-presence without discarding the completed festival foundations. No task is marked
-complete by the replan. Select the first actionable unchecked task by default.
+Select the first actionable unchecked task by default. Studio-site content
+approval and release preparation run independently of the Dance Express changes.
+Existing local completion and release evidence retain their scope.
 
 | Order | Task | Dependencies / outcome |
 | --- | --- | --- |
-| 1 | P4-PUBLIC-EDITOR — complete locally | Shared CMS and S20/F12 delivered; validation/release limits above |
-| 2 | P4-STUDIO-PAGES — local consumer complete | Isolated request-rendered studio site; WEB-STUDIO still requires its own integration/material/hosted/human gates |
-| 3 | P4-PUBLIC-PAGES — local consumer complete | Isolated festival portal/edition rules/judges/archives and truthful handoff; WEB-FESTIVAL remains unreleased |
-| 4 | P9-WIX-TRANSITION — local integration complete; external gates open | Coordinated `/app`/legacy identity links and opt-in cohost validated; real content/archive/URL and hosted replacement evidence required; retain Wix |
-| 5 | P5-ENTRIES with P5-UI-ENTRIES S09/S10 — complete locally | Scoped roster and saved entry/participant drafts with recovery; S11/S12 are now complete locally in their owning slices |
-| 6 | P5-APPLICATION-ESTIMATES with S06/S08 — complete locally | Actual-day planning counts, revisioned owner adjustments and reasoned organizer correction; preserve M2 approvals |
-| 7 | P3-MUSIC-MODEL/P8-MEDIA/P5-MUSIC/P5-SUBMISSION — complete locally | Private music and S11/organizer review plus S12 checklist, receipts and scoped correction delivered; M3 release gates remain open |
-| 8 | P6-LIVE-MODEL/P6-SCHEDULE with S13 and P6-SCORING-MODEL/TEMPLATES — complete locally | ADR-030/004 queues, exact scoring and organizer rubric/panel setup pass full local checks |
-| 9 | P6-JUDGE/S15 and judge-side P6-RECOVERY — complete locally | Own exact rubric and acknowledged scoring; ADR-031 owns read-first recovery |
-| 10 | P6-MODERATOR/S14 — complete locally | Scoped queue and frozen-panel counts, acknowledged controls and reasoned exceptions |
-| 11 | P9-UI-REDESIGN — local implementation delivered | Core screen changes, S04 sign-out and the personal date format are implemented locally. The user deferred manual acceptance until later. |
-| 12 | P7-CALCULATE and private S16 finalization — complete locally | ADR-032 consumes frozen submitted sheets and finalizes one reviewed revision with atomic event state. |
-| 13 | P6-RECOVERY — local preparation delivered, venue acceptance open | Rehearse F07–F09 on the intended devices and network before M5 acceptance. |
-| 14 | P7-PUBLISH / P7-EXPORT — deferred | The user requested private results. Confirm a public projection, correction policy and release scope before resuming. |
+| 1 | P4-DANCE-EXPRESS-HOME — complete locally | Independent public homepage selection, published edition handoff, general fallback and retained edition links. |
+| 2 | P9-UI-REDESIGN — workspace defaults implemented locally | Director dashboard and edition selection, exact studio application/entry and staff task landings. Human acceptance remains open. |
+| 3 | P4-PUBLIC-EDITOR — complete locally | Shared CMS and S20/F12 delivered; validation/release limits above |
+| 4 | P4-STUDIO-PAGES — local consumer complete | Isolated request-rendered studio site; WEB-STUDIO still requires its own integration/material/hosted/human gates |
+| 5 | P4-PUBLIC-PAGES — local consumer complete | Isolated portal, edition rules/judges, historical links and registration handoff; WEB-FESTIVAL remains unreleased |
+| 6 | P9-BROWSER — next local step | Verify track isolation across two studio entries and return through the filtered list. P9-WIX-TRANSITION is outside scope. |
+| 7 | P5-ENTRIES with P5-UI-ENTRIES S09/S10 — complete locally | Scoped roster and saved entry/participant drafts with recovery; S11/S12 are now complete locally in their owning slices |
+| 8 | P5-APPLICATION-ESTIMATES with S06/S08 — complete locally | Actual-day planning counts, revisioned owner adjustments and reasoned organizer correction; preserve M2 approvals |
+| 9 | P3-MUSIC-MODEL/P8-MEDIA/P5-MUSIC/P5-SUBMISSION — complete locally | Private music and S11/organizer review plus S12 checklist, receipts and scoped correction delivered; M3 release gates remain open |
+| 10 | P6-LIVE-MODEL/P6-SCHEDULE with S13 and P6-SCORING-MODEL/TEMPLATES — complete locally | ADR-030/004 queues, exact scoring and organizer rubric/panel setup pass full local checks |
+| 11 | P6-JUDGE/S15 and judge-side P6-RECOVERY — complete locally | Own exact rubric and acknowledged scoring; ADR-031 owns read-first recovery |
+| 12 | P6-MODERATOR/S14 — complete locally | Scoped queue and frozen-panel counts, acknowledged controls and reasoned exceptions |
+| 13 | P7-CALCULATE and private S16 finalization — complete locally | ADR-032 consumes frozen submitted sheets and finalizes one reviewed revision with atomic event state. |
+| 14 | P6-RECOVERY — local preparation delivered, venue acceptance open | Rehearse F07–F09 on the intended devices and network as part of the end-to-end Dance Express run. |
+| 15 | Past editions and P7-PUBLISH / P7-EXPORT — deferred | Confirm public score content and correction policy before publishing new scores. |
 
 When external domain/hosting/content access blocks cutover, keep that gate open
 and continue the first actionable local participant task; do not wait on accounts
@@ -749,11 +838,12 @@ requirement or completed technical slice is removed.
 | Milestone | Outcome | Required work |
 | --- | --- | --- |
 | WEB-STUDIO | Director can maintain and publish the new studio website | P4-PUBLIC-MODEL/EDITOR/STUDIO-PAGES; approved new content/media; domain/HTTPS, public boundary, SEO/locale, backup/restore and human review for released scope |
-| WEB-FESTIVAL | Useful Wix functionality and archives replaced | P4-PUBLIC-MODEL/EDITOR/PUBLIC-PAGES and P9-WIX-TRANSITION; verified registration handoff, historical links and authorized domain/cancellation steps |
+| WEB-FESTIVAL | Dance Express homepage serves the chosen edition | P4-PUBLIC-MODEL/EDITOR/PUBLIC-PAGES, P4-DANCE-EXPRESS-HOME, approved content, verified registration handoff, hosted acceptance and authorized deployment |
 | M1 | Stable technical/security foundation | Phase 1; P2-SCOPE-INTEGRITY/SCOPE-DEPLOY/IDENTITY-TOKENS/AUDIT/PRIVACY/AUTH/ROLES (including ADMIN-SCOPE)/BOUNDARIES (including UPLOADS/ERRORS)/SESSION/INVITE-IDENTITY |
 | M2 | Verified applicant applies to one event, tracks both approvals and resumes; organizer configures/reviews | M1; P2-ONBOARDING-MODEL/SIGNUP/EMAIL; P3-REGISTRATION (including REAPPLY); P4-CORE/REVIEW; P5-APPLICATION |
 | M3 | Approved representative saves entries/music, submits and handles corrections | M2; P3-PERFORMANCE-OWNER/CONSTRAINTS/HISTORY/CALENDAR-DATES/ENTRIES; P4-ENTRY-CONFIG; P5-ENTRIES/MUSIC/SUBMISSION; P8-MEDIA |
 | M4 | Intended staff accepts scoped invitation; removal preserves history | M1; P2-STAFF-MODEL/INVITE/JUDGE-ACCEPT/OFFBOARD/EMAIL; P4-STAFF |
+| First live Dance Express | One edition runs from applications through private results review | M3 + M4; Dance Express workspace landing, scheduling, moderation, judging, private results, venue rehearsal and applicable hosted release gates |
 | M5 | Rehearsed competition operation, recovery and reproducible published results | M3 + M4; Phases 6–7; applicable Phase 9 operations |
 
 Every external milestone needs delivered-scope P9-BROWSER/OBSERVABILITY/DEPLOY/

@@ -1,9 +1,9 @@
 # Public studio, festival and shared content screens
 
 Target contracts under [product scope](../PRODUCT_SCOPE.md) and
-[ADR-026](../adr/026-studio-and-festival-platform.md). S20/CMS/public JSON and
-isolated local S18/S19 HTML consumers are implemented; external release and
-cohosted `/app` integration remain open. [Contract](../api/public-pages.md).
+[ADR-026](../adr/026-studio-and-festival-platform.md). S20/CMS/public JSON, local
+S18/S19 HTML consumers and loopback `/app` cohosting are implemented. Hosted
+integration and external release remain open. [Contract](../api/public-pages.md).
 Inherit [UI/recovery](../UI_UX.md),
 [design direction](../DESIGN_SYSTEM.md#required-full-redesign), ET/EN/RU and
 accessibility requirements. Target domains are not mounted production routing.
@@ -15,6 +15,8 @@ accessibility requirements. Target domains are not mounted production routing.
 - **Content:** readable home/about, two teachers, dance styles/ages, groups/classes,
   public timetable, joining, selected reviewed media, location/contact/social links
   and clear festival navigation. Stable studio branding, separate from annual art.
+  Launch acceptance centers on the studio introduction, classes and joining
+  contact. An optional Updates section holds dated announcements or recaps.
 - **States:** published content, actual-language fallback, missing/unpublished,
   loading/read failure where applicable and accessible navigation back to home.
 - **Acceptance:** direct links, language/metadata and contact actions work on
@@ -24,21 +26,23 @@ accessibility requirements. Target domains are not mounted production routing.
 
 ## S19 — Public festival portal and editions
 
-- **Purpose / actor:** let visiting studios/spectators discover editions, inspect
-  rules/judges and find registration/results. Target fest.neposedo.ee.
-- **Content:** upcoming/past editions, dates/location, edition branding/artwork,
+- **Purpose / actor:** let visiting studios and spectators open Dance Express,
+  inspect rules and judges, and find registration. Target fest.neposedo.ee.
+- **Content:** the director's public homepage edition, dates/location, branding/artwork,
   ET/EN/RU rules, public judge presentation, approved historical documents/links,
   contact/social and studio-site navigation. Key facts exist outside artwork.
+  A browsable Past editions page is deferred.
 - **Action:** director-approved current registration/contact method until a
   released application workflow can accept the correct edition/language return.
   New calculated results appear only after their independent P7-PUBLISH gate.
-- **States:** unpublished editions never leak; withdrawn/changed publication and
-  cache behavior follow model policy; missing translations have explicit fallback;
-  closed registration has truthful permitted alternatives.
+- **States:** show the general Dance Express homepage when no selected edition is
+  published. Withdrawal and cache behavior follow model policy. Missing translations
+  have explicit fallback and closed registration has truthful permitted alternatives.
 - **Acceptance:** anonymous reads use public contracts/assets only; private
   participant files, account details and scoring drafts stay inaccessible. Stable
   archive links, responsive/assistive, locale/metadata and F02 handoff checks pass.
-  P4-PUBLIC-PAGES owns delivery; P9-WIX-TRANSITION owns migration/cutover.
+  P4-PUBLIC-PAGES owns the local consumer baseline. [P4-DANCE-EXPRESS-HOME](../roadmap/website.md#dance-express-public-homepage)
+  owns the homepage change. Verify the registration handoff before release.
 
 ## S20 — Shared content administration
 
@@ -52,7 +56,8 @@ accessibility requirements. Target domains are not mounted production routing.
   only their authorized working tasks, not CMS navigation or data.
 - **Content/actions:** bounded structured editors, ET/EN/RU/source-language preview,
   branding/media/documents, draft/save/preview/publish/unpublish and selective new
-  edition draft copy. Show draft and published revision separately.
+  edition draft copy. Show draft and published revision separately. The director
+  selects the public homepage edition independently of the workspace default.
 - **States:** loading/empty/field/server errors, unsaved work, acknowledged save,
   private preview, readiness/disabled reasons, stale revision comparison, uncertain
   response and expired-session recovery. No automatic mutation replay.

@@ -11,7 +11,7 @@ The delivered CMS uses document-owned normalized rasters, protected previews,
 live-reference/rights-gated no-store public reads and independent durable cleanup
 under [ADR-026](adr/026-studio-and-festival-platform.md). It never turns the older
 authenticated operational images into public files. Documents use reviewed HTTPS
-links; first-party PDF import stays gated under P9-WIX-TRANSITION. Current
+links; first-party PDF import remains outside scope. Current
 operational raster limits below remain unchanged.
 
 - STORAGE_TYPE accepts only local; startup installs LocalStorageService.

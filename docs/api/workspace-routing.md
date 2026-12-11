@@ -18,6 +18,34 @@ bounded `studio` selections remain supported. Assigned judge scoring and private
 organizer results are allowlisted by exact pathname. Unsuitable view-filter queries are
 omitted when generating a sign-in return; the implemented editor path is retained.
 
+The administrator signs in to `/app/admin`, the Dance Express dashboard. The
+dashboard loads the selected linked edition through the global-admin CMS API.
+The older event list is available to administrators under `/app/admin/events`.
+Bookmarkable event, studio and session URLs keep their existing identities and
+scope when the director switches the default edition.
+
+Studio sign-in defaults to `/app/applications/current`. An active member with
+one application for the edition opens its exact status or the studio's entry
+workspace after both approvals. If several of their studios have applications,
+the landing offers the next action for each. An eligible saved draft resumes in
+its own edition. A retry after a studio or draft read fails reloads the
+director's selection before resolving the next task. `/app/applications` keeps
+owned application history and drafts. Each fully approved application links
+directly to its own entries alongside the status link, independent of the default.
+`/app/judge` and `/app/moderator` open the current edition's scoring or assigned
+session when eligible. Each role's `/assignments` page retains its existing
+assigned-event links. Explicit task destinations bypass the default lookup.
+
+`GET /api/v1/events/dance-express/workspace?role=studio|judge|moderator` requires an
+active, verified account and returns a private, uncached landing projection.
+Studio gets the current event ID, name and canonical application availability.
+Judge gets the event ID only with an active event-scoped scoring role and its
+matching Judge record. Moderator gets the event and the first assigned session
+by start time and ID only with active stage authority for that event. A missing,
+unlinked or archived default returns `noEdition`. A missing staff assignment
+returns `noAssignment`. The destination APIs independently verify access; this
+lookup makes no changes to registrations, assignments, sessions or publication.
+
 Onboarding returns and newly rendered transactional mail use canonical paths.
 `WEB_ORIGIN` remains an exact origin without a path. Old queued messages are not
 rewritten or resent. Bounded GET/HEAD legacy redirects remain indefinitely in
@@ -63,6 +91,5 @@ HTML. Public HTML retains its script-free CSP. The studio public entry cannot
 enable workspace cohosting. Exact Host, CORS, CSRF and backend authorization
 remain mandatory; no forwarded-host trust or cross-subdomain cookie is added.
 
-Hosted topology/ingress, legacy URL inventory beyond implemented workspace paths,
-content rights/attribution, TLS/ownership, rollback and human acceptance remain
-open [Wix transition](../roadmap/website.md) gates.
+Hosted ingress, rights and attribution for selected content, TLS, ownership,
+rollback and human acceptance remain [release gates](../roadmap/website.md).

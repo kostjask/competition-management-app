@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { chooseWorkspaceLanguage } from "./workspace-language";
 import { CreateDancerBodySchema, UpdateDancerBodySchema, DancerArchiveBodySchema, CreatePerformanceBodySchema, UpdatePerformanceBodySchema,
-  DancerSchema, PerformanceSchema, EntryContextSchema, EntryFieldSchema, EntryReviewSchema, EntryCommandSchema, EntryReceiptSchema, type Dancer, type Performance, type UserProfile } from "../../packages/schemas/src/index";
+  DancerSchema, PerformanceSchema, StudioSchema, EntryContextSchema, EntryFieldSchema, EntryReviewSchema, EntryCommandSchema, EntryReceiptSchema, type Dancer, type Performance, type UserProfile } from "../../packages/schemas/src/index";
 import { getTranslation, type TranslationKey } from "../../apps/web/src/i18n/translations";
 import type { Locale } from "../../apps/web/src/i18n/locale";
 
@@ -63,6 +63,36 @@ async function fixture(page: Page, locale: Locale = "en", width = 390) {
     return route.fulfill({ status: 404, json: { ...denied, reason: "notFound" } });
   });
   return state;
+}
+
+for (const [locale, width] of [["et", 320], ["en", 1440], ["ru", 768]] as const) {
+  test(`Dance Express opens an approved studio's entry editor from history in ${locale}`, async ({ page }, info) => {
+    const state = await fixture(page, locale, width);
+    const instant = "2026-01-01T00:00:00.000Z";
+    const studio = StudioSchema.parse({
+      id: "s", revision: 1, name: state.context.studioName, approvalStatus: "APPROVED", country: "EE", city: "Tallinn",
+      directorName: null, directorPhone: null, invoiceDetails: null, logoUrl: null,
+      registrations: [{ id: "r", studioId: "s", eventId: "e", status: "APPROVED", revision: 1, decisionReason: null,
+        canEditDuringReview: false, createdAt: instant, updatedAt: instant }],
+      representatives: [{ id: "member", studioId: "s", userId: "rep", name: "Representative", email: "rep@example.invalid", active: true, createdAt: instant }],
+    });
+    await page.route("**/api/v1/studios", route => route.fulfill({ json: [studio] }));
+    await page.route("**/api/v1/events", route => route.fulfill({ json: [] }));
+    await page.route("**/api/v1/auth/onboarding/read", route => route.fulfill({ json: {
+      email: "rep@example.invalid", emailVerified: true, returnTo: "/events/e", draft: null,
+    } }));
+    await page.goto("/app/applications");
+    const entries = page.getByRole("link", { name: `${getTranslation("Roster.entries", locale)}: ${studio.name}`, exact: true });
+    await expect(entries).toHaveAttribute("href", base);
+    await expect(page.getByRole("link", { name: getTranslation("Application.viewStatusFor", locale, { studio: studio.name }) })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: info.outputPath("approved-studio.png"), fullPage: true });
+    await entries.press("Enter");
+    await expect(page).toHaveURL(base);
+    await page.getByRole("link", { name: getTranslation("Roster.newEntry", locale), exact: true }).press("Enter");
+    await expect(page.locator("#entry-new-title")).toBeEditable();
+    expect(state.creates).toHaveLength(0);
+  });
 }
 
 for (const locale of ["et", "en", "ru"] as const) for (const width of [320, 390, 768, 1440, 1920]) {

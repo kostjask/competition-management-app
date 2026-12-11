@@ -1,11 +1,13 @@
 import { routerReturnPath, type UserProfile } from "@dance/schemas";
 import { roleAccess } from "./access";
 
+export const studioWorkspacePath = "/applications/current";
+
 export const workspaceLinks = [
   { key: "admin", path: "/admin", label: "Shell.administrator" },
   { key: "judge", path: "/judge", label: "Shell.judge" },
   { key: "moderator", path: "/moderator", label: "Shell.moderator" },
-  { key: "representative", path: "/applications", label: "Application.title" },
+  { key: "representative", path: studioWorkspacePath, label: "DanceExpress.studioWorkspace" },
 ] as const;
 
 export function availableWorkspaces(user: UserProfile | null) {
@@ -18,7 +20,7 @@ export function signInDestination(user: UserProfile, returnTo: string | null) {
   const landing = () => {
     if (isAdmin) return "/admin";
     const available = availableWorkspaces(user);
-    if (available.length === 0) return "/applications";
+    if (available.length === 0) return studioWorkspacePath;
     return available.length === 1 ? available[0]?.path ?? "/" : "/";
   };
   if (returnTo === null) return landing();

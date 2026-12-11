@@ -1,36 +1,34 @@
-# Studio and festival websites, shared CMS and Wix replacement
+# Studio and festival websites and shared CMS
 
 [Current checkpoint](../../DEVELOPMENT_PLAN.md) · [Product scope](../PRODUCT_SCOPE.md)
 · [Architecture direction](../adr/026-studio-and-festival-platform.md)
 
 ## Goal and current evidence
 
-Create Neposedõ's first studio website and replace the useful festival Wix
-functionality. Studio content comes from the director, not a previous website;
-Instagram/Facebook remain social channels. Only the developer and director need
-content administration. This is public content management, not CRM or student
-administration. See the canonical scope for audiences, exclusions and addresses.
+Create Neposedõ's first studio website and a dedicated Dance Express homepage. Studio content comes from
+the director. Instagram and Facebook remain social channels. The director owns
+routine studio publishing. A second studio editor is optional if a need arises.
+See the canonical scope for audiences, exclusions and addresses.
 
 The 2026-11-14 screenshots/user confirmation establish festival landing, ET/EN/RU
 rules, registration information/link, judges by edition, historical result links
-and contact/social links. Reported Wix cost: EUR 372/year, with net savings and
-bundled services unverified. Inventory actual assets/URLs before migration.
+and contact/social links.
 P4-PUBLIC-EDITOR now implements structured CMS/publication/public JSON and raster
 APIs, retaining protected event/judge/image routes. P4-STUDIO-PAGES and
 P4-PUBLIC-PAGES add local HTML consumers. The coordinated `/app` integration and
 opt-in loopback festival cohost are rehearsed locally; public release/cutover
 gates remain open. [Contract](../api/public-pages.md) and [workspace evidence](../ENTRY_WORKSPACE_VALIDATION.md).
 P4-PUBLIC-MODEL now has a [concrete design](../adr/026-studio-and-festival-platform.md#concrete-model-and-publication-design)
-and a [live source inventory](../PUBLIC_CONTENT_INVENTORY.md). Archive attribution,
-rights/original exports and domain ownership remain migration/release checks.
+and a [live source inventory](../PUBLIC_CONTENT_INVENTORY.md). Verify rights and attribution for material chosen for publication and confirm host ownership before launch.
 
 ## Order and boundaries
 
-The [checkpoint queue](../../DEVELOPMENT_PLAN.md#implementation-order) now starts
-this workstream before remaining M3 UI; the prior public-after-M3 ordering is
-superseded. Model → shared editor → studio pages/festival pages → Wix transition.
-Studio and festival public acceptance are independent. Missing external content/
-hosting access does not block the next actionable participant implementation.
+Use the [checkpoint queue](../../DEVELOPMENT_PLAN.md#implementation-order) for
+priority. The shared editor and both public consumers are available locally.
+Studio release needs approved basic content and its own public release checks.
+Dance Express release adds the new homepage and a verified registration handoff.
+Optional studio Updates and a browsable Past editions page stay outside initial
+release acceptance. Public releases can proceed independently of the first live run.
 
 Stable studio branding, configurable festival editions and consistent working
 forms have different purposes. Use Hallmark and the
@@ -49,8 +47,8 @@ builder, microservices or organizer tenancy. Preserve all existing task IDs.
   links and image identifiers, including conflicting year links and placeholder
   contact target. S20/F12 specify the owning editor/recovery contract.
   This prerequisite was design-only; the editor task below supplies implementation.
-  Original exports/rights, archive attribution and domain/provider verification
-  remain P9-WIX-TRANSITION/release gates; no speculative content was approved.
+  Verify rights and attribution for selected materials and confirm the host
+  and provider before release. No speculative content was approved.
 - [x] P4-PUBLIC-EDITOR (2026-11-16, revalidated 2026-11-17, local): delivered one controlled CMS workspace
   with Studio website and Festivals sections; retain Competition operations and
   authorized task-specific navigation as delivered. Edit ET/EN/RU text, teacher
@@ -95,6 +93,9 @@ builder, microservices or organizer tenancy. Preserve all existing task IDs.
   fallback/canonical/hreflang/live sitemap and no-script responsive navigation.
   The local P9 redesign leads with class discovery, links each scheduled class
   to its timetable slot and gives joining contact details their own section.
+  The 2026-12-11 studio redesign pairs the class action with a published photo
+  or generated stage artwork and moves the timetable below it. Review the
+  new wordmark, artwork and actual class content with the director before launch.
   [Evidence and limitations](../PUBLIC_SITES_VALIDATION.md) separate local delivery
   from production integration, approved material and human/hosted acceptance.
 - [x] P4-PUBLIC-PAGES (2026-11-17, local consumer): after model/editor, deliver festival landing/upcoming/past
@@ -118,23 +119,30 @@ builder, microservices or organizer tenancy. Preserve all existing task IDs.
   calculated results claim. The existing S20 CMS is the owning organizer UI.
   [Public contract](../api/public-pages.md) records isolated routes and the
   local `/app` integration and external ingress gates below; no production routes were changed.
-- [ ] P9-WIX-TRANSITION: after festival pages/editor pass, migrate useful content,
-  judge artwork and historical result documents/links with reviewed rights and
-  edition attribution. Inventory URLs and verify link/redirect coverage, domain/
-  DNS ownership, TLS, metadata, storage persistence and rollback. Verify actual
-  Wix-bundled services and replacement recurring costs. Rehearse hosted rollout/
-  restore with P9-DEPLOY/RECOVERY, scope-appropriate CI/observability/browser and
-  human ET/EN/RU/accessibility approval. Test anonymous pages/archives and the
-  actual registration handoff. Keep Wix live until acceptance and obtain explicit
-  authorization for domain cutover/cancellation. This does not require M3/M5;
-  unfinished operational services cannot be advertised as available.
-  Local integration substep completed on 2026-11-18: coordinated ADR-026 `/app`
-  router/Vite/client/return/onboarding/mail mapping, bounded indefinite legacy
-  redirects and opt-in loopback festival cohost. Queued token links, pre-resource
-  secret stripping, explicit locale, scope/session boundaries and actual built
-  same-origin assets/API were checked. [Evidence](../ENTRY_WORKSPACE_VALIDATION.md).
-  External content/archive/URL inventory/ownership/hosting evidence remains a
-  separate cutover prerequisite; this task and WEB-FESTIVAL remain open.
+
+### Dance Express public homepage
+
+- [x] P4-DANCE-EXPRESS-HOME was completed locally on 2026-12-11. The festival CMS
+  lets the director select a published Dance Express edition independently of
+  the workspace default. The ET/EN/RU homepages show its public facts, rules
+  link and approved registration handoff. Clearing or withdrawing the selection
+  restores the general Dance Express homepage with published contact when
+  available. Edition URLs and published historical result links remain valid.
+  PostgreSQL and Chromium checks use synthetic editions, verified state changes,
+  localization and registration handoff. A dedicated Past editions page and
+  newly calculated public results remain deferred.
+  [Homepage contract](../api/public-pages.md#content-language-and-metadata).
+
+### Wix transition
+
+**P9-WIX-TRANSITION retired by the user on 2026-12-11.** Wix inventory,
+migration, redirects and cancellation are outside scope. This decision keeps
+the existing workspace links and published editions intact.
+
+The 2026-11-18 local integration coordinated the ADR-026 `/app` base, client,
+identity links, mail and loopback festival cohost. Checks covered queued links,
+secret stripping, locale and session boundaries and built same-origin assets.
+[Integration evidence](../ENTRY_WORKSPACE_VALIDATION.md).
 
 ## Exit criteria and next action
 
@@ -146,15 +154,16 @@ public renderer/base transition adds no migration. Deployment/release gates rema
 
 WEB-STUDIO and WEB-FESTIVAL are distinct outcomes in the checkpoint. Both need
 usable director content editing, explicit safe publishing and released-scope
-privacy/locale/accessibility/hosting evidence. Festival replacement additionally
-needs archive/link migration and verified cutover. A studio-site launch does not
-close Wix replacement; local tests alone close neither external outcome.
+privacy/locale/accessibility/hosting evidence. The locally delivered Dance Express
+homepage still needs approved material, a verified registration handoff and
+hosted acceptance.
 
 The [local WEB-STUDIO recovery rehearsal](../STAGING.md#local-rehearsal-on-2026-12-03)
 restored published content, private drafts and upload bytes. Hosted restore,
 domain and director approval remain open for the studio release. WEB-FESTIVAL
-still needs verified exports, media rights, archive attribution, legacy URLs,
-host ownership and the hosted cutover and recovery plan. The local `/app`
-cohost and legacy-link integration are delivered. The checkpoint tracks the
+still needs host ownership, TLS, a deployment and recovery rehearsal and
+human ET/EN/RU and accessibility review. Verify rights, attribution and links
+for any material selected for publication. The local `/app` cohost and legacy
+workspace links remain supported. The checkpoint tracks the
 next release action. Publishing disputed archives or placeholder contact details
 requires owner verification. Deployment and Wix cancellation require authorization.

@@ -16,7 +16,7 @@ for (const locale of ["et","en","ru"] as const) for (const width of [320,390,768
     let user = profile();
     await page.route("**/api/v1/**", route => {
       const path = new URL(route.request().url()).pathname;
-      return route.fulfill({json:path.endsWith("/auth/profile") ? user : []});
+      return route.fulfill({json:path.endsWith("/auth/profile") ? user : path.endsWith("/dance-express/workspace") ? { kind: "noEdition" } : []});
     });
     const text = (key: "Shell.profile" | "Shell.account" | "Shell.judge" | "Shell.moderator" | "Shell.notFound" | "Shell.noRoles" | "Shell.events" | "Shell.skip" | "Access.denied") => getTranslation(key,locale);
     await page.goto("/app/auth/profile");
@@ -31,28 +31,29 @@ for (const locale of ["et","en","ru"] as const) for (const width of [320,390,768
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({path:info.outputPath("profile.png"),fullPage:true});
     const nav = page.getByRole("navigation", { name: getTranslation("Shell.navigation", locale), exact: true });
-    const events = nav.getByRole("link", { name: text("Shell.events"), exact: true });
+    const judge = nav.getByRole("link", { name: text("Shell.judge"), exact: true });
+    await expect(nav.getByRole("link", { name: text("Shell.events"), exact: true })).toHaveCount(0);
     const menu = page.getByRole("button", { name: getTranslation("Shell.menu", locale), exact: true });
     if (width < 704) {
       await expect(nav).toBeHidden();
       await menu.click();
       await expect(menu).toHaveAttribute("aria-expanded", "true");
-      await events.focus();
+      await judge.focus();
       await page.keyboard.press("Escape");
       await expect(menu).toBeFocused();
       await expect(nav).toBeHidden();
       await menu.click();
       await page.screenshot({path:info.outputPath("navigation.png"),fullPage:true});
     }
-    await events.click();
-    const eventsHeading = page.getByRole("heading",{name:getTranslation("Events.listTitle",locale),exact:true});
-    await expect(eventsHeading).toBeFocused();
-    await expect(eventsHeading).toHaveCSS("outline-style", "none");
+    await judge.click();
+    const judgeHeading = page.getByRole("heading",{name:getTranslation("Judge.title",locale),exact:true});
+    await expect(judgeHeading).toBeFocused();
+    await expect(judgeHeading).toHaveCSS("outline-style", "none");
     if (width < 704) {
       await expect(nav).toBeHidden();
       await menu.click();
     }
-    await expect(events).toHaveAttribute("aria-current", "page");
+    await expect(judge).toHaveAttribute("aria-current", "page");
     await expect(page.getByText(getTranslation("Events.createFirstEvent",locale),{exact:true})).toHaveCount(0);
     await page.goto("/app/events/new"); await expect(page.getByRole("heading",{name:text("Access.denied")})).toBeVisible();
     await page.goto("/app/not-a-page"); await expect(page.getByRole("heading",{name:text("Shell.notFound")})).toBeFocused();
@@ -121,18 +122,18 @@ test("representative sign-in falls back from an organizer return without grantin
       return route.fulfill({ json: { session: "cookie", expiresAt: "2027-06-01T00:00:00.000Z", user: { id: user.id, email: user.email, name: user.name } } });
     }
     if (!authenticated) return route.fulfill({ status: 401, json: denial });
-    return route.fulfill({ json: path.endsWith("/auth/profile") ? user : [] });
+    return route.fulfill({ json: path.endsWith("/auth/profile") ? user : path.endsWith("/dance-express/workspace") ? { kind: "noEdition" } : [] });
   });
   await page.goto("/app/admin");
   await expect(page).toHaveURL(/\/auth\/login\?returnTo=/);
   await page.getByLabel("Email", { exact: true }).fill(user.email);
   await page.getByLabel("Password", { exact: true }).fill("password123");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page).toHaveURL("/app/applications");
-  await expect(page.getByRole("heading", { name: "My applications", exact: true })).toBeFocused();
+  await expect(page).toHaveURL("/app/applications/current");
+  await expect(page.getByRole("heading", { name: "Dance Express", exact: true })).toBeFocused();
 
   await page.goto("/app/auth/login");
-  await expect(page).toHaveURL("/app/applications");
+  await expect(page).toHaveURL("/app/applications/current");
   await page.goto("/app/admin");
   await expect(page.getByRole("heading", { name: "Access denied", exact: true })).toBeVisible();
 });

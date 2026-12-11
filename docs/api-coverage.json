@@ -235,6 +235,22 @@
       "exportName": "eventsRouter",
       "mount": "/events",
       "method": "GET",
+      "path": "/dance-express/workspace",
+      "tests": {
+        "success": "scripts/check-content.cjs",
+        "invalidInput": "Dance Express landing returns only eligible tasks for the selected edition",
+        "authentication": "coverage inventory protected operations reject unauthenticated requests before data access",
+        "permission": "scripts/check-content.cjs",
+        "crossParent": "scripts/check-content.cjs",
+        "inactiveRecord": "Dance Express landing returns only eligible tasks for the selected edition",
+        "conflict": "N/A: read operation"
+      }
+    },
+    {
+      "router": "events",
+      "exportName": "eventsRouter",
+      "mount": "/events",
+      "method": "GET",
       "path": "/",
       "tests": {
         "success": "event CRUD contracts include stored nullable fields",
@@ -1386,6 +1402,70 @@
         "crossParent": "scripts/check-entry-workflow.cjs",
         "inactiveRecord": "scripts/check-entry-workflow.cjs",
         "conflict": "scripts/check-entry-workflow.cjs"
+      }
+    },
+    {
+      "router": "content",
+      "exportName": "contentRouter",
+      "mount": "/content",
+      "method": "GET",
+      "path": "/dance-express/workspace-edition",
+      "tests": {
+        "success": "only the director workspace administrator can select a linked Dance Express edition",
+        "invalidInput": "N/A: fixed route without inputs",
+        "authentication": "coverage inventory protected operations reject unauthenticated requests before data access",
+        "permission": "only the director workspace administrator can select a linked Dance Express edition",
+        "crossParent": "N/A: uses the Dance Express festival identity",
+        "inactiveRecord": "only the director workspace administrator can select a linked Dance Express edition",
+        "conflict": "N/A: read operation"
+      }
+    },
+    {
+      "router": "content",
+      "exportName": "contentRouter",
+      "mount": "/content",
+      "method": "PATCH",
+      "path": "/dance-express/workspace-edition",
+      "tests": {
+        "success": "scripts/check-content.cjs",
+        "invalidInput": "only the director workspace administrator can select a linked Dance Express edition",
+        "authentication": "coverage inventory protected operations reject unauthenticated requests before data access",
+        "permission": "scripts/check-content.cjs",
+        "crossParent": "scripts/check-content.cjs",
+        "inactiveRecord": "only the director workspace administrator can select a linked Dance Express edition",
+        "conflict": "scripts/check-content.cjs"
+      }
+    },
+    {
+      "router": "content",
+      "exportName": "contentRouter",
+      "mount": "/content",
+      "method": "GET",
+      "path": "/dance-express/homepage-edition",
+      "tests": {
+        "success": "Dance Express homepage selection requires the current published edition revision",
+        "invalidInput": "N/A: fixed route without inputs",
+        "authentication": "coverage inventory protected operations reject unauthenticated requests before data access",
+        "permission": "Dance Express homepage selection requires the current published edition revision",
+        "crossParent": "N/A: uses the Dance Express festival identity",
+        "inactiveRecord": "Dance Express homepage selection requires the current published edition revision",
+        "conflict": "N/A: read operation"
+      }
+    },
+    {
+      "router": "content",
+      "exportName": "contentRouter",
+      "mount": "/content",
+      "method": "PATCH",
+      "path": "/dance-express/homepage-edition",
+      "tests": {
+        "success": "scripts/check-public-pages.cjs",
+        "invalidInput": "Dance Express homepage selection requires the current published edition revision",
+        "authentication": "coverage inventory protected operations reject unauthenticated requests before data access",
+        "permission": "Dance Express homepage selection requires the current published edition revision",
+        "crossParent": "scripts/check-public-pages.cjs",
+        "inactiveRecord": "Dance Express homepage selection requires the current published edition revision",
+        "conflict": "Dance Express homepage selection requires the current published edition revision"
       }
     },
     {

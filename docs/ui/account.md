@@ -11,6 +11,13 @@ S01/S02 below describe existing application discovery. Anonymous public studio
 and festival discovery have separate [S18/S19 contracts](public.md); do not expose
 private event endpoints or silently move existing auth/application URLs.
 
+The [Dance Express workspace](../api/workspace-routing.md#browser-and-link-contract)
+uses the director's workspace default edition. Ordinary signed-in starts open
+the role's permitted work or explain the next available step. The signed-in
+navigation links to workspaces, with past applications and assignments accessible
+through their respective pages. Explicit authorized task links retain their event
+and return path when the default changes.
+
 - **Purpose / roles / route:** orient visitors and authenticated users; `/`, `/events`.
 - **Primary action:** browse an available event or explicitly sign in for protected event data today.
 - **Data:** session, authorized event summaries, stage, dates, venue, image URL.

@@ -26,9 +26,9 @@ export default function JudgeInterface() {
   const events = (user?.roles ?? []).flatMap(assignment => assignment.role.key === "judge" && assignment.event ? [assignment.event] : []);
   if (!events.length && user?.isAdmin) return <Navigate to="/admin" replace />;
   return <div className="event-workbench judge-workbench">
-    <h1>{t("Judge.title")}</h1>
+    <h1>{t("DanceExpress.assignments")}</h1>
     {events.length ? <ul className="judge-ledger">{events.map(event => <li key={event.id}>
-      <Link className="ui-button ui-button-secondary" to={`events/${encodeURIComponent(event.id)}/score`}>{event.name}</Link>
+      <Link className="ui-button ui-button-secondary" to={`/judge/events/${encodeURIComponent(event.id)}/score`}>{event.name}</Link>
     </li>)}</ul> : <EmptyState title={t("Judge.noEvents")} description={t("Judge.contact")} />}
   </div>;
 }
@@ -157,7 +157,7 @@ function ScoreWorkspace({ eventId }: { eventId: string }) {
   return <div className="event-workbench judge-workbench" data-live-surface>
     <header className="judge-header">
       <div className="judge-event">
-        <Link className="judge-back" to="/judge">{t("Judge.title")}</Link><h1>{workspace?.eventName ?? t("Judge.scoring")}</h1>
+        <Link className="judge-back" to="/judge/assignments">{t("DanceExpress.assignments")}</Link><h1>{workspace?.eventName ?? t("Judge.scoring")}</h1>
       </div>
       {sheet && <div className="judge-performance">
         <h2 ref={heading} tabIndex={-1} id="judge-performance">{title(sheet)}</h2>

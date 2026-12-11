@@ -45,7 +45,7 @@ the setup portion of P6-UI-LIVE.
 
 ## S14 — Moderator live console
 
-- **Purpose / roles / route:** operate an assigned stage. The `/app/moderator` event list opens `/app/moderator/events/:eventId/live`. The organizer opens `/app/admin/events/:eventId/live` through the event navigation. Sign-in can return either role to its selected session.
+- **Purpose / roles / route:** operate an assigned stage. `/app/moderator` opens the first assigned session for the workspace default edition, and `/app/moderator/assignments` retains assigned-event links. The organizer opens `/app/admin/events/:eventId/live` through event navigation. Explicit links and sign-in returns retain the selected session.
 - **Primary action:** authorized advance/pause/skip after checking completion/prerequisites.
 - **Data:** current/next queue, selected stage/session, revision, judge acknowledgement counts, connection and last-sync status.
 - **Sections / components:** persistent stage/current identity, completion blockers, next list, separated main operation controls, connection/recovery panel and audited exception controls.
@@ -56,7 +56,7 @@ the setup portion of P6-UI-LIVE.
 
 ## S15 — Judge scoring
 
-- **Purpose / roles / route:** accurately submit own assigned sheet; event judge with matching Judge/assignment; `/app/judge/events/:eventId/score` and `/app/judge` landing.
+- **Purpose / roles / route:** accurately submit own assigned sheet; event judge with matching Judge/assignment; `/app/judge` opens `/app/judge/events/:eventId/score` for the workspace default edition when assigned. `/app/judge/assignments` retains assigned-event links. The landing explains when no assignment is available.
 - **Primary action:** score criteria and explicitly submit final sheet.
 - **Data:** assigned current performance, versioned rubric/ranges/steps, own draft/revision, save status and lock/correction authority.
 - **Sections / components:** the current performance, draft status and progress lead into the first exact numeric input. Optional comments use disclosures. Save receipts follow review and submit. Lock and connection warnings appear by the affected controls.

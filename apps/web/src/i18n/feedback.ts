@@ -126,6 +126,11 @@ export const errorMessages = {
     "en": "Select valid configuration for this event.",
     "ru": "Выберите допустимые настройки этого события."
   },
+  "workspaceEditionInUse": {
+    "et": "Enne sündmuse seose muutmist vali teine tööruumi väljaanne või tühista valik.",
+    "en": "Change or clear the workspace edition before changing its linked event.",
+    "ru": "Прежде чем менять связанное событие, выберите другой выпуск или снимите выбор."
+  },
   "invalidParticipants": {
     "et": "Vali selle stuudio aktiivsed tantsijad.",
     "en": "Select active dancers belonging to this studio.",

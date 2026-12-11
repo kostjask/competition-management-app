@@ -18,12 +18,12 @@ CMS asset access or broad roster permission is implied by music ownership.
 ## Current product scope
 
 [Product scope](PRODUCT_SCOPE.md) is canonical: one Neposedõ organization, a new
-public studio site, a replacement festival portal and shared developer/director
+public studio site, a Dance Express portal and shared developer/director
 administration. Public studio pages are not a student-management or CRM system.
-The studio currently has social accounts only; useful festival Wix material and
-archives need migration. [ADR-026](adr/026-studio-and-festival-platform.md) records
-the concrete publication design; its model prerequisite is complete while the
-[website implementation tasks](roadmap/website.md) remain open.
+The director selects content for both sites. Verify the rights and edition
+of any published historical material. [ADR-026](adr/026-studio-and-festival-platform.md)
+records the publication design. The [website roadmap](roadmap/website.md)
+tracks the remaining hosted and human acceptance checks.
 
 The `Studio`/`Dancer` entities below represent participating festival organizations
 and rosters, not internal Neposedõ student records. "Organization approval" is
@@ -46,7 +46,8 @@ Event scoping is not a claim of multi-organizer isolation.
 | Judge | Event-specific record separate from UserRole; invitation acceptance reconciles both atomically; offboarding retains Judge/Score history | Scoring assignment/readiness remains separate; staff management implemented locally (ADR-018) |
 | Score | Legacy Float rows retained; ADR-004 exact integer values, immutable rubric/assignment/sheet versions and private calculations | S14/S15 use frozen sheets; S16 uses ADR-032 grouped results; public publication remains downstream |
 | Public studio content | Structured singleton revisions, profiles/classes/timetable, explicit publication and document-owned assets | Public-page composition/release remains open; no enrolment or student registry |
-| Festival edition publication | Stable Festival/Edition identities, optional unique Event linkage, immutable revisions/receipts, private preview and published-only APIs | Public pages/Wix transition remain open; public profiles grant no assignments |
+| Festival edition publication | Stable Festival/Edition identities, optional unique Event linkage, immutable revisions/receipts, private preview and published-only APIs | Hosted public release remains open; public profiles grant no assignments |
+| Dance Express defaults | The director separately selects the public homepage edition and the default edition for organizer, studio and assigned staff landings. | The homepage uses a currently published edition. Authorized links retain their event, studio or session identity. [ADR-026](adr/026-studio-and-festival-platform.md#dance-express-homepage-and-workspace-defaults) |
 
 Studio and dancer archives retain their relationships for authorized history.
 An organizer can restore a withdrawn performance under ADR-025. Restoration

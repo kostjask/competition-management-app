@@ -6,6 +6,7 @@ import { getPerformances } from "../../api/performances";
 import { getStudios } from "../../api/studios";
 import { toUiError, type UiError } from "../../api/error";
 import { Button, EmptyState, ErrorSummary, Field, Input } from "../../components/ui/Foundation";
+import { useOrganizerEventName } from "../../components/layouts/organizerEventContext";
 import { useTranslation } from "../../i18n/useTranslation";
 import { studioDisplayLabel } from "../../features/studios/labels";
 import "./performance-register.css";
@@ -36,6 +37,7 @@ function Register({ eventId, studioId }: { eventId: string; studioId: string }) 
   const selected = params.get("performance") ?? "";
   const editing = params.get("edit") ?? "";
   const value = data?.key === requestKey ? data : null;
+  useOrganizerEventName(value?.event.name);
   const issue = error?.key === requestKey ? error.error : null;
   const studios = data?.event.id === eventId ? data.studios : [];
   const identities = studios.map(row => row.studio);

@@ -1,7 +1,9 @@
 import type { CmsLocale } from "@dance/schemas";
 export const publicName = "Neposedõ";
+export const festivalName = "Dance Express";
 
 const et = {
+  betweenEditions: "Järgmise Dance Expressi info avaldame siin.",
   overview: "Ülevaade", viewRules: "Vaata reegleid", contactOrganizer: "Võta korraldajaga ühendust",
   registrationAvailable: "Veebis saab registreeruda", registrationUnavailable: "Veebis registreerumise link pole saadaval",
   noOrganizerContacts: "Korraldaja kontaktandmeid pole avaldatud.",
@@ -15,6 +17,7 @@ const et = {
 };
 type Copy = { [K in keyof typeof et]: string };
 const en: Copy = {
+  betweenEditions: "Details for the next Dance Express will appear here.",
   overview: "Overview", viewRules: "View rules", contactOrganizer: "Contact the organizer",
   registrationAvailable: "Online registration is available", registrationUnavailable: "No online registration link is available",
   noOrganizerContacts: "The organizer hasn’t published contact details.",
@@ -27,6 +30,7 @@ const en: Copy = {
   studio: "Dance studio", festival: "Festivals", home: "Home", about: "About", teachers: "Teachers", classes: "Classes", timetable: "Timetable", join: "Joining", contact: "Contact", media: "Photos", rules: "Rules", judges: "Judges", registration: "Registration", results: "Results", editions: "Festival editions", upcoming: "Upcoming and current", past: "Past editions", undated: "Dates to be confirmed", empty: "Information has not been published yet.", missing: "Page not found", missingText: "This page is unpublished or its address has changed.", unavailable: "Page temporarily unavailable", unavailableText: "The content could not be loaded. Please try again.", retry: "Try again", fallback: "This text is available in another language:", policy: "The event policy has changed. Rules and the registration link await review. Contact the organizer for current information.", contactAction: "Ask about joining", externalAction: "Open registration", contactRegistration: "Contact the organizer about registration options.", email: "Email", phone: "Phone", address: "Location", dates: "Dates", deadline: "Registration deadline", timezone: "Time zone", valid: "Valid dates", from: "From", until: "Until", skip: "Skip to main content", language: "Language", navigation: "Page sections", newTab: "external link", resultLanguage: "Document language", studioSite: "Studio website", festivalsSite: "Festival website", index: "All editions", dateUnknown: "Dates have not been published yet", teachersForClass: "Teachers", classForSlot: "Class", back: "Back to home",
 };
 const ru: Copy = {
+  betweenEditions: "Информация о следующем Dance Express появится здесь.",
   overview: "Обзор", viewRules: "Посмотреть правила", contactOrganizer: "Связаться с организатором",
   registrationAvailable: "Доступна онлайн-регистрация", registrationUnavailable: "Ссылка для онлайн-регистрации недоступна",
   noOrganizerContacts: "Организатор не опубликовал контактные данные.",

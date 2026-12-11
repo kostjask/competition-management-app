@@ -44,7 +44,7 @@ test("permission gates require exact operation and global or matching event auth
 test("sign-in returns only to compatible workspaces and keeps authorized typed destinations", () => {
   const representative = profile("representative", null);
   for (const destination of [null, "/app/admin", "/app/content/studio", "/app/events/new", "/app/events/a/edit"]) {
-    assert.equal(signInDestination(representative, destination), "/applications");
+    assert.equal(signInDestination(representative, destination), "/applications/current");
   }
   assert.equal(signInDestination(representative, "/app/events/a/studio?studio=b"), "/events/a/studio?studio=b");
   assert.equal(signInDestination(representative, "https://example.invalid/app/admin"), "/");
@@ -52,7 +52,9 @@ test("sign-in returns only to compatible workspaces and keeps authorized typed d
   assert.equal(signInDestination(judge, "/judge/events/a/score"), "/judge/events/a/score");
   assert.equal(signInDestination(judge, "/judge/events/b/score"), "/judge");
   assert.equal(signInDestination(profile("moderator", "b"), null), "/moderator");
-  assert.equal(signInDestination({ ...judge, roles: [] }, null), "/applications");
+  assert.equal(signInDestination({ ...judge, roles: [] }, null), "/applications/current");
+  assert.equal(signInDestination(representative, "/app/applications"), "/applications");
+  assert.equal(signInDestination(judge, "/app/judge/assignments"), "/judge/assignments");
   assert.equal(signInDestination({ ...judge, roles: [...judge.roles, ...profile("moderator", "b").roles] }, null), "/");
   const admin = { ...profile("admin", null), isAdmin: true };
   assert.equal(signInDestination(admin, null), "/admin");

@@ -1,5 +1,6 @@
 import { z } from "zod";
 export const ErrorReasonSchema = z.enum([
+  "workspaceEditionInUse",
   "unexpected", "invalidInput", "requestTooLarge", "unsupportedEncoding", "authenticationRequired", "permissionDenied", "recordNotFound", "conflict", "network", "invalidResponse",
   "invalidCredentials", "accountDisabled", "emailVerificationRequired", "emailRegistered", "emailVerified", "stageLocked", "studioApprovalRequired", "ownershipRequired", "pendingRequired", "concurrentChange", "duplicateName", "relationshipConflict", "invalidConfiguration", "invalidParticipants", "ambiguousStudio", "orderReserved", "inactiveUser", "judgeAssigned",
   "invitationUsed", "invitationExpired", "invitationExists", "roleAssigned", "uploadMissing", "uploadTooLarge", "uploadType", "uploadInvalid", "authDeliveryUnavailable", "tooManyRequests",

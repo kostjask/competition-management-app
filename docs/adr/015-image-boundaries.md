@@ -6,15 +6,17 @@ remains P8-MEDIA and the owning workflow tasks.
 
 Image writes use stored relationships and the same resource rules as ordinary
 edits: event image by global admin; account photo by its active owner or global
-admin; studio logo by active member with studio.manage in the stored event/global
-scope and a studio.edit stage; dancer photo by active member with dancer.manage,
-approved studio/event registration and the dancer-edit stage/review exception.
-Global admin bypasses permission/stage gates, never missing/inactive/archived
-records or parents. No submitted event/studio/owner association grants authority.
+admin. The [image contract](../api/images.md) records the current studio logo
+and dancer photo rules under P3-STUDIO-IDENTITY. Studio logo authority follows the
+studio management permission and all active registration stages. Dancer photo
+access verifies the exact requested event registration, as well as approved
+roster access and the dancer-edit stage or review exception for member writes.
+Global admins bypass permission and stage gates. Active targets, parents and
+applicable registration relationships remain required.
 
 Images are private operational data until a separate publication contract exists.
 Remove unrestricted static serving. Existing /uploads resource URLs require a
-current eligible bearer identity, a currently referenced canonical storage key and
+current eligible authenticated identity, a currently referenced canonical storage key and
 read access: event images follow authenticated event reads, user photos owner/admin,
 studio logos active member/admin, dancer photos the existing approved roster-read
 boundary. Archived parents and inactive accounts are unavailable. UI journeys must

@@ -1,7 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { chooseWorkspaceLanguage } from "./workspace-language";
 import { randomUUID } from "node:crypto";
-import { CmsPayloadSchema, CmsIndexSchema, CmsEditionCreateSchema, emptyCmsPayload, cmsReadiness, cmsText, type CmsDocument, type CmsPayload, type CmsPublic, type UserProfile } from "../../packages/schemas/src/index";
+import { CmsPayloadSchema, CmsIndexSchema, CmsEditionCreateSchema, SelectHomepageEditionSchema, emptyCmsPayload, cmsReadiness, cmsText, type CmsDocument, type CmsPayload, type CmsPublic, type HomepageEdition, type UserProfile } from "../../packages/schemas/src/index";
 import { contentTranslations, type ContentKey } from "../../apps/web/src/i18n/contentTranslations";
 import { getTranslation } from "../../apps/web/src/i18n/translations";
 import { languageNames, type Locale } from "../../apps/web/src/i18n/locale";
@@ -57,6 +57,53 @@ async function install(page: Page, locale: Locale = "en", width = 390) {
     doc.version++; const receipt = { operationId: body.operationId, documentId: doc.id, version: doc.version, revisionId: doc.draft.id, kind: "COMMAND", createdAt: doc.draft.createdAt }; state.receipts.set(String(body.operationId), receipt);
     if (state.lost) { state.lost = false; return route.abort(); } return route.fulfill({ json: receipt });
   }); return state;
+}
+for (const locale of ["et", "en", "ru"] as const) {
+  test(`${locale} director chooses the Dance Express homepage edition and recovers a lost response`, async ({ page }, info) => {
+    const state = await install(page, locale, locale === "en" ? 1440 : 320);
+    await page.addInitScript(() => localStorage.setItem("workspace-appearance", "night"));
+    const edition = { id: randomUUID(), slug: "2027", publishedRevisionId: randomUUID() };
+    const selection: HomepageEdition = { revision: 0, selectedEditionId: null, editions: [edition] };
+    const writes: unknown[] = [];
+    await page.route("**/api/v1/content/dance-express/homepage-edition", async route => {
+      if (route.request().method() === "GET") return route.fulfill({ json: selection });
+      const body = SelectHomepageEditionSchema.parse(route.request().postDataJSON());
+      writes.push(body);
+      expect(body.expectedRevision).toBe(selection.revision);
+      selection.revision++;
+      selection.selectedEditionId = body.selection?.editionId ?? null;
+      if (body.selection) {
+        selection.editions = [];
+        return route.abort();
+      }
+      return route.fulfill({ json: selection });
+    });
+    await page.goto("/app/content/festivals");
+    const disclosure = page.locator("summary").filter({ hasText: label("homepageSelection", locale) });
+    await disclosure.focus();
+    await page.keyboard.press("Enter");
+    const select = page.locator("#cms-homepage-edition");
+    const save = page.getByRole("button", { name: label("homepageSave", locale), exact: true });
+    await expect(select).toHaveValue("");
+    await expect(select.locator("option")).toHaveText([label("homepageGeneral", locale), edition.slug]);
+    await expect(save).toBeDisabled();
+    await select.selectOption(edition.id);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.locator(".cms-homepage-selection").screenshot({ path: info.outputPath("dance-express-homepage-selection.png") });
+    await save.click();
+    await expect(save).toBeDisabled();
+    await page.getByRole("button", { name: label("homepageReload", locale), exact: true }).click();
+    await expect(select).toHaveValue(edition.id);
+    await expect(page.getByText(label("homepageWithdrawnHelp", locale), { exact: true })).toBeVisible();
+    await select.selectOption("");
+    await save.click();
+    await expect(page.getByText(label("homepageSaved", locale), { exact: true })).toBeVisible();
+    expect(writes).toEqual([
+      { expectedRevision: 0, selection: { editionId: edition.id, publishedRevisionId: edition.publishedRevisionId } },
+      { expectedRevision: 1, selection: null },
+    ]);
+    expect(state.writes).toEqual([]);
+  });
 }
 for (const locale of ["et", "en", "ru"] as const) for (const width of [320, 390, 768, 1440, 1920]) for (const mode of ["day", "night"] as const) {
   test(`${locale} S20 save preview publish and keyboard at ${width}px in ${mode}`, async ({ page }, info) => {

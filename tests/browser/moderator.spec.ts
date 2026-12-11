@@ -68,6 +68,7 @@ async function fixture(page: Page, locale: Locale = "en", organizer = false) {
     }
     if (state.expired) return route.fulfill({ status: 401, json: error("authenticationRequired") });
     if (state.denied) return route.fulfill({ status: 403, json: error("permissionDenied") });
+    if (url.pathname.endsWith("/dance-express/workspace")) return route.fulfill({ json: { kind: "moderator", eventId: "e", sessionId } });
     if (url.pathname.endsWith("/schedule/live")) {
       const op = url.searchParams.get("operationId");
       state.reads.push(op);
@@ -145,12 +146,24 @@ async function fixture(page: Page, locale: Locale = "en", organizer = false) {
   return state;
 }
 
+test("Dance Express keeps moderator assignments usable without a default edition", async ({ page }) => {
+  const state = await fixture(page, "en");
+  await page.route("**/api/v1/events/dance-express/workspace?role=moderator", route => route.fulfill({ json: { kind: "noEdition" } }));
+  await page.goto("/app/moderator");
+  await expect(page.getByRole("heading", { name: getTranslation("DanceExpress.noCurrentEdition", "en") })).toBeVisible();
+  expect(state.reads).toHaveLength(0);
+  await page.getByRole("link", { name: getTranslation("DanceExpress.assignments", "en"), exact: true }).press("Enter");
+  await expect(page).toHaveTitle(`${getTranslation("DanceExpress.assignments", "en")} | ${getTranslation("Shell.brand", "en")}`);
+  await page.getByRole("link", { name: state.workspace.eventName }).click();
+  await expect(page.getByText("First performance", { exact: true }).first()).toBeVisible();
+  expect(state.commands).toHaveLength(0);
+});
+
 for (const [locale, width] of [["et", 320], ["en", 390], ["ru", 768], ["en", 1440], ["ru", 1920]] as const) {
   test("assigned moderator operates the queue in " + locale + " at " + width + "px", async ({ page }, info) => {
     const state = await fixture(page, locale);
     await page.setViewportSize({ width, height: 844 });
     await page.goto("/app/moderator");
-    await page.getByRole("link", { name: "Winter competition", exact: true }).click();
     await expect(page).toHaveURL(livePath);
     const current = page.getByRole("region", { name: getTranslation("Moderator.current", locale) });
     await expect(current.getByText("First performance")).toBeVisible();

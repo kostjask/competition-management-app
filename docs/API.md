@@ -58,7 +58,7 @@ Use only the methods listed in the linked contract. Shared schemas own exact sha
 | Categories | /events/:eventId/categories; /:categoryId | [Categories](api/categories.md) |
 | Formats / age groups | /events/:eventId/formats or /age-groups; /:formatId or /:ageGroupId | [Setup](api/setup.md) |
 | Invitations | /invitations; /:token; /accept | [Invitations](api/invitations.md) |
-| Images | /images/events/:eventId, /users/:userId, /dancers/:dancerId, /studios/:studioId (all under /images) | [Images](api/images.md) |
+| Images | /images/events/:eventId, /images/users/:userId, /images/dancers/:dancerId?eventId=:eventId, /images/studios/:studioId | [Images](api/images.md) |
 | Website content | /content; /public/studio, /public/festivals, /public/assets | [Shared CMS and publication](api/content.md) |
 | Users / scores | No mounted implementation | Reserved in ADR-002 |
 

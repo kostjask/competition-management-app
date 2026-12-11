@@ -12,6 +12,7 @@ import { BaseController } from "./BaseController";
 import { assertApplicationWindow, registrationTransaction } from "../services/registrationPolicy";
 import { readStudioReview, retryReviewNotice } from "../services/reviewNotifications";
 import { writeStudioProfile } from "../services/studioProfile";
+import { findEventStudioRegistration } from "../services/eventStudioRegistration";
 
 const representativeSelect = {
   id: true, studioId: true, userId: true, name: true, email: true, active: true, createdAt: true,
@@ -36,7 +37,7 @@ function serializeRepresentative(rep: RepresentativeRecord) {
 function serialize(studio: StudioRecord) {
   const { representatives, registrations } = studio;
   const result = StudioSchema.safeParse({
-    id: studio.id, eventId: studio.eventId, revision: studio.revision, name: studio.name, approvalStatus: studio.approvalStatus, approvalReason: studio.approvalReason,
+    id: studio.id, revision: studio.revision, name: studio.name, approvalStatus: studio.approvalStatus, approvalReason: studio.approvalReason,
     country: studio.country, city: studio.city, directorName: studio.directorName,
     directorPhone: studio.directorPhone, invoiceDetails: studio.invoiceDetails, logoUrl: studio.logoUrl,
     representatives: representatives.map(serializeRepresentative),
@@ -52,7 +53,7 @@ export class StudiosController extends BaseController {
   private async requireAccess(req: Request, db: Prisma.TransactionClient, studioId: string) {
     const studio = await db.studio.findFirst({
       where: { id: studioId, deletedAt: null },
-      select: { ...studioSelect, event: { select: { stage: true, registrationDeadline: true } } },
+      select: studioSelect,
     });
     if (!studio) throw new NotFoundError("Studio", studioId);
     if (!this.isAdmin(req) && !studio.representatives.some(r => r.userId === this.getUserId(req))) {
@@ -115,14 +116,15 @@ export class StudiosController extends BaseController {
     const result = await registrationTransaction(this.prisma, async db => {
       const studio = await this.requireAccess(req, db, studioId);
       if (!this.isAdmin(req)) {
-        const application = studio.registrations.find(row => row.eventId === studio.eventId);
-        if (application?.status === "PENDING" || (application?.status === "APPROVED" && studio.approvalStatus !== "APPROVED")) {
-          assertApplicationWindow(studio.event);
+        const application = await findEventStudioRegistration(db, studio.eventId, studioId, this.getUserId(req));
+        if (!application) throw new NotFoundError("Registration");
+        if (application.status === "PENDING" || (application.status === "APPROVED" && studio.approvalStatus !== "APPROVED")) {
+          assertApplicationWindow(application.event);
         } else {
-          if (!this.hasPermission(req, "studio.manage", studio.eventId) && !this.hasPermission(req, "studio.manage", null)) {
+          if (!this.hasPermission(req, "studio.manage", application.eventId) && !this.hasPermission(req, "studio.manage", null)) {
             throw new ForbiddenError("Studio management permission required");
           }
-          if (!isActionAllowed(studio.event.stage, "studio.edit")) {
+          if (!isActionAllowed(application.event.stage, "studio.edit")) {
             throw new ForbiddenError("Studio edits not allowed in current event stage", "stageLocked");
           }
         }

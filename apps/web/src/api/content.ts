@@ -1,6 +1,10 @@
-import { CmsIndexSchema, CmsDocumentSchema, CmsReceiptSchema, CmsPreviewSchema, CmsRevisionSchema } from "@dance/schemas";
+import { CmsIndexSchema, CmsDocumentSchema, CmsReceiptSchema, CmsPreviewSchema, CmsRevisionSchema, HomepageEditionSchema, WorkspaceEditionSchema, type SelectHomepageEdition, type SelectWorkspaceEdition } from "@dance/schemas";
 import { apiClient, decode } from "./client";
 export const contentApi = {
+  homepageEdition: async () => decode(HomepageEditionSchema, await apiClient.get("/content/dance-express/homepage-edition", { cache: "no-store" })),
+  selectHomepageEdition: async (body: SelectHomepageEdition) => decode(HomepageEditionSchema, await apiClient.patch("/content/dance-express/homepage-edition", body)),
+  workspaceEdition: async () => decode(WorkspaceEditionSchema, await apiClient.get("/content/dance-express/workspace-edition", { cache: "no-store" })),
+  selectWorkspaceEdition: async (body: SelectWorkspaceEdition) => decode(WorkspaceEditionSchema, await apiClient.patch("/content/dance-express/workspace-edition", body)),
   index: async () => decode(CmsIndexSchema, await apiClient.get("/content/documents", { cache: "no-store" })),
   detail: async (id: string) => decode(CmsDocumentSchema, await apiClient.get(`/content/documents/${id}`, { cache: "no-store" })),
   command: async (path: string, body: unknown) => decode(CmsReceiptSchema, await apiClient.post(`/content/${path}`, body)),

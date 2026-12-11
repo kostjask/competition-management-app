@@ -1,11 +1,11 @@
 import { serializeDto } from "../utils/dto";
 import type { Request, Response } from "express";
 import { Prisma } from "@prisma/client";
-import { EventImageParamsSchema, UserPhotoParamsSchema, DancerPhotoParamsSchema, StudioLogoParamsSchema, ImageUploadResponseSchema, PhotoUploadResponseSchema, LogoUploadResponseSchema } from "@dance/schemas";
+import { EventImageParamsSchema, UserPhotoParamsSchema, DancerPhotoParamsSchema, DancerPhotoQuerySchema, StudioLogoParamsSchema, ImageUploadResponseSchema, PhotoUploadResponseSchema, LogoUploadResponseSchema } from "@dance/schemas";
 import { getStorageProvider } from "../services/storage";
 import { ConflictError, NotFoundError, UnauthorizedError, ValidationError } from "../errors";
 import { BaseController } from "./BaseController";
-import { imageAccess, type ImageTarget, type ImageResource } from "../services/imageAccess";
+import { imageAccess, type ImageTarget } from "../services/imageAccess";
 import { prepareRaster, canonicalImageName } from "../services/rasterImage";
 import { appendAudit } from "../services/audit";
 import { abandonOperationalImage, consumeOperationalImage, queueOperationalImageCleanup, reserveOperationalImage } from "../services/imageCleanup";
@@ -45,13 +45,18 @@ export class ImagesController extends BaseController {
   }
   async event(req: Request, res: Response) { const { eventId } = EventImageParamsSchema.parse(req.params); await this.replace(req, res, { resource: "events", id: eventId }); }
   async user(req: Request, res: Response) { const { userId } = UserPhotoParamsSchema.parse(req.params); await this.replace(req, res, { resource: "users", id: userId }); }
-  async dancer(req: Request, res: Response) { const { dancerId } = DancerPhotoParamsSchema.parse(req.params); await this.replace(req, res, { resource: "dancers", id: dancerId }); }
+  async dancer(req: Request, res: Response) {
+    const { dancerId } = DancerPhotoParamsSchema.parse(req.params);
+    const { eventId } = DancerPhotoQuerySchema.parse(req.query);
+    await this.replace(req, res, { resource: "dancers", id: dancerId, eventId });
+  }
   async studio(req: Request, res: Response) { const { studioId } = StudioLogoParamsSchema.parse(req.params); await this.replace(req, res, { resource: "studios", id: studioId }); }
 
   async retrieve(req: Request, res: Response) {
     if (!req.auth) throw new UnauthorizedError();
     const { resource, filename } = req.params;
-    if (typeof resource !== "string" || !["events", "users", "studios", "dancers"].includes(resource) || typeof filename !== "string" || !canonicalImageName.test(filename)) throw new NotFoundError("Image");
+    if ((resource !== "events" && resource !== "users" && resource !== "studios" && resource !== "dancers")
+      || typeof filename !== "string" || !canonicalImageName.test(filename)) throw new NotFoundError("Image");
     const key = resource + "/" + filename;
     let id: string | undefined;
     switch (resource) {
@@ -61,9 +66,10 @@ export class ImagesController extends BaseController {
       case "studios": id = (await this.prisma.studio.findFirst({ where: { logoPath: key }, select: { id: true } }))?.id; break;
     }
     if (!id) throw new NotFoundError("Image");
-    // Construct a typed target only after validating the resource name above.
-    const targetResource: ImageResource = resource === "events" ? "events" : resource === "users" ? "users" : resource === "dancers" ? "dancers" : "studios";
-    const current = await imageAccess(this.prisma, req.auth, { resource: targetResource, id }, false);
+    const target: ImageTarget = resource === "dancers"
+      ? { resource, id, ...DancerPhotoQuerySchema.parse(req.query) }
+      : { resource, id };
+    const current = await imageAccess(this.prisma, req.auth, target, false);
     if (current.path !== key) throw new NotFoundError("Image");
     const bytes = await getStorageProvider().readFile(key);
     res.set({ "Content-Type": "image/webp", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store",

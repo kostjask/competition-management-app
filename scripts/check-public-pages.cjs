@@ -64,17 +64,86 @@ async function main(){
     const editionPayload=ready('FESTIVAL_EDITION');editionPayload.startsOn='2025-11-17';editionPayload.endsOn='2025-11-18';editionPayload.rules=[{id:randomUUID(),heading:text('Rules'),paragraphs:[text('Published conditions')]}];editionPayload.judges=[{id:teacherId,name:'Synthetic judge',biography:text('Judge biography'),portrait:null}];editionPayload.handoff={kind:'external',url:'https://example.invalid/current-registration',availableFrom:'2020-01-01T00:00:00.000Z',availableUntil:'2099-01-01T00:00:00.000Z',reviewed:true};editionPayload.results=[{id:randomUUID(),title:text('Results'),url:'https://example.invalid/results.pdf',editionLabel:'Synthetic festival 2025',date:'2025-11-18',locale:'et',reviewed:true}];
     await save(edition.id,editionPayload);const editionPath=`/en/festivals/${slug}/2025`;assert.equal((await fetch(origins.festival+editionPath)).status,404);await publish(edition.id);
     const portalPayload=ready('FESTIVAL_PORTAL');portalPayload.festivals=[{festivalId:festival.id,summary:text('Festival summary')}];await save(portal.id,portalPayload);await publish(portal.id);
-    html=await(await fetch(origins.festival+'/en')).text();assert.equal(html.split(`href="${editionPath}"`).length-1,1);assert.ok(html.includes('Past editions'));assert.ok(html.includes('mailto:public%40example.invalid'));
+    html=await(await fetch(origins.festival+'/en/festivals/'+slug)).text();assert.equal(html.split(`href="${editionPath}"`).length-1,1);assert.ok(html.includes('Past editions'));assert.ok(html.includes('mailto:public%40example.invalid'));
     for(const section of ['','/rules','/judges','/registration','/results','/contact']){const response=await fetch(origins.festival+editionPath+section);assert.equal(response.status,200);html=await response.text();if(section==='/registration'){assert.ok(html.includes('current-registration'));assert.ok(html.includes('public@example.invalid'));}if(section==='/results')assert.ok(html.includes('Synthetic festival 2025'));}
     await save(edition.id,{...editionPayload,handoff:{...editionPayload.handoff,availableUntil:'2021-01-01T00:00:00.000Z'}});await publish(edition.id);
     html=await(await fetch(origins.festival+editionPath+'/registration')).text();assert.ok(!html.includes('current-registration'));assert.ok(html.includes('mailto:public%40example.invalid'));
     assert.equal((await fetch(origins.festival+'/en/festivals/wrong-festival/2025')).status,404);assert.equal((await fetch(origins.festival+'/en/festivals/'+slug)).status,200);
     doc=await detail(portal.id);await command('editions',cmd(doc.version,{festivalId:festival.id,slug:'draft-only',copyDocumentId:null,sections:[]}));html=await(await fetch(origins.festival+'/en')).text();assert.ok(!html.includes('draft-only'));
     sitemap=await(await fetch(origins.festival+'/sitemap.xml')).text();assert.ok(sitemap.includes(editionPath+'/results'));assert.ok(!sitemap.includes('draft-only'));
+
+    stage='Dance Express homepage selection and published revision';
+    const homepagePath='dance-express/homepage-edition';
+    const workspaceBefore=await get('dance-express/workspace-edition');
+    let homepage=await get(homepagePath);
+    assert.equal(homepage.selectedEditionId,null);
+    async function selectHomepage(selection,status=200){
+      const response=await fetch(api.origin+'/api/v1/content/'+homepagePath,{
+        method:'PATCH',
+        headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},
+        body:JSON.stringify({expectedRevision:homepage.revision,selection}),
+      });
+      assert.equal(response.status,status);
+      if(response.ok)homepage=await response.json();
+    }
+    async function createDanceExpressEdition(year){
+      const index=await get('documents');
+      const festivalId=index.festivals.find(row=>row.slug==='dance-express').id;
+      const portalDocument=await detail(portal.id);
+      await command('editions',cmd(portalDocument.version,{festivalId,slug:year,copyDocumentId:null,sections:[]}));
+      const document=(await get('documents')).documents.find(row=>row.festivalSlug==='dance-express'&&row.slug===year);
+      return save(document.id,{...editionPayload,title:text('Dance Express '+year),startsOn:year+'-11-17',endsOn:year+'-11-18'});
+    }
+    const featured=await createDanceExpressEdition('2029');
+    const alternate=await createDanceExpressEdition('2030');
+    assert.equal(featured.facts,null);
+    await selectHomepage({editionId:featured.editionId,publishedRevisionId:featured.draft.id},409);
+    await selectHomepage({editionId:edition.editionId,publishedRevisionId:(await detail(edition.id)).publishedRevisionId},409);
+    await publish(featured.id);
+    await publish(alternate.id);
+    html=await(await fetch(origins.festival+'/en')).text();
+    assert.ok(html.includes('<h1>Dance Express</h1>'));
+    assert.ok(html.includes('mailto:public%40example.invalid'));
+    assert.doesNotMatch(html,/Past editions|Dance Express 2029|Dance Express 2030/);
+    await selectHomepage({editionId:featured.editionId,publishedRevisionId:featured.draft.id});
+    for(const locale of ['et','en','ru']){
+      const root=await fetch(origins.festival+'/'+locale);
+      assert.equal(root.status,200);
+      html=await root.text();
+      const registration=`/${locale}/festivals/dance-express/2029/registration`;
+      assert.ok(html.includes('Dance Express 2029'));
+      assert.ok(html.includes(`href="${registration}"`));
+      assert.ok(html.includes(`rel="canonical" href="${origins.festival}/${locale}"`));
+      assert.doesNotMatch(html,/Dance Express 2030|edition-list|current-registration/);
+      assert.ok((await(await fetch(origins.festival+registration)).text()).includes('current-registration'));
+    }
+    assert.equal((await fetch(origins.festival+editionPath+'/results')).status,200);
+    await selectHomepage({editionId:alternate.editionId,publishedRevisionId:alternate.draft.id});
+    html=await(await fetch(origins.festival+'/en')).text();
+    assert.ok(html.includes('Dance Express 2030'));
+    assert.ok(!html.includes('Dance Express 2029'));
+    assert.deepEqual(await get('dance-express/workspace-edition'),workspaceBefore);
+    await unpublish(portal.id);
+    html=await(await fetch(origins.festival+'/en')).text();
+    assert.ok(html.includes('Dance Express 2030'));
+    sitemap=await(await fetch(origins.festival+'/sitemap.xml')).text();
+    assert.ok(sitemap.includes('/en/festivals/dance-express/2030/registration'));
+    await unpublish(alternate.id);
+    assert.equal((await fetch(origins.festival+'/en/festivals/dance-express/2030',{method:'HEAD'})).status,404);
+    const generalHomepage=await fetch(origins.festival+'/en');
+    assert.equal(generalHomepage.status,200);
+    html=await generalHomepage.text();
+    assert.ok(html.includes('<h1>Dance Express</h1>'));
+    assert.doesNotMatch(html,/Dance Express 2029|Dance Express 2030|current-registration|mailto:/);
+    await publish(portal.id);
+    assert.equal((await get(homepagePath)).selectedEditionId,alternate.editionId);
+    await selectHomepage(null);
+    assert.equal(homepage.selectedEditionId,null);
+
     stage='publication withdrawal and private-route preservation';await unpublish(edition.id);assert.equal((await fetch(origins.festival+editionPath,{method:'HEAD',headers:{'If-None-Match':'*'}})).status,404);html=await(await fetch(origins.festival+'/en')).text();assert.ok(!html.includes(editionPath));sitemap=await(await fetch(origins.festival+'/sitemap.xml')).text();assert.ok(!sitemap.includes(editionPath));
     for(const origin of Object.values(origins))for(const path of ['/api/v1/auth/profile','/api/v1/events','/app/content/studio','/uploads/users/private.png','/en?preview=true'])assert.equal((await fetch(origin+path)).status,404);
     assert.equal((await fetch(api.origin+'/api/v1/events')).status,401);
-    console.log('PASS: real published HTML/JSON, 24 localized studio routes, archives/handoff/contact, source canonical/sitemap, draft/cross-festival/private exclusion, raster rights and immediate GET/HEAD withdrawal.');
+    console.log('PASS: real published HTML/JSON, 24 localized studio routes, independent Dance Express homepage selection and withdrawal, archives/handoff/contact, source canonical/sitemap, draft/cross-festival/private exclusion, raster rights and immediate GET/HEAD withdrawal.');
   }catch(error){throw new Error(`stage ${stage}: ${error.message}`);}finally{await Promise.all(servers.map(server=>new Promise(resolve=>{server.close(resolve);server.closeAllConnections();})));await db.$disconnect();}
 }
 if(require.main===module)main().catch(error=>{console.error(error.message);process.exitCode=1;});

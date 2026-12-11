@@ -20,6 +20,17 @@ test('public configuration requires exact distinct origins and forbids credentia
   for(const studio of ['https://user:secret@example.invalid','https://example.invalid/path','http://remote.invalid','javascript:alert(1)'])assert.equal(PublicSiteOptionsSchema.safeParse({surface:'studio',origins:{...origins,studio}}).success,false);
   assert.equal(PublicSiteOptionsSchema.safeParse({surface:'studio',origins:{studio:origins.studio,festival:origins.studio}}).success,false);
 });
+test('studio serves only the bundled artwork and licensed font assets without a CMS read',async t=>{
+  const f=await fixture(t);
+  for(const [name,type] of [['leap.webp','image/webp'],['oswald.ttf','font/ttf'],['OFL.txt','text/plain']]){
+    const response=await f.request('/studio-assets/'+name);
+    assert.equal(response.status,200);
+    assert.ok(response.headers.get('content-type').startsWith(type));
+    assert.match(response.headers.get('content-security-policy'),/font-src 'self'/);
+  }
+  assert.equal((await f.request('/studio-assets/package.json')).status,404);
+  assert.equal(f.reads(),0);
+});
 test('public startup listens and serves the studio redirect with configured origins', async t => {
   const socket = createServer().listen(0, '127.0.0.1');
   await once(socket, 'listening');

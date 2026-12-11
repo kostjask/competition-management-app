@@ -77,9 +77,16 @@ Music remains independently gated. No whole M3 or external release is claimed.
   [Local checks](../TESTING.md#versioned-studio-profile-checks-2026-12-10).
   The migration 55 upgrade fixture connects the read-only preflight to the
   replacement-key refusal and verifies preservation of studio command receipts,
-  notices, delivery, audit and checkpoint evidence. Dancer photo scope and
-  studio logo authority are the next local consumers. The intended deployment
-  audit and [application cutover checks](../TESTING.md#application-cutover-checks)
+  notices, delivery, audit and checkpoint evidence. Dancer photo uploads and
+  downloads use the exact registration in the requested event. Studio logos
+  follow studio management authority and all active registration stages.
+  [Image contract](../api/images.md) and
+  [local checks](../TESTING.md#studio-identity-image-verification-2026-12-11).
+  The [studio contract](../api/studios.md) exposes event IDs on registration
+  summaries. Member contact updates use the agreed registration's event.
+  [Local checks](../TESTING.md#studio-profile-and-contact-verification-2026-12-11).
+  The intended deployment audit and
+  [application cutover checks](../TESTING.md#application-cutover-checks)
   precede replacement of the event column under ADR-001.
   P5-REUSE follows the completed schema and access migration.
 - [x] P3-STUDIO-NAMES (local technical scope, 2026-12-04):

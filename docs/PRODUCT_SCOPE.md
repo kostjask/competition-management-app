@@ -1,6 +1,6 @@
 # Neposedõ product scope
 
-Agreed direction, 2026-11-16. This document owns product scope and audience
+Agreed direction, clarified 2026-12-11. This document owns product scope and audience
 boundaries; the [checkpoint](../DEVELOPMENT_PLAN.md) owns priority/release gates,
 [roadmaps](../DEVELOPMENT_PLAN.md#task-map) own tasks and
 [ADR-026](adr/026-studio-and-festival-platform.md) owns the architectural direction.
@@ -9,25 +9,24 @@ Targets here do not imply implemented routes, public APIs or hosted services.
 ## Organization and audiences
 
 Serve one organization, Tantsuansambel Neposedõ. Its small dance studio has two
-teachers, one of whom is the director; the director also organizes one or two
-festivals/competitions per year. The developer and director are the intended
+teachers, one of whom is the director. The director organizes Dance Express,
+currently about once a year. The developer and director are the intended
 administrators. Being a teacher or appearing on a public page grants no account
 or administrative permission. Festival representatives, judges and moderators
 retain only their authorized organization/event/task access.
 
 The studio currently uses Instagram and Facebook and has no website to migrate.
-Create its public website from scratch. Replace the existing festival Wix site,
-preserving useful festival content and archives. The user's reported Wix cost is
-EUR 372/year; replacement costs and cancellable bundled services remain unverified.
+Create its public website from scratch. Build Dance Express from director-approved
+content. Migrating Wix pages, files and URLs is outside the agreed scope.
 Onboarding other organizers or selling a hosted platform remains future scope.
 
 ## Public addresses and private workspace
 
 | Target address | Audience and purpose | Content origin |
 | --- | --- | --- |
-| `neposedo.ee` | Prospective students/parents; studio identity, teachers, classes/groups, public timetable, joining information, selected media, contact/social links | New content supplied/reviewed by the director |
-| `fest.neposedo.ee` | Participating studios and spectators; upcoming festivals, edition-specific rules/branding, judges, registration handoff, results and archives | Existing useful Wix material plus new edition content |
-| `fest.neposedo.ee/app` | One authenticated workspace; content administration and authorized festival workflows | Existing application extended through its own tasks |
+| `neposedo.ee` | Prospective students and parents; studio introduction, teachers, classes and joining/contact information | New content supplied and reviewed by the director |
+| `fest.neposedo.ee` | Participating studios and spectators; Dance Express homepage, edition information and registration | Director-approved festival and edition content |
+| `fest.neposedo.ee/app` | Director, participating studios and assigned staff; Dance Express operations and shared content administration | Existing application and annual records |
 
 These are target information architecture, not verified domain/DNS configuration
 or mounted paths. Confirm ownership, hosting, URL mapping and auth-link redirects
@@ -40,25 +39,37 @@ account to read published information. Entry, staff and scoring access is privat
 
 ## Studio public website
 
-Initial content: home/about, the two teachers, dance styles and age groups,
-classes/groups, public timetable, joining instructions, location/contact and
-selected photos/videos or social links. Public timetable content is not an
-attendance, booking or enrolment system. Use direct contact/social links initially;
-enquiry forms and their storage/delivery are outside the baseline.
+Launch with a polished homepage, basic studio and teacher information, dance
+styles or classes and age groups, and a clear way to ask about joining. Use
+director-approved timetable, location, media and social links where available.
+Public timetable content is for discovery. Use direct contact initially.
 
-Stable studio branding should not change with each festival edition. A news/blog
-section is optional deferred scope, not required for launch; social accounts can
-continue carrying frequent updates. Do not require live social embeds or automatic
-feed synchronization. Publication of media needs reviewed rights/consent and
-accessible alternatives; social content is not automatically authorized for reuse.
+Keep stable studio branding. An optional Updates section can hold occasional
+announcements and recaps with a date, short text and an optional photo. The site
+can launch whenever the core information is ready. Social accounts can continue
+carrying frequent updates. Publication of media needs reviewed rights/consent and
+accessible alternatives.
 
 ## Festival portal and competition workspace
 
-Festival editions retain their own logos, artwork, controlled color theme,
-dates/location, translated rules and judge presentation. Keep previous editions
-available under stable links. The edition-to-operational-event relationship and
-URL details are defined by ADR-026's completed P4-PUBLIC-MODEL design; storage
-and routing implementation remain P4-PUBLIC-EDITOR/public-page work.
+Dance Express is the recurring festival. Each annual edition keeps its own
+branding, dates and venue, rules, judges and operational records. The public
+homepage opens on the edition selected by the director and shows published
+information and the current registration decision. When no edition is ready to
+feature, show a simple Dance Express page with confirmed information and contact.
+
+In the signed-in workspace, the director opens the selected edition's dashboard.
+A studio opens its application or approved entry workspace, and judges and
+moderators open their assigned work. Provide explicit states for users with no
+application or assignment. The director can manage other editions and access
+private history. Existing authorized direct links keep their original edition
+and task scope.
+
+The director can prepare the next edition privately and explicitly change the
+public homepage edition and the workspace default independently. This allows
+next year's announcement while finishing this year's competition. Calendar dates
+alone leave both selections in place. [ADR-026](adr/026-studio-and-festival-platform.md#dance-express-homepage-and-workspace-defaults)
+defines the selection and publication boundaries.
 
 Published registration information must reflect the canonical event policy and
 link to the correct edition/application. Until the application workflow is
@@ -66,17 +77,20 @@ released, show the director-approved existing registration/contact method rather
 than advertising an unfinished service. Content publication does not open event
 registration, approve studios, submit entries or publish calculated results.
 
-Historical results may remain approved documents/links and judge artwork may
-remain images; reconstructing old scores/accounts is not required. New calculated
-results retain Phase 7 review/publication/correction gates. A public judge profile
-must not create an account, staff assignment or scoring permission.
+Keep existing published edition links stable and verify any historical documents
+selected for publication. Defer a browsable Past editions page and publication of newly
+calculated scores. Historical documents need no reconstructed scores/accounts.
+New calculated results retain independent Phase 7 review/publication/correction
+gates. A public judge profile grants no account, assignment or scoring permission.
 
 ## Shared content administration
 
 Provide one workspace for the developer and director with Studio website,
-Festivals and Competition operations sections as those features are delivered.
-Use existing controlled account provisioning and backend authorization; no public
-admin signup, shared password or automatic privilege from contact details.
+Dance Express content and competition operations. The director owns routine
+studio-site editing and publishing. If a second person needs to help, scope their
+access to studio content through controlled provisioning. Festival Moderator
+assignments govern live work. Use existing backend authorization and individual
+accounts.
 
 Content management covers ET/EN/RU text, branding/media/documents, draft editing,
 authorized preview and explicit publishing/unpublishing with revision/audit and
@@ -110,10 +124,13 @@ approval refers to the participating studio, not onboarding another organizer.
 
 - **WEB-STUDIO:** publish the new studio site with director-approved content and
   shared editing, independently of competition completion.
-- **WEB-FESTIVAL:** replace useful Wix functionality and archives with the
-  festival portal, verified registration handoff and rehearsed cutover/rollback.
-- **M2–M5:** preserve application, participant/media/submission, staff and live/
-  judging/results workflows and their existing technical/external gates.
+- **WEB-FESTIVAL:** launch the Dance Express homepage with verified registration
+  handoff, approved content and a rehearsed deployment and rollback.
+- **First live Dance Express:** run applications, entries and music, scheduling,
+  live moderation and judging, and private results review in the app after an
+  end-to-end rehearsal and delivered-scope release checks. Public scores and a
+  browsable archive follow separately. The existing M2–M5 gates still apply to
+  the capabilities they cover.
 
 Public-site releases consume only their own technical and operational dependencies;
 they do not require full M3/M5. Deployment, domain changes and Wix cancellation

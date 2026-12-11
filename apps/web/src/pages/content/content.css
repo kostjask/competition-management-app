@@ -146,6 +146,8 @@
 .cms-impact { font-size: .875rem; }
 .cms-confirm details { margin-block: .75rem; }
 .cms-index { margin-bottom: 1.25rem; }
+.cms-homepage-selection { max-width: 34rem; }
+.cms-homepage-selection .ui-alert { margin-block-start: var(--space-sm); }
 .cms-index h2, .cms-document-tools > h2 { margin-bottom: .625rem; }
 .cms-index ul { list-style: none; padding: 0; }
 .cms-index :is(details > fieldset, .cms-copy-sections) { max-width: 34rem; }

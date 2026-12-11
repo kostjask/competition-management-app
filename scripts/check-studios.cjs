@@ -52,7 +52,8 @@ module.exports = async function checkStudios({ client, baseUrl, adminToken, logi
   const profile = StudioSchema.parse(initial.body);
   assert.equal(profile.approvalStatus, 'PENDING'); assert.equal(profile.directorPhone, null);
   assert.equal(profile.registrations[0].status, 'PENDING');
-  for (const key of ['createdAt', 'updatedAt', 'logoPath', 'event', 'dancers', 'deletedBy']) assert.equal(key in profile, false);
+  assert.equal(profile.registrations[0].eventId, event.id);
+  for (const key of ['createdAt', 'updatedAt', 'logoPath', 'event', 'eventId', 'dancers', 'deletedBy']) assert.equal(key in profile, false);
   for (const key of ['password', 'verificationToken', 'user', 'deactivatedBy']) assert.equal(key in profile.representatives[0], false);
   const ownProfiles = StudiosSchema.parse((await request('/studios')).body);
   assert.deepEqual(new Set(ownProfiles.map((s) => s.id)), new Set([studio.id, otherStudio.id]));
@@ -203,5 +204,13 @@ module.exports = async function checkStudios({ client, baseUrl, adminToken, logi
   assert.equal((await request(repItem, adminToken, 'PATCH', { name: 'Blocked' })).status, 404);
   assert.equal((await request(`${item}/approval`, adminToken, 'PATCH', { status: 'APPROVED' })).status, 404);
   assert.equal((await request('/studios', adminToken)).body.some((s) => s.id === studio.id), false);
+  const unmatched = await makeStudio(event.id, 'Contact scope rehearsal', owner, 'Tallinn');
+  const retained = unmatched.registrations[0];
+  await client.studioEventRegistration.update({ where: { id: retained.id }, data: { eventId: otherEvent.id } });
+  const contactRoute = `/studios/${unmatched.id}/representatives/${unmatched.representatives[0].id}`;
+  assert.deepEqual((await request(`/studios/${unmatched.id}`)).body.registrations, []);
+  assert.equal((await request(contactRoute, ownerToken, 'PATCH', { name: 'Blocked' })).status, 404);
+  assert.deepEqual(await client.studioRepresentative.findUniqueOrThrow({ where: { id: unmatched.representatives[0].id } }), unmatched.representatives[0]);
+  assert.equal((await request(contactRoute, adminToken, 'PATCH', { name: 'Admin correction' })).status, 200);
   console.log('PASS: studio profile DTOs, roleless/member reads, scoped writes, nullable/JSON PATCH, identity conflicts, representative self/parent checks, approval isolation, stages and audited archive preservation.');
 };

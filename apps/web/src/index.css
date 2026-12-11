@@ -52,7 +52,7 @@
   .ui-button:hover:not(:disabled) { box-shadow: inset 0 0 0 100vmax color-mix(in srgb, currentColor 8%, transparent); }
   .ui-button:active:not(:disabled) { box-shadow: inset 0 0 0 100vmax color-mix(in srgb, currentColor 15%, transparent); }
   .ui-button:disabled { background: var(--color-surface-muted); color: var(--color-ink-secondary); border-color: var(--color-border-control); cursor: not-allowed; }
-  .ui-button:focus-visible, .ui-input:focus-visible, .ui-error-summary:focus, .ui-fixture a:focus-visible, .ui-fixture button:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; box-shadow: 0 0 0 3px var(--color-surface); }
+  .ui-button:focus-visible, .ui-input:focus-visible, .ui-fixture a:focus-visible, .ui-fixture button:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; box-shadow: 0 0 0 3px var(--color-surface); }
   .ui-field { margin-block: 1rem; }
   .ui-field label { display: block; margin-block-end: .375rem; font-weight: 600; }
   .ui-field .ui-help { margin-block-end: .375rem; }
@@ -91,6 +91,8 @@ body {
 }
 
 :where(a, button, input, select, textarea, summary, h1, main):focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; }
+/* The summary receives programmatic focus after submission. Its links keep their keyboard rings. */
+.ui-alert.ui-error-summary[tabindex="-1"]:focus { outline: none; box-shadow: none; }
 .ui-field :is(input, select, textarea).ui-input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; box-shadow: none; }
 dialog { margin: auto; max-height: calc(100dvh - 2rem); overflow-y: auto; color: var(--color-ink); background: var(--color-surface); }
 @media print { :root { color-scheme: light !important; } }

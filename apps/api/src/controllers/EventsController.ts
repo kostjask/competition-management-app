@@ -2,12 +2,13 @@
 import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { ZodError } from "zod";
-import { AuthoredContentSchema, CreateEventBodySchema, UpdateEventBodySchema, EventIdParamsSchema, EventSchema, eventSetupBlockers, type CreateEventInput, type UpdateEventInput } from "@dance/schemas";
-import { ConflictError, ForbiddenError, InternalServerError, NotFoundError } from "../errors";
+import { AuthoredContentSchema, CreateEventBodySchema, UpdateEventBodySchema, EventIdParamsSchema, EventSchema, WorkspaceLandingQuerySchema, WorkspaceLandingSchema, eventSetupBlockers, type CreateEventInput, type UpdateEventInput } from "@dance/schemas";
+import { ConflictError, ForbiddenError, InternalServerError, NotFoundError, UnauthorizedError } from "../errors";
 import { appendAudit } from "../services/audit";
 import { assertStageTransition } from "../services/registrationPolicy";
 import { requireMutableEntryRules } from "../services/entryWorkflow";
 import { scheduleTransition } from "../services/schedule";
+import { readWorkspaceLanding } from "../services/workspaceEdition";
 import { BaseController } from "./BaseController";
 
 const eventSelect = {
@@ -78,6 +79,12 @@ function matchesRetry(current: EventRecord, body: UpdateEventInput) {
 }
 
 export class EventsController extends BaseController {
+  async workspaceLanding(req: Request, res: Response): Promise<void> {
+    if (!req.auth) throw new UnauthorizedError();
+    const { role } = WorkspaceLandingQuerySchema.parse(req.query);
+    const landing = await readWorkspaceLanding(this.prisma, req.auth.userId, role);
+    res.set({ "Cache-Control": "private, no-store" }).json(WorkspaceLandingSchema.parse(landing));
+  }
   async getAll(_req: Request, res: Response): Promise<void> {
     const events = await this.prisma.event.findMany({ select: eventSelect, orderBy: [{ startsAt: "asc" }, { id: "asc" }] });
     res.json(events.map(serialize));

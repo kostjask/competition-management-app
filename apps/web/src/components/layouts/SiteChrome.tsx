@@ -4,7 +4,7 @@ import { useTranslation } from "../../i18n/useTranslation";
 import { LanguageSelector } from "../LanguageSelector";
 import { AuthNav } from "../../auth/AuthNav";
 import { useRole } from "../../auth/useRole";
-import { availableWorkspaces, signInDestination } from "../../auth/workspaces";
+import { availableWorkspaces, signInDestination, studioWorkspacePath } from "../../auth/workspaces";
 import { AppearanceSelector } from "./WorkspaceAppearance";
 import { EventContext } from "./EventContext";
 import "./workspace.css";
@@ -20,7 +20,9 @@ export function SiteChrome({ children, auth = false }: { children: ReactNode; au
     const title = /^\/admin\/events\/[^/]+\/setup$/.test(path) ? t("Setup.title") : /^\/admin\/events\/[^/]+\/staff$/.test(path) ? t("Staff.title") : path === "/auth/onboarding" ? t("Flow.onboarding") : path === "/auth/forgot-password" ? t("Flow.forgot") : path === "/auth/resend-verification" ? t("Flow.resend") : path === "/auth/correct-email" ? t("Flow.correct") : path === "/auth/reset-password" ? t("Flow.reset") : path === "/auth/accept-invitation" ? t("Flow.invitation") : path === "/admin/invitations" ? t("Flow.manage") : path === "/auth/profile" ? t("Shell.profile") : path === "/auth/register" ? t("Auth.registerButton") : path.startsWith("/auth/") ? t("Shell.login") : path === "/verify-email" ? t("Shell.verify") : path.startsWith("/events") ? t("Shell.events") : path.startsWith("/admin") ? t("Shell.administrator") : path.startsWith("/judge") ? t("Shell.judge") : path.startsWith("/moderator") ? t("Shell.moderator") : path.startsWith("/representative") ? t("Shell.representative") : path === "/" ? t("Shell.home") : t("Shell.notFound");
     const applicationTitle = path === "/applications" || /^\/events\/[^/]+\/(register|studio)$/.test(path) ? t("Application.title") : /^\/admin\/events\/[^/]+\/applications$/.test(path) ? t("Application.review") : title;
     const entryTitle = /^\/events\/[^/]+\/studios\/[^/]+\/dancers$/.test(path) ? t("Roster.title") : /^\/events\/[^/]+\/studios\/[^/]+\/performances(?:\/|$)/.test(path) ? t("Roster.entries") : applicationTitle;
-    const workspaceTitle = /^\/(admin|moderator)\/events\/[^/]+\/live$/.test(path) ? t("Moderator.title") : entryTitle;
+    const workspaceTitle = path === studioWorkspacePath ? t("DanceExpress.studioWorkspace")
+      : path === "/judge/assignments" || path === "/moderator/assignments" ? t("DanceExpress.assignments")
+      : /^\/(admin|moderator)\/events\/[^/]+\/live$/.test(path) ? t("Moderator.title") : entryTitle;
     document.title = (path.startsWith("/content/") ? t("Content.title") : /^\/events\/[^/]+\/studios\/[^/]+\/music$/.test(path) ? t("Music.title") : workspaceTitle) + " | " + t("Shell.brand");
   }, [location.pathname, t]);
   useEffect(() => {
@@ -30,7 +32,10 @@ export function SiteChrome({ children, auth = false }: { children: ReactNode; au
       if (!heading || done) return;
       done = true;
       heading.tabIndex = -1;
-      if (!document.activeElement?.closest(".workspace-tools")) heading.focus({ preventScroll: true });
+      if (document.activeElement?.closest(".workspace-tools, .organizer-event-navigation")) return;
+      heading.dataset.routeFocus = "";
+      heading.addEventListener("blur", () => { delete heading.dataset.routeFocus; }, { once: true });
+      heading.focus({ preventScroll: true });
     };
     const observer = new MutationObserver(focus); observer.observe(document.getElementById("main-content") ?? document.body, { childList: true, subtree: true });
     focus(); return () => observer.disconnect();
@@ -50,8 +55,8 @@ export function SiteChrome({ children, auth = false }: { children: ReactNode; au
           menuTrigger.current?.focus();
         }}>
           <div className="workspace-nav-group">
-            <NavLink to="/events" onClick={closeMenu}>{t("Shell.events")}</NavLink>
-            {user && !destinations.length && <NavLink to="/applications" onClick={closeMenu}>{t("Application.title")}</NavLink>}
+            {!user && <NavLink to="/events" onClick={closeMenu}>{t("Shell.events")}</NavLink>}
+            {user && !destinations.length && <NavLink to={studioWorkspacePath} onClick={closeMenu}>{t("DanceExpress.studioWorkspace")}</NavLink>}
             {destinations.map(workspace => (
               <NavLink key={workspace.key} to={workspace.path} end={workspace.key === "admin" && location.pathname === "/admin/invitations"} onClick={closeMenu}>{t(workspace.label)}</NavLink>
             ))}

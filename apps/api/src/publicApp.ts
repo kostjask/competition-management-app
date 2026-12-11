@@ -1,9 +1,9 @@
 import express from "express";
 import type { PrismaClient } from "@prisma/client";
 import { CmsLocaleSchema, type CmsLocale } from "@dance/schemas";
-import { parsePublicRoute, publicMetadata, renderPublicPage, renderPublicError, renderSitemap, studioSections, editionSections, type PublicData, type PublicRoute } from "@dance/public-site";
+import { parsePublicRoute, publicMetadata, publicPath, renderPublicPage, renderPublicError, renderSitemap, studioSections, editionSections, type PublicData, type PublicRoute } from "@dance/public-site";
 import { PublicSiteOptionsSchema, type PublicSiteOptions } from "./config/public";
-import { readPublishedVariants } from "./services/content";
+import { readPublishedHomepageVariants, readPublishedVariants } from "./services/content";
 import { publicContentRouter } from "./routes/content";
 import { securityHeaders } from "./middleware/securityHeaders";
 import { requestLimit } from "./middleware/authRecoveryLimit";
@@ -23,7 +23,8 @@ export function createPublicApp(prisma: PrismaClient, input: PublicSiteOptions, 
   const app = express(); app.disable("x-powered-by"); app.disable("etag"); app.set("trust proxy", false);
   app.use(observeHttp(workspaceDirectory ? "workspace" : options.surface));
   app.use(securityHeaders);
-  app.use((_req, res, next) => { res.set("Content-Security-Policy", "default-src 'none'; style-src 'self'; img-src 'self'; script-src 'none'; object-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"); next(); });
+  const fonts = options.surface === "studio" ? "font-src 'self'; " : "";
+  app.use((_req, res, next) => { res.set("Content-Security-Policy", `default-src 'none'; style-src 'self'; img-src 'self'; ${fonts}script-src 'none'; object-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'`); next(); });
   app.use((req, res, next) => {
     if (req.headers.host !== new URL(options.origins[options.surface]).host) { res.status(421).end(); return; }
     next();
@@ -41,11 +42,17 @@ export function createPublicApp(prisma: PrismaClient, input: PublicSiteOptions, 
     });
   }
   app.get("/site.css", (_req, res, next) => { res.sendFile(require.resolve("@dance/public-site/site.css"), { cacheControl: false, lastModified: false, etag: false }, error => { if (error) next(error); }); });
+  if (options.surface === "studio") {
+    for (const file of ["leap.webp", "oswald.ttf", "OFL.txt"]) {
+      app.get(`/studio-assets/${file}`, (_req, res) => res.sendFile(require.resolve(`@dance/public-site/${file}`)));
+    }
+  }
   app.use("/api/v1/public", publicContentRouter(prisma));
   app.get("/", (_req, res) => { res.redirect(302, "/et"); });
   app.get("/robots.txt", (_req, res) => { res.type("text/plain").send(`User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: ${options.origins[options.surface]}/sitemap.xml\n`); });
 
   async function variants(route: PublicRoute): Promise<Record<CmsLocale, PublicData>> {
+    if (route.surface === "festival" && !route.festivalSlug) return readPublishedHomepageVariants(prisma);
     const kind = options.surface === "studio" ? "STUDIO_SITE" : route.editionSlug ? "FESTIVAL_EDITION" : "FESTIVAL_PORTAL";
     const identity = route.festivalSlug && route.editionSlug ? { festivalSlug: route.festivalSlug, editionSlug: route.editionSlug } : undefined;
     return readPublishedVariants(prisma, kind, identity);
@@ -55,15 +62,28 @@ export function createPublicApp(prisma: PrismaClient, input: PublicSiteOptions, 
       const home: PublicRoute = { surface: options.surface, locale: "et", section: "home" };
       const homeVariants = await variants(home);
       const routes: PublicRoute[] = [home];
+      const directory = options.surface === "festival" ? await readPublishedVariants(prisma, "FESTIVAL_PORTAL").catch((error: unknown) => {
+        if (missing(error)) return null;
+        throw error;
+      }) : null;
       if (options.surface === "studio") routes.push(...studioSections.map(section => ({ ...home, section })));
-      else if ("editions" in homeVariants.et) {
-        const portal = homeVariants.et;
-        for (const festivalSlug of new Set([...portal.festivals.map(row => row.slug), ...portal.editions.map(row => row.festivalSlug)])) routes.push({ ...home, festivalSlug });
-        for (const edition of portal.editions) for (const section of ["home", ...editionSections] as const) routes.push({ ...home, section, festivalSlug: edition.festivalSlug, editionSlug: edition.editionSlug });
+      else {
+        const portal = directory && "editions" in directory.et ? directory.et : null;
+        const selected = "homepage" in homeVariants.et ? homeVariants.et.homepage?.identity : null;
+        const editions = new Map<string, NonNullable<typeof selected>>();
+        for (const edition of [...(portal?.editions ?? []), ...(selected ? [selected] : [])]) {
+          editions.set(publicPath({ ...home, ...edition }), edition);
+        }
+        if (portal) for (const festivalSlug of new Set([...portal.festivals.map(row => row.slug), ...portal.editions.map(row => row.festivalSlug)])) routes.push({ ...home, festivalSlug });
+        for (const edition of editions.values()) for (const section of ["home", ...editionSections] as const) routes.push({ ...home, ...edition, section });
       }
       const urls: string[] = [];
       for (const route of routes) {
-        const values = route.editionSlug ? await variants(route) : homeVariants;
+        const values = route.editionSlug ? await variants(route).catch((error: unknown) => {
+          if (missing(error)) return null;
+          throw error;
+        }) : route.festivalSlug && directory ? directory : homeVariants;
+        if (!values) continue;
         urls.push(...publicMetadata(values.et, route, values, options.origins).alternates.map(row => row.url));
       }
       res.type("application/xml").send(renderSitemap(urls));

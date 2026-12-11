@@ -73,6 +73,24 @@ for (const locale of ["et", "en", "ru"] as const) for (const width of [320, 390,
     await page.reload(); await expect(page.getByText(t("Music.CONFIRMED"), { exact: true })).toBeVisible();
   });
 }
+test("music ignores a mismatched studio title and resolves the linked entry on refresh", async ({ page }) => {
+  const state = await fixture(page);
+  state.value.tracks = [{ id: trackId, eventId: "e", studioId: "s", registrationId: "r", performanceId: "p",
+    revision: 1, state: "DRAFT", correctionUntil: null, currentVersion: null }];
+  let studioId = "other";
+  await page.route("**/api/v1/events/e/performances/p", route => route.fulfill({ json: {
+    id: "p", revision: 1, eventId: "e", studioId, registrationId: "r", title: "Test performance",
+    durationSec: null, orderOnStage: null, categoryId: null, ageGroupId: null, formatId: null, participants: [],
+  } }));
+  const loaded = page.waitForResponse("**/api/v1/events/e/performances/p");
+  await page.goto(base);
+  await (await loaded).finished();
+  await expect(page.locator(".music-owner")).toHaveText("Attached to a performance");
+  studioId = "s";
+  await page.getByRole("button", { name: "Refresh", exact: true }).click();
+  await expect(page.locator(".music-owner strong")).toHaveText("Test performance");
+});
+
 test('failed replacement retains saved file; lost responses reconcile the same operation', async ({ page }) => {
   const state = await fixture(page); const t = (key: TranslationKey) => getTranslation(key, "en");
   await page.goto(base); await add(page, t); await page.locator("#music-file").setInputFiles(file); state.lose = true;

@@ -98,6 +98,10 @@ try {
     $expectedSql += "`n" + (($studioArchiveSql -split '-- SQL-only guards')[1] -replace '(?m)^COMMIT;\r?$', '')
     $studioProfileSql = Get-Content -Raw apps/api/prisma/migrations/20261210000000_versioned_studio_profile/migration.sql
     $expectedSql += "`n" + (($studioProfileSql -split '-- SQL-only guards')[1] -replace '(?m)^COMMIT;\r?$', '')
+    $workspaceEditionSql = Get-Content -Raw apps/api/prisma/migrations/20261211000000_dance_express_workspace_edition/migration.sql
+    $expectedSql += "`n" + (($workspaceEditionSql -split '-- SQL-only guards')[1] -replace '(?m)^COMMIT;\r?$', '')
+    $homepageEditionSql = Get-Content -Raw apps/api/prisma/migrations/20261211010000_dance_express_homepage_edition/migration.sql
+    $expectedSql += "`n" + (($homepageEditionSql -split '-- SQL-only guards')[1] -replace '(?m)^COMMIT;\r?$', '')
     $sql = "CREATE SCHEMA $expectedSchema; SET search_path TO $expectedSchema;`n$expectedSql`n"
     $migrations = Get-ChildItem apps/api/prisma/migrations -Directory | Sort-Object Name
     foreach ($testSchema in @($freshSchema, $upgradeSchema)) {
@@ -152,6 +156,20 @@ CREATE TEMP TABLE studio_registration_before AS SELECT id, to_jsonb(r) AS record
                 $sql += @'
 INSERT INTO "ReviewNotice" (id, "registrationId", revision, axis, mode, "createdAt")
 VALUES ('legacy-org-notice', 'registration', 4, 'ORGANIZATION', 'SIMULATED', '2026-01-03');
+'@
+            }
+            if ($testSchema -eq $upgradeSchema -and $migration.Name -eq '20261211000000_dance_express_workspace_edition') {
+                $sql += @'
+INSERT INTO "Festival" (id, slug, name) VALUES ('legacy-festival', 'dance-express', 'Dance Express');
+INSERT INTO "FestivalEdition" (id, "festivalId", slug, "eventId") VALUES ('legacy-edition', 'legacy-festival', '2026', 'event');
+'@
+            }
+            if ($testSchema -eq $upgradeSchema -and $migration.Name -eq '20261211010000_dance_express_homepage_edition') {
+                $sql += @'
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT FROM "Festival" WHERE id = 'legacy-festival' AND "workspaceEditionId" IS NULL AND "workspaceEditionRevision" = 0) THEN RAISE EXCEPTION 'Workspace migration inferred a selection'; END IF;
+END $$;
+UPDATE "Festival" SET "workspaceEditionId" = 'legacy-edition', "workspaceEditionRevision" = 1 WHERE id = 'legacy-festival';
 '@
             }
             # Separate transactions permit use of enum values added by earlier migrations.
@@ -241,6 +259,7 @@ DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM "AuditLog" WHERE id = 'image-audit-upgrade' AND action = 'ACCOUNT_REGISTERED' AND "actorKind" = 'SYSTEM' AND "actorId" IS NULL AND "targetType" = 'USER' AND "targetId" = 'user' AND metadata = '{}'::jsonb AND "createdAt" = '2026-01-01') THEN RAISE EXCEPTION 'Image audit migration changed historical evidence'; END IF;
   IF NOT EXISTS (SELECT 1 FROM "Event" WHERE id = 'legacy-terminal-event' AND stage = 'FINALIZED') OR EXISTS (SELECT FROM "ResultRevision") OR EXISTS (SELECT FROM "ResultFinalization") THEN RAISE EXCEPTION 'Private results migration changed historical event state'; END IF;
   IF NOT EXISTS (SELECT FROM "User" WHERE id = 'user' AND "preferredDateFormat" IS NULL) OR EXISTS (SELECT FROM "RevokedBrowserSession") THEN RAISE EXCEPTION 'Account migration assigned an existing user a date format or revoked a session'; END IF;
+  IF NOT EXISTS (SELECT FROM "Festival" f JOIN "FestivalEdition" e ON e."festivalId" = f.id WHERE f.id = 'legacy-festival' AND f."workspaceEditionId" = 'legacy-edition' AND f."workspaceEditionRevision" = 1 AND f."homepageEditionId" IS NULL AND f."homepageEditionRevision" = 0 AND e.id = 'legacy-edition' AND e."eventId" = 'event') THEN RAISE EXCEPTION 'Homepage migration changed the workspace or inferred a selection'; END IF;
 END $$;
 '@
         }

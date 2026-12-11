@@ -48,7 +48,10 @@ export function StudioTimetablePreview({ content, route }: { content: CmsPublic;
   const copy = publicCopy[locale];
   if (!slots.length) return null;
   return <section className="studio-timetable-preview" aria-labelledby="studio-timetable-title">
-    <h2 id="studio-timetable-title">{copy.timetable}</h2>
+    <div className="studio-preview-heading">
+      <h2 id="studio-timetable-title">{copy.timetable}</h2>
+      <a className="studio-text-link" href={publicPath(route, locale, "timetable")}>{copy.viewTimetable}</a>
+    </div>
     <ul className="studio-plain-list">
       {slots.map((slot, index) => <li key={index}>
         <p className="studio-preview-time"><span>{weekday(slot.weekday, locale)}</span><SlotTime slot={slot} /></p>
@@ -56,7 +59,6 @@ export function StudioTimetablePreview({ content, route }: { content: CmsPublic;
         <p className="studio-preview-location"><span>{slot.location}</span><span>{slot.timeZone}</span></p>
       </li>)}
     </ul>
-    <a className="studio-text-link" href={publicPath(route, locale, "timetable")}>{copy.viewTimetable}</a>
   </section>;
 }
 

@@ -1,4 +1,5 @@
 import type { z } from "zod";
+import { DancerPhotoQuerySchema } from "@dance/schemas";
 import { ApiError, parseApiError } from "./error";
 export { ApiError } from "./error";
 export type { AuthResponse, UserProfile, ErrorResponse } from "@dance/schemas";
@@ -20,8 +21,14 @@ export function privateImageUrl(endpoint: string, baseUrl = API_BASE_URL, origin
   try {
     const base = new URL(baseUrl, origin);
     const target = new URL(endpoint, base);
-    if (!["http:", "https:"].includes(base.protocol) || target.origin !== base.origin || target.username || target.password || target.search || target.hash ||
+    if (!["http:", "https:"].includes(base.protocol) || target.origin !== base.origin || target.username || target.password || target.hash ||
       !/^\/uploads\/(events|users|studios|dancers)\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.webp$/.test(target.pathname)) throw new Error("Invalid image target");
+    if (target.pathname.startsWith("/uploads/dancers/")) {
+      if (target.searchParams.size !== 1) throw new Error("Invalid dancer photo scope");
+      DancerPhotoQuerySchema.parse({ eventId: target.searchParams.get("eventId") });
+    } else if (target.search) {
+      throw new Error("Invalid image target");
+    }
     return target.href;
   } catch { throw new ApiError(502, "Invalid image URL", undefined, "INVALID_RESPONSE", "invalidResponse"); }
 }

@@ -5,6 +5,7 @@ import { getResults, saveResults } from "../../api/results";
 import { ApiError, toUiError, type UiError } from "../../api/error";
 import { useAuth } from "../../auth/useAuth";
 import { Button, ErrorSummary, Field } from "../../components/ui/Foundation";
+import { useOrganizerEventName } from "../../components/layouts/organizerEventContext";
 import { stageKey } from "../../features/events/setup";
 import { useTranslation } from "../../i18n/useTranslation";
 import { useUnsaved } from "../entries/useUnsaved";
@@ -80,6 +81,7 @@ function Workspace({ eventId }: { eventId: string }) {
   const authorizedRead = !sessionExpired && read && read.account === user && read.generation === load.generation ? read : null;
   const value = authorizedRead && authorizedRead.revision === revision ? authorizedRead.value : null;
   const pickerValue = value ?? (error ? null : authorizedRead?.value);
+  useOrganizerEventName(pickerValue?.eventName);
   const latest = value?.revisions[0];
   const saved = value?.saved;
   const snapshot = value ? review?.snapshot ?? (revision || !value.current ? saved?.snapshot : value.current.snapshot) : undefined;

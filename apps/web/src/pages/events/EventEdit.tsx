@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { OrganizerEvent } from "../../components/layouts/OrganizerEventLayout";
+import { useOrganizerEventName } from "../../components/layouts/organizerEventContext";
 import { eventSetupBlockers, eventStageTargets, type Event, type EventStage, type UpdateEventInput } from "@dance/schemas";
 import { getEvent, updateEvent } from "../../api/events";
 import { ApiError, toUiError, type UiError } from "../../api/error";
@@ -46,6 +47,7 @@ function EventSetup({ id }: { id: string }) {
   const [error, setError] = useState<UiError | null>(null); const [notice, setNotice] = useState<"saved" | "stageSaved" | null>(null);
   const [dirty, setDirty] = useState(false); const [formVersion, setFormVersion] = useState(0);
   const [pending, setPending] = useState<UpdateEventInput | null>(null); const [server, setServer] = useState<Event | null>(null);
+  useOrganizerEventName(data?.name);
   const [target, setTarget] = useState<EventStage | null>(null); const trigger = useRef<HTMLElement | null>(null); const locked = useRef(false);
   const stageHeading = useRef<HTMLHeadingElement>(null);
   const restoreFocus = useRef<HTMLElement | null>(null);

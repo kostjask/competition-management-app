@@ -37,8 +37,8 @@ WEB-STUDIO and WEB-FESTIVAL are independent public release scopes under the
 checkpoint; extend the existing deployment/observability/recovery/browser tasks
 to those releases. Verify both target hosts, TLS/redirects/locale metadata, private
 workspace/auth-link mapping, public versus preview cache rules and persistent
-media. Studio content is new; P9-WIX-TRANSITION owns festival archive migration
-and authorized Wix cutover. Do not require live judging completion for either
+media. Both sites use approved material. Verify the registration handoff
+on the festival host. Do not require live judging completion for either
 public launch or weaken account-flow release gates. No provider/domain change
 is implemented or authorized merely by adding target addresses to the docs.
 
@@ -139,6 +139,8 @@ required operational prerequisite takes priority over the feature queue.
   retries remain. [CI correction evidence](../STAFF_UI_VALIDATION.md#ci-correction-2026-11-14)
   records the failing-before-fix regression, repeated F06 checks and publication
   limits. This bounded correction does not close P9-BROWSER or change P5-ENTRIES priority.
+  Use the [base app manual checklist](../MANUAL_TEST_CHECKLIST.md) for role-based
+  rehearsal and acceptance observations.
 - [ ] P9-OBSERVABILITY (local request and worker signals delivered, 2026-12-02): the
   API, public sites and local cohost write privacy-safe JSON request records with
   correlation IDs, statuses and timings. Bounded database probes cover the API and
@@ -209,7 +211,14 @@ for screen-by-screen decisions, control coverage and Day/Night requirements.
    assignments and separates pending invitations from history, with named
    revoke/remove confirmations and explicit status recovery. Invitees can switch
    accounts inline and open their verified event workspace after acceptance.
-   Keep human acceptance open. Continue with step 5.
+   Keep human acceptance open. The Dance Express director dashboard and
+   revisioned edition selector are implemented locally. Studio landings open the
+   exact current application or approved entries. Judge and moderator landings
+   open scoring and assigned live work. Keep older event records, applications
+   and staff assignments reachable through their existing scopes. Local browser
+   and PostgreSQL checks cover empty states, exact direct-link returns and removed
+   staff authority during an edition change. [ADR-026](../adr/026-studio-and-festival-platform.md#dance-express-homepage-and-workspace-defaults)
+   defines how the default relates to the independent public homepage selection.
 5. [ ] **Public studio and festival sites and CMS (S18–S20).** Deliver the
    visitor and editing journeys with published content and linked locale
    navigation. S18/F11 is implemented locally with a class-first homepage,
@@ -218,8 +227,9 @@ for screen-by-screen decisions, control coverage and Day/Night requirements.
    with its facts and current published handoff. Approved archives retain their
    edition, date and language. S20/F12 is implemented locally with editing
    first, full language names, exact-revision preview and publication, and
-   edition-specific settings. Keep director acceptance and the separate
-   studio and festival release gates open.
+   edition-specific settings. [P4-DANCE-EXPRESS-HOME](website.md#dance-express-public-homepage)
+   delivered the independent public homepage selection locally. Keep
+   director acceptance and the separate studio and festival release gates open.
 6. [ ] **Cross-role acceptance.** Complete rendered, behavior, localization,
    keyboard, assistive and real-device reviews in both modes. Record acceptance
    by workflow owner before closing the redesign. The first local pass exercised
@@ -229,9 +239,24 @@ for screen-by-screen decisions, control coverage and Day/Night requirements.
    the real workspace, disposable publication and signed-out public pages. The
    [organizer landing audit](../UX_REDESIGN_PLAN.md#organizer-workspace-audit-2026-12-11)
    delivered direct stage actions, live-first ordering and scoped review
-   shortcuts locally. Next, review the shared mobile event menu and event
-   context across organizer destinations. The user deferred manual testing.
-   When it resumes, start with the
+   shortcuts locally. The [event navigation pass](../UX_REDESIGN_PLAN.md#organizer-event-navigation-audit-2026-12-11)
+   delivered grouped destinations, the selected event and a direct return to
+   All events. Automatic workspace heading focus now uses a plain heading in
+   Day and Night. Dashboard load errors announce without moving focus.
+   Shared form error summaries retain programmatic focus without a panel
+   outline. Check keyboard access to retry and field links during rehearsal.
+   The [button and link audit](../UX_REDESIGN_PLAN.md#button-and-link-naming-audit-2026-12-11)
+   records Events row labels, destination names and explicit commit labels.
+   Apply relevant findings during human review. The 2026-12-11 browser follow-up covers the
+   approved studio's direct entry action from application history, fresh
+   edition lookup on retry and access to judge and moderator assignments
+   when the default is unavailable. The synthetic signup and approval journey now
+   saves and reopens the first entry draft through the current edition and
+   checks a denied cross-studio link. It also creates a track for the saved
+   draft, verifies its title in Music and returns through the editor to the
+   same studio's list. Next, verify that a second draft excludes the first
+   track and that the filtered list returns to the original entry. The user deferred manual
+   testing. When it resumes, start with the
    [director rehearsal](../CONTENT_EDITOR_VALIDATION.md#director-rehearsal),
    then record feedback on the remaining role journeys, including sign-out and
    the personal date format.

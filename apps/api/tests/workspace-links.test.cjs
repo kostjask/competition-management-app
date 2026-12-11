@@ -14,7 +14,7 @@ const { renderEmail } = require('../dist/services/emailTemplates');
 const { createPublicApp } = require('../dist/publicApp');
 
 test('canonical returns migrate exactly once, retain scoped studio filters and reject redirect tricks', () => {
-  for (const path of ['/events/e/register','/events/e/studio?studio=s','/admin/events/e/performances?studio=s','/content/studio','/events/e/studios/s/dancers','/events/e/studios/s/performances/p/edit','/events/e/studios/s/music','/events/e/studios/s/music?performance=p&track=00000000-0000-4000-8000-000000000001','/judge/events/e/score']) {
+  for (const path of ['/events/e/register','/events/e/studio?studio=s','/applications/current','/judge/assignments','/moderator/assignments','/admin/events','/admin/events/e/performances?studio=s','/content/studio','/events/e/studios/s/dancers','/events/e/studios/s/performances/p/edit','/events/e/studios/s/music','/events/e/studios/s/music?performance=p&track=00000000-0000-4000-8000-000000000001','/judge/events/e/score']) {
     assert.equal(safeReturnPath(path), '/app' + path);
     assert.equal(safeReturnPath('/app' + path), '/app' + path);
     assert.equal(routerReturnPath('/app' + path), path);
@@ -66,7 +66,7 @@ test('opt-in festival cohost serves only built workspace routes/assets and retai
   const request=(path,method='GET')=>new Promise((resolve,reject)=>{
     const req=require('node:http').request({hostname:'127.0.0.1',port:server.address().port,path,method,headers:{Host:'festival.example.invalid'}},res=>{const chunks=[];res.on('data',chunk=>chunks.push(chunk));res.on('end',()=>resolve(new Response(Buffer.concat(chunks).length?Buffer.concat(chunks):null,{status:res.statusCode,headers:res.headers})));});req.on('error',reject);req.end();
   });
-  for(const path of ['/app','/app/auth/login','/app/content/studio','/app/events/e/studios/s/performances/p/edit','/app/events/e/studios/s/music?performance=p','/app/judge/events/e/score','/app/admin/events/e/live','/app/moderator/events/e/live?session=00000000-0000-4000-8000-000000000001','/app/admin/events/e/results?revision=2','/app/assets/app.js','/app/identity-link.js']) {
+  for(const path of ['/app','/app/auth/login','/app/content/studio','/app/admin/events','/app/applications/current','/app/judge/assignments','/app/moderator/assignments','/app/events/e/studios/s/performances/p/edit','/app/events/e/studios/s/music?performance=p','/app/judge/events/e/score','/app/admin/events/e/live','/app/moderator/events/e/live?session=00000000-0000-4000-8000-000000000001','/app/admin/events/e/results?revision=2','/app/assets/app.js','/app/identity-link.js']) {
     const res=await request(path);assert.equal(res.status,200,path);assert.equal(res.headers.get('cache-control'),'no-store');assert.equal(res.headers.get('referrer-policy'),'no-referrer');assert.ok(res.headers.get('content-security-policy').includes("script-src 'self'"));
     assert.ok(res.headers.get('content-security-policy').includes("media-src 'self'"), 'Private playback is restricted to the same-origin authenticated proxy');
   }

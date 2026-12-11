@@ -7,6 +7,7 @@ export const AuditActionSchema = z.enum([
   "MUSIC_CONFIGURED", "MUSIC_CREATED", "MUSIC_REPLACED", "MUSIC_CONFIRMED", "MUSIC_ACCEPTED", "MUSIC_REOPENED", "MUSIC_ATTACHED",
   "DANCER_CREATED", "DANCER_UPDATED", "DANCER_ARCHIVED",
   "CONTENT_SAVED", "CONTENT_PUBLISHED", "CONTENT_UNPUBLISHED", "CONTENT_CREATED", "CONTENT_LINKED", "CONTENT_ASSET_UPLOADED", "CONTENT_ASSET_REVIEWED", "CONTENT_ASSET_RETIRED", "CONTENT_ARCHIVED",
+  "WORKSPACE_EDITION_CHANGED", "HOMEPAGE_EDITION_CHANGED",
   "ENTRY_CONFIGURED", "ENTRY_SUBMITTED", "ENTRY_ACCEPTED", "ENTRY_REOPENED",
   "PERFORMANCE_CREATED", "PERFORMANCE_UPDATED", "PERFORMANCE_ARCHIVED", "PERFORMANCE_RESTORED",
   "EVENT_UPDATED", "REGISTRATION_CREATED", "REGISTRATION_CORRECTED", "REGISTRATION_CANCELLED", "REGISTRATION_REAPPLIED",
@@ -22,6 +23,7 @@ export const AuditMetadataSchema = z.strictObject({
   sessionScope: z.enum(["browser", "account"]).optional(),
   operationId: z.uuid().optional(), documentId: z.uuid().optional(), revisionId: z.uuid().nullable().optional(), assetId: z.uuid().optional(),
   revision: z.int().positive().optional(),
+  previousEditionId: z.uuid().nullable().optional(), selectedEditionId: z.uuid().nullable().optional(),
   studioFields: z.array(StudioProfileFieldSchema).optional(),
   reasonCode: z.enum(["CONTACT_ORGANIZER", "INCOMPLETE_DETAILS", "INELIGIBLE", "CAPACITY"]).nullable().optional(),
   reviewAllowed: z.boolean().optional(),
@@ -34,7 +36,7 @@ export const AuditMetadataSchema = z.strictObject({
 });
 export const AuditRecordSchema = z.strictObject({
   action: AuditActionSchema, actor: AuditActorSchema,
-  targetType: z.enum(["SCORING", "SCHEDULE", "RESULTS", "MUSIC_TRACK", "CONTENT_DOCUMENT", "EVENT", "DANCER", "USER", "INVITATION", "USER_ROLE", "STUDIO", "REGISTRATION", "PERFORMANCE", "ENTRY_CHECKPOINT"]),
+  targetType: z.enum(["SCORING", "SCHEDULE", "RESULTS", "MUSIC_TRACK", "CONTENT_DOCUMENT", "FESTIVAL", "EVENT", "DANCER", "USER", "INVITATION", "USER_ROLE", "STUDIO", "REGISTRATION", "PERFORMANCE", "ENTRY_CHECKPOINT"]),
   targetId: IdSchema, eventId: IdSchema.nullable().optional(), studioId: IdSchema.nullable().optional(),
   metadata: AuditMetadataSchema.default({}),
 });

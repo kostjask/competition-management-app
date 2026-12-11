@@ -47,7 +47,8 @@ enforcement remains P3-ENTRIES, not these roster CRUD endpoints.
 
 Create returns 201, list/detail/update return 200, and DELETE returns 204.
 The shared dancer DTO contains only positive `revision`, `id`, `studioId`, `firstName`, `lastName`,
-`birthDate`, and nullable `photoUrl`. It omits private storage paths, audit fields,
+`birthDate`, and nullable `photoUrl`. Photo uploads and downloads use the roster's
+event ID under the [image contract](images.md). The response omits private storage paths, audit fields,
 and nonexistent creation/update timestamps. Frontend methods infer request/response
 types from the shared schemas and validate incoming responses at runtime.
 

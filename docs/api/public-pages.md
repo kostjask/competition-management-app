@@ -1,6 +1,6 @@
 # Public HTML consumers
 
-P4-STUDIO-PAGES/S18/F11 and P4-PUBLIC-PAGES/S19/F02 deliver local public
+P4-STUDIO-PAGES/S18/F11, P4-PUBLIC-PAGES/S19/F02 and P4-DANCE-EXPRESS-HOME deliver local public
 consumers of the [published CMS contract](content.md). They use the same
 serializable published-read service as JSON; no HTML draft/preview endpoint or
 browser authenticated client is involved. `@dance/public-site` is a separate
@@ -23,8 +23,8 @@ For local inspection, use studio origin `http://127.0.0.1:4188` and festival
 origin `http://127.0.0.1:4189`, starting one process per surface with its port.
 These processes share the existing configured development database/storage;
 starting a listener does not initialize, seed or publish CMS content. The normal
-API process continues to own content cleanup and administration. Missing
-publications correctly return 404. Tests instead use random disposable databases.
+API process continues to own content cleanup and administration. Tests use random
+disposable databases.
 
 The request Host must exactly match that surface's configured origin host/port.
 Mismatches return 421; forwarded host/protocol headers are not trusted. Generated
@@ -45,8 +45,10 @@ unpublished/archived editions and mismatched festival/edition identities return
 localized 404 HTML, never a login wall. Database/read failures return localized
 503 HTML with Retry-After and a same-page retry. GET/HEAD, success and failure
 use no-store without ETags or conditional reuse. Error HTML is noindex/nofollow.
-HTML CSP permits only local CSS/rasters and forbids scripts, forms, frames and
-base overrides. The existing public raster service rechecks live rights and
+HTML CSP permits local CSS and images plus same-origin fonts on the studio
+surface. It forbids scripts, forms, frames and base overrides. The studio
+serves three fixed files under `/studio-assets/` (`oswald.ttf`, its license
+`OFL.txt` and decorative `leap.webp`). The public raster service rechecks live rights and
 publication for every GET/HEAD. No embedded social feed or remote media fetch.
 
 The separate [workspace rehearsal](workspace-routing.md#local-rehearsal) can now
@@ -60,7 +62,8 @@ Studio pages render about, public teacher profiles, classes/teacher links,
 public timetable with weekday/local times/IANA zone/validity, joining, contact,
 approved photos and social links. Direct fragments use document-local identities.
 The homepage leads to classes when published and uses the first eligible
-published photo when available. Timetable previews use the first three
+published photo when available. Otherwise the opening uses bundled decorative
+dance artwork, separate from the CMS gallery. Timetable previews use the first three
 published rows in weekday and start-time order. Each scheduled class links to
 its first published timeslot. The timetable groups slots by weekday, links
 back to the matching classes and leads to joining information. The studio
@@ -68,9 +71,14 @@ footer links to About, Photos, Contact and the festival site. Studio pages
 follow the device color preference through CSS. Empty pages name the missing
 published information.
 
-Festival pages render published portal/festival summaries and stable edition
-indexes grouped once into upcoming/current, past and undated editions.
-The edition overview leads with dates, venue and the registration decision.
+The Dance Express homepage presents the [director's selected published edition](content.md#dance-express-homepage-edition)
+at each locale root. The overview leads with dates, venue and the registration
+decision. Its edition links use the stable festival and edition paths. With no
+effective selection the locale roots return a general Dance Express homepage
+with published portal introduction, artwork and contact when available. A
+locale-specific message is available before portal content is published. The
+explicit festival pages still serve their published edition indexes grouped
+into upcoming/current, past and undated editions.
 One edition menu links to its rules, judges, registration, results archive and
 contact. Linked dates use current Event facts and its time zone. Unlinked edition calendar dates are
 compared with the current Europe/Tallinn calendar date; an edition remains
@@ -96,8 +104,9 @@ that source route. Mixed pages keep the requested canonical, with actual-languag
 search/social text. Hreflang contains only variants whose included nonidentity
 prose, metadata, image alternatives and links are actually authored in that
 language. Studio home metadata counts the displayed lead photo; the gallery
-accounts for each rendered photo. `/sitemap.xml` includes only those current published variants; private
-previews, withdrawn editions and fallback duplicates are excluded. `/robots.txt`
+accounts for each rendered photo. `/sitemap.xml` includes the locale homepages and
+eligible published variants. Private previews, withdrawn editions and fallback
+duplicates are excluded. `/robots.txt`
 advertises that surface's configured sitemap. There is no cached HTML fallback.
 
 ## Local delivery versus release
@@ -109,8 +118,8 @@ ADR-026 `/app` transition (including legacy secret-link handling and every
 identity/return test) is required before festival HTML shares the workspace host.
 Do not proxy this isolated entry over existing workspace routes.
 
-P9-WIX-TRANSITION and each site's release acceptance retain approved real content,
-media rights/export/archive attribution, domain/TLS ownership, ingress and `/app`
+Each site's release requires approved content,
+media rights and attribution for selected material, domain/TLS ownership, ingress and `/app`
 integration, actual registration handoff, hosted CI/observability, storage and
 backup/restore/rollback rehearsals, and human visual/fluent/assistive review.
 No deployment, migration of the application database, Wix cancellation or human

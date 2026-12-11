@@ -4,6 +4,7 @@ import { ScoringSetupInputSchema, scoringUnits, type ScoringSetupInput, type Sco
 import { getScoring, previewScoring, commandScoring } from "../../api/scoring";
 import { toUiError, type UiError } from "../../api/error";
 import { Button, ErrorSummary, Field, Input } from "../../components/ui/Foundation";
+import { useOrganizerEventName } from "../../components/layouts/organizerEventContext";
 import { useTranslation } from "../../i18n/useTranslation";
 import { languageNames, SUPPORTED_LOCALES } from "../../i18n/locale";
 import { useAuth } from "../../auth/useAuth";
@@ -20,6 +21,7 @@ const sourceKey = (workspace: ScoringWorkspace) => JSON.stringify([workspace.rev
 function Workspace({ eventId }: { eventId: string }) {
   const { t, locale } = useTranslation();
   const [value, setValue] = useState<ScoringWorkspace | null>(null), [setup, setSetup] = useState<ScoringSetupInput | null>(null);
+  useOrganizerEventName(value?.eventName);
   const [draft, setDraft] = useState<TemplateDraft | null>(null), [dirty, setDirty] = useState(false), [invalid, setInvalid] = useState(false);
   const [comparison, setComparison] = useState<ScoringWorkspace | null>(null), [preview, setPreview] = useState<ScoringPreview | null>(null);
   const [operation, setOperation] = useState<ScoringCommand | null>(null), [confirmed, setConfirmed] = useState(false), [ack, setAck] = useState<number | null>(null);

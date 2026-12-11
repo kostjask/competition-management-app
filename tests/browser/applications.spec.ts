@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { chooseWorkspaceLanguage } from "./workspace-language";
+import { CreatePerformanceBodySchema, MusicCreateSchema, MusicReceiptSchema, MusicWorkspaceSchema, PerformanceSchema, type Performance } from "../../packages/schemas/src/index";
 import { EventSchema, StudioSchema, StudioRegistrationSchema, NewStudioRegistrationBodySchema, UpdateStudioBodySchema, UpdateStudioApprovalBodySchema, UpdateStudioRegistrationBodySchema, UpdateRepresentativeBodySchema, RegisterSchema, SaveApplicationEstimatesSchema, type ApplicationEstimateRevision, type StudioRegistration, type UserProfile } from "../../packages/schemas/src/index";
 import { getTranslation, type TranslationKey, type TranslationArgs } from "../../apps/web/src/i18n/translations";
 import type { Locale } from "../../apps/web/src/i18n/locale";
@@ -19,7 +20,7 @@ async function fixture(page: Page, options: { admin?: boolean; empty?: boolean; 
   const estimateOperations = new Map<string, ApplicationEstimateRevision>();
   let decisionRevision: number | null = null;
   let organizationDecisionRevision: number | null = null;
-  const profile = () => { const row = state.row; return row ? StudioSchema.parse({ id: "s", eventId: "e", revision: row.studio.revision, name: row.studio.name, approvalStatus: row.studio.approvalStatus, approvalReason: row.studio.approvalReason, country: "EE", city: state.city, directorName: null, directorPhone: null, invoiceDetails: null, logoUrl: null, registrations: [{ ...row, studio: undefined, nextActor: undefined }].map(({ studio: _studio, nextActor: _actor, ...value }) => value), representatives: [{ id: "rep", studioId: "s", userId: "applicant", name: state.contact, email: state.contactEmail, active: true, createdAt: instant }] }) : null; };
+  const profile = () => { const row = state.row; return row ? StudioSchema.parse({ id: "s", revision: row.studio.revision, name: row.studio.name, approvalStatus: row.studio.approvalStatus, approvalReason: row.studio.approvalReason, country: "EE", city: state.city, directorName: null, directorPhone: null, invoiceDetails: null, logoUrl: null, registrations: [{ ...row, studio: undefined, nextActor: undefined }].map(({ studio: _studio, nextActor: _actor, ...value }) => value), representatives: [{ id: "rep", studioId: "s", userId: "applicant", name: state.contact, email: state.contactEmail, active: true, createdAt: instant }] }) : null; };
   const studioReceipts = new Map<string, { operationId: string; studioId: string; action: string; revision: number; archived: boolean }>();
   await page.route("**/api/v1/**", async route => {
     const path = new URL(route.request().url()).pathname; const method = route.request().method();
@@ -33,6 +34,9 @@ async function fixture(page: Page, options: { admin?: boolean; empty?: boolean; 
       return route.fulfill({ json: { email: "applicant@example.invalid", emailVerified: true, returnTo: "/events/e", draft: state.draft ? { id: "draft", status: "DRAFT", revision: 2, intendedEventId: "e", details: { studioName: "Verified draft studio", country: "EE", city: "Tartu", directorName: "Director", directorPhone: "" }, updatedAt: instant } : null } });
     }
     if (method === "GET" && state.failRead) return route.abort();
+    if (path === "/api/v1/events/dance-express/workspace" && method === "GET") return route.fulfill({ json: {
+      kind: "studio", eventId: state.event.id, eventName: state.event.name, canApply: state.event.stage === "REGISTRATION_OPEN",
+    } });
     if (path === "/api/v1/events/e" && method === "GET") return route.fulfill({ json: state.event });
     if (path === "/api/v1/events" && method === "GET") return route.fulfill({ json: [state.event] });
     if (path === "/api/v1/studios" && method === "GET") return route.fulfill({ json: state.row ? [profile()] : [] });
@@ -116,6 +120,7 @@ for (const locale of ["et", "en", "ru"] as const) for (const width of [320, 1440
     const retry = page.getByRole("button", { name: label("Application.retryNotification", locale), exact: true });
     await retry.focus(); await page.keyboard.press("Enter");
     await expect(page.locator(".ui-error-summary")).toBeFocused();
+    await expect(page.locator(".ui-error-summary")).toHaveCSS("outline-style", "none");
     await expect(page.locator("#profile-city")).toHaveValue("Unsaved city");
     fail = false; await retry.click();
     await expect(retry).toBeDisabled(); release();
@@ -185,9 +190,32 @@ for (const locale of ["et", "en", "ru"] as const) for (const width of [320, 390,
   });
 }
 
+test("organizer dashboard announces a failed edition lookup without moving focus", async ({ page }) => {
+  await fixture(page, { admin: true, width: 1440 });
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/v1/content/dance-express/workspace-edition", async route => {
+    await pending;
+    await route.fulfill({ status: 500, json: {} });
+  });
+  await page.goto("/app/admin");
+  const manage = page.getByRole("link", { name: label("DanceExpress.manageEditions") });
+  await manage.focus();
+  release();
+  await expect(page.locator(".ui-error-summary").getByRole("alert")).toBeVisible();
+  await expect(manage).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: label("DanceExpress.refresh") })).toBeFocused();
+});
+
 test("organizer dashboard shows independent pending counts and keeps selected filtered detail recoverable", async ({ page }) => {
-  await fixture(page, { admin: true, width: 1440 }); await page.goto("/app/admin");
-  await page.getByRole("link", { name: label("Application.organization") + ": 1", exact: true }).click();
+  await fixture(page, { admin: true, width: 1440 });
+  await page.route("**/api/v1/content/dance-express/workspace-edition", route => {
+    const editionId = "00000000-0000-4000-8000-000000000001";
+    return route.fulfill({ json: { revision: 1, selectedEditionId: editionId, editions: [{ id: editionId, slug: "2027", eventId: "e", eventName: eventFixture().name }] } });
+  });
+  await page.goto("/app/admin");
+  await page.getByRole("link", { name: `${label("Application.organization")}: 1, ${eventFixture().name}`, exact: true }).click();
   await expect(page.locator("#review-axis")).toHaveValue("ORGANIZATION");
   await page.getByRole("link", { name: "Synthetic studio", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Synthetic studio", exact: true })).toBeVisible();
@@ -280,6 +308,78 @@ test("My applications resumes the saved draft in its event", async ({ page }, in
   await expect(page.getByRole("heading", { name: "Resume application", exact: true })).toBeVisible();
   await expect(page.locator("#apply-studioName")).toHaveValue("Verified draft studio");
   expect(state.writes).toHaveLength(0);
+});
+
+test("Dance Express rechecks the edition when retrying a failed draft lookup", async ({ page }) => {
+  const state = await fixture(page, { empty: true, draft: true });
+  state.failDraft = true;
+  await page.goto("/app/applications/current");
+  const retry = page.getByRole("button", { name: label("Shell.retry"), exact: true });
+  await expect(retry).toBeVisible();
+  state.failDraft = false;
+  await page.route("**/api/v1/events/dance-express/workspace?role=studio", route => route.fulfill({ json: { kind: "noEdition" } }));
+  await retry.click();
+  await expect(page.getByRole("heading", { name: label("DanceExpress.noCurrentEdition") })).toBeVisible();
+  await expect(page).toHaveURL("/app/applications/current");
+  expect(state.writes).toHaveLength(0);
+});
+
+test("Dance Express resumes the current application and opens approved entries directly", async ({ page }) => {
+  const state = await fixture(page);
+  await page.goto("/app/applications/current");
+  await expect(page).toHaveURL("/app/events/e/studio?studio=s");
+  await expect(page.getByRole("heading", { name: state.event.name })).toBeVisible();
+  state.row = { ...registration(), status: "APPROVED" };
+  await page.goto("/app/applications");
+  await expect(page.getByRole("link", { name: "View status for Synthetic studio" })).toBeVisible();
+  await expect(page.locator('a[href$="/performances"]')).toHaveCount(0);
+  state.row = { ...registration(), status: "APPROVED", studio: { ...registration().studio, approvalStatus: "APPROVED" } };
+  await page.goto("/app/applications/current");
+  await expect(page).toHaveURL("/app/events/e/studios/s/performances");
+  await page.goto("/app/applications");
+  await expect(page.getByRole("link", { name: "View status for Synthetic studio" })).toHaveAttribute("href", "/app/events/e/studio?studio=s");
+  await expect(page.getByRole("link", { name: `${label("Roster.entries")}: Synthetic studio` })).toHaveAttribute("href", "/app/events/e/studios/s/performances");
+});
+
+test("Dance Express keeps a draft in its original edition when the default changes", async ({ page }) => {
+  await fixture(page, { empty: true, draft: true });
+  await page.goto("/app/applications/current");
+  await expect(page).toHaveURL("/app/events/e/register");
+  await page.route("**/api/v1/events/dance-express/workspace?role=studio", route => route.fulfill({ json: {
+    kind: "studio", eventId: "next", eventName: "Dance Express next edition", canApply: true,
+  } }));
+  await page.goto("/app/applications/current");
+  await expect(page.getByText(label("Application.otherDraft"))).toBeVisible();
+  await expect(page).toHaveURL("/app/applications/current");
+  await page.getByRole("main").getByRole("link", { name: label("Application.title"), exact: true }).click();
+  await expect(page.getByRole("link", { name: label("Application.resume"), exact: true })).toHaveAttribute("href", "/app/events/e/register");
+});
+
+test("Dance Express lets a representative choose between their studios for this edition", async ({ page }, info) => {
+  const state = await fixture(page);
+  const profile = (studioId: string, name: string, eventId: string, userId: string, status: "PENDING" | "APPROVED") => StudioSchema.parse({
+    id: studioId, revision: 1, name, approvalStatus: status, country: "EE", city: "Tallinn",
+    directorName: null, directorPhone: null, invoiceDetails: null, logoUrl: null,
+    registrations: [{ id: `${studioId}-application`, studioId, eventId, status, revision: 1, decisionReason: null,
+      canEditDuringReview: false, createdAt: instant, updatedAt: instant }],
+    representatives: [{ id: `${studioId}-member`, studioId, userId, name, email: `${studioId}@example.invalid`, active: true, createdAt: instant }],
+  });
+  await page.route("**/api/v1/studios", route => route.fulfill({ json: [
+    profile("studio-one", "First studio", "e", "applicant", "PENDING"),
+    profile("studio-two", "Second studio", "e", "applicant", "APPROVED"),
+    profile("studio-old", "Earlier studio application", "old-edition", "applicant", "APPROVED"),
+    profile("studio-foreign", "Other representative's studio", "e", "someone-else", "APPROVED"),
+  ] }));
+  await page.goto("/app/applications/current");
+  await expect(page.getByRole("heading", { name: label("DanceExpress.chooseStudio") })).toBeVisible();
+  await expect(page).toHaveTitle(`${label("DanceExpress.studioWorkspace")} | ${label("Shell.brand")}`);
+  await expect(page.getByText(state.event.name, { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: `${label("Application.viewStatus")}: First studio` })).toHaveAttribute("href", "/app/events/e/studio?studio=studio-one");
+  await expect(page.getByRole("link", { name: `${label("Roster.entries")}: Second studio` })).toHaveAttribute("href", "/app/events/e/studios/studio-two/performances");
+  await expect(page.getByText("Earlier studio application")).toHaveCount(0);
+  await expect(page.getByText("Other representative's studio")).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: info.outputPath("studio-choice.png") });
 });
 
 test("draft read failure leaves submitted applications available and can be retried", async ({ page }) => {
@@ -393,7 +493,8 @@ for (const locale of ["et", "en", "ru"] as const) {
   });
 }
 
-test("synthetic signup, verification, application, independent review and returning applicant journey", async ({ page }) => {
+test("synthetic signup, verification, application, independent review and returning applicant journey", async ({ page }, info) => {
+  test.setTimeout(60000);
   const state = await fixture(page, { empty: true, draft: true }); state.valid = false;
   await page.goto("/app/events/e/register"); await page.getByRole("link", { name: label("Shell.login"), exact: true }).last().click();
   await page.getByRole("link", { name: label("Flow.signup"), exact: true }).click(); await expect(page).toHaveURL(/\/auth\/register\?eventId=e$/);
@@ -410,17 +511,82 @@ test("synthetic signup, verification, application, independent review and return
   await expect(page.locator(".application-approvals dd")).toHaveText([label("Registration.approved"), label("Registration.approved")]);
   await expect(page.getByText(label("Application.accepted"), { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: label("Roster.title"), exact: true })).toHaveAttribute("href", "/app/events/e/studios/s/dancers");
-  await page.route("**/api/v1/events/e/studios/s/entry-context", route => route.fulfill({ json: {
+  const entries: Performance[] = [];
+  await page.route("**/api/v1/events/e/studios/s/entry-context**", route => route.fulfill({ json: {
     eventId: "e", studioId: "s", eventName: state.event.name, studioName: state.row?.studio.name, timeZone: state.event.timeZone,
     ageDate: "2099-06-01", settings: null, issues: [], writableFields: ["entries", "roster"], options: { categories: [], ages: [], formats: [] },
   } }));
-  await page.route("**/api/v1/events/e/performances?**", route => route.fulfill({ json: [] }));
+  await page.route("**/api/v1/events/e/studios/s/dancers", route => route.fulfill({ json: [] }));
+  await page.route("**/api/v1/events/e/performances?studioId=s", route => route.fulfill({ json: entries }));
+  await page.route("**/api/v1/events/e/performances", route => {
+    const body = CreatePerformanceBodySchema.parse(route.request().postDataJSON());
+    expect(body.studioId).toBe(state.row?.studioId);
+    const entry = PerformanceSchema.parse({
+      id: "first", revision: 1, title: body.title, eventId: state.event.id, studioId: body.studioId,
+      registrationId: state.row?.id, durationSec: null, orderOnStage: null, categoryId: null,
+      ageGroupId: null, formatId: null, participants: [],
+    });
+    entries.push(entry);
+    return route.fulfill({ status: 201, json: entry });
+  });
   await page.getByRole("link", { name: label("Roster.entries"), exact: true }).click();
   await expect(page).toHaveURL("/app/events/e/studios/s/performances");
   await expect(page.getByRole("link", { name: label("Roster.newEntry"), exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: label("Roster.title"), exact: true })).toHaveAttribute("href", "/app/events/e/studios/s/dancers");
   await page.getByRole("link", { name: label("Entry.application"), exact: true }).click();
   await expect(page).toHaveURL("/app/events/e/studio?studio=s");
+  await page.goto("/app/applications/current");
+  await page.getByRole("link", { name: label("Roster.newEntry"), exact: true }).click();
+  await page.locator("#entry-new-title").fill("First studio draft");
+  await page.getByRole("button", { name: label("Performance.saveDraft"), exact: true }).click();
+  const editor = "/app/events/e/studios/s/performances/first/edit";
+  await expect(page).toHaveURL(editor);
+  await expect(page.locator("#edit-title")).toHaveValue("First studio draft");
+  await page.goto("/app/applications/current");
+  await page.getByRole("row").filter({ hasText: "First studio draft" }).getByRole("link", { name: label("Entry.edit") }).click();
+  await expect(page).toHaveURL(editor);
+  await expect(page.locator("#edit-title")).toHaveValue("First studio draft");
+  const music = MusicWorkspaceSchema.parse({
+    eventName: state.event.name, studioName: state.row?.studio.name, organizer: false, tracks: [],
+    configuration: { revision: 1, providerReady: true, policy: {
+      allowedMime: ["audio/wav"], maxBytes: 20000000, maxDurationMs: 240000,
+      deadline: "2099-06-01T00:00:00Z", exceptionUntil: "2099-06-02T00:00:00Z",
+    } },
+  });
+  await page.route("**/api/v1/events/e/performances/first", route => route.fulfill({ json: entries[0] }));
+  await page.route("**/api/v1/events/e/studios/s/music", route => {
+    if (route.request().method() === "GET") return route.fulfill({ json: music });
+    const body = MusicCreateSchema.parse(route.request().postDataJSON());
+    expect(body.performanceId).toBe(entries[0].id);
+    const receipt = MusicReceiptSchema.parse({ operationId: body.operationId, track: {
+      id: body.trackId, performanceId: body.performanceId, eventId: entries[0].eventId,
+      studioId: entries[0].studioId, registrationId: entries[0].registrationId,
+      state: "DRAFT", revision: 1, currentVersion: null,
+    } });
+    music.tracks.push(receipt.track);
+    return route.fulfill({ status: 201, json: receipt });
+  });
+  await page.getByRole("link", { name: label("Music.title"), exact: true }).click();
+  await expect(page).toHaveURL("/app/events/e/studios/s/music?performance=first");
+  await page.getByRole("button", { name: label("Music.newTrack") }).click();
+  await expect(page.getByText(label("Music.trackLinked"), { exact: true })).toBeVisible();
+  await expect(page.locator(".music-track").getByText("First studio draft", { exact: true })).toBeVisible();
+  await page.screenshot({ path: info.outputPath("linked-entry-music.png"), fullPage: true });
+  expect(music.tracks).toHaveLength(1);
+  await page.getByRole("link", { name: label("Entry.close"), exact: true }).click();
+  await expect(page).toHaveURL(editor);
+  await page.getByRole("button", { name: label("Entry.close"), exact: true }).click();
+  await expect(page).toHaveURL("/app/events/e/studios/s/performances");
+  await expect(page.getByRole("row").filter({ hasText: "First studio draft" })).toBeVisible();
+  await page.route("**/api/v1/events/e/studios/other/entry-context**", route => route.fulfill({
+    status: 403, json: { code: "FORBIDDEN", reason: "permissionDenied", params: {}, issues: [] },
+  }));
+  await page.route("**/api/v1/events/e/performances?studioId=other", route => route.fulfill({ json: [] }));
+  await page.goto("/app/events/e/studios/other/performances/first/edit");
+  await expect(page.locator(".ui-error-summary")).toBeVisible();
+  await expect(page.locator("#edit-title")).toHaveCount(0);
+  await expect(page.getByText("First studio draft", { exact: false })).toHaveCount(0);
+  expect(entries).toHaveLength(1);
 });
 
 test("guest return retains exact studio and refuses arbitrary redirect parameters", async ({ page }) => {

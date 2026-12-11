@@ -55,7 +55,7 @@ Concurrent first requests may yield 409; retry the same operation without changi
 its payload. Without operationId, reconcile before retrying an uncertain creation.
 The first-party UI retains the operation/request and never silently replays writes.
 
-All event responses validate the shared strict EventSchema: id, name, startsAt,
+Event list, detail and write responses validate the shared strict EventSchema: id, name, startsAt,
 endsAt, timeZone, registrationDeadline, stage, createdAt, venue, country, city,
 description (AuthoredContent or null), unclassifiedDescription (text or null),
 organizerEmail, organizerPhone, revision, maxStudios, maxPerformances and imageUrl.
@@ -64,6 +64,10 @@ request digests, operation IDs and relations are omitted. Unknown mutation field
 IDs, audit timestamps, image URLs and private paths are rejected. Image changes
 remain on the separate [image route](images.md), accepting JPEG/PNG/WebP up to
 10 MB and returning authenticated canonical WebP retrieval URLs.
+
+`GET /events/dance-express/workspace` serves the authenticated default landing for
+the requested role. Its narrow response and exact assignment checks are defined
+in the [workspace routing contract](workspace-routing.md#browser-and-link-contract).
 
 Migration 31 and [ADR-020](../adr/020-organizer-event-setup.md) own new persistence,
 readiness, concurrency and rollout/rollback implications. Apply the additive

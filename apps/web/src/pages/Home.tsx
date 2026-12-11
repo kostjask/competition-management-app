@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { useTranslation } from "../i18n/useTranslation";
 import { useRole } from "../auth/useRole";
-import { availableWorkspaces } from "../auth/workspaces";
+import { availableWorkspaces, studioWorkspacePath } from "../auth/workspaces";
 export function Home() {
   const { t } = useTranslation(); const { user, isAdmin } = useRole();
   const available = availableWorkspaces(user).filter(workspace => workspace.key !== "representative");
@@ -10,7 +10,8 @@ export function Home() {
     {!user && <p>{t("Shell.welcomeText")}</p>}
     {user && !user.roles.length && !isAdmin && <p>{t("Shell.noRoles")}</p>}
     <div className="workspace-home-actions">
-      <Link className="ui-button ui-button-primary" to="/events">{t("Shell.events")}</Link>
+      {!user && <Link className="ui-button ui-button-primary" to="/events">{t("Shell.events")}</Link>}
+      {user && !isAdmin && <Link className="ui-button ui-button-primary" to={studioWorkspacePath}>{t("DanceExpress.studioWorkspace")}</Link>}
       {user && <Link className="ui-button ui-button-secondary" to="/applications">{t("Application.title")}</Link>}
     </div>
     {available.length > 0 && <section className="workspace-home-roles">

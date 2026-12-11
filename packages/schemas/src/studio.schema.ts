@@ -47,7 +47,7 @@ export const StudioEventMembershipSchema = z.strictObject({
   canEditDuringReview: z.boolean(), createdAt: z.iso.datetime(), updatedAt: z.iso.datetime(),
 });
 export const StudioSchema = z.strictObject({
-  id: IdSchema, eventId: IdSchema, revision: z.int().positive(), name: z.string(), approvalStatus: StudioApprovalStatusSchema,
+  id: IdSchema, revision: z.int().positive(), name: z.string(), approvalStatus: StudioApprovalStatusSchema,
   approvalReason: ReviewReasonSchema.nullable().default(null),
   country: z.string().nullable(), city: z.string().nullable(), directorName: z.string().nullable(),
   directorPhone: z.string().nullable(), invoiceDetails: z.json().nullable(), logoUrl: z.string().nullable(),

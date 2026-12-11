@@ -4,6 +4,7 @@ import { getStaff, removeStaff } from "../../api/staff";
 import { createInvitation, resendInvitation, revokeInvitation } from "../../api/invitations";
 import { roleLabel } from "../../auth/roleLabel";
 import { useTranslation } from "../../i18n/useTranslation";
+import { useOrganizerEventName } from "../../components/layouts/organizerEventContext";
 import { StaffInvitationForm } from "./StaffInvitationForm";
 import { StaffAssignments, StaffInvitations } from "./StaffRecords";
 import { StaffStatus, StaffWorkspaceConfirmation } from "./StaffStatus";
@@ -15,6 +16,7 @@ function EventStaff({ eventId }: { eventId: string }) {
   const read = useCallback(() => getStaff(eventId), [eventId]);
   const staff = useStaffWorkspace(read);
   const { data, disabled, commandError, attachSection, run, confirm } = staff;
+  useOrganizerEventName(data?.event.name);
 
   return <section ref={attachSection} className="staff-workspace">
     <header className="staff-header">

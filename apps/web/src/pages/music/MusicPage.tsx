@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from "react-router-dom";
 import { MusicPolicySchema, MusicCommandSchema, type MusicPolicy, type MusicTrack, type MusicWorkspace } from "@dance/schemas";
 import { getMusic, createMusic, commandMusic, configureMusic, uploadMusic, musicAudioUrl } from "../../api/music";
 import { toUiError, type UiError } from "../../api/error";
+import { getPerformance } from "../../api/performances";
 import { useTranslation } from "../../i18n/useTranslation";
 import { Button, ErrorSummary, Field, Input } from "../../components/ui/Foundation";
 import { useAuth } from "../../auth/useAuth";
@@ -36,6 +37,24 @@ function PolicyEditor({ eventId, value, execute, disabled, dirty }: { eventId: s
   </form></details>;
 }
 
+function TrackOwner({ track }: { track: MusicTrack }) {
+  const { t } = useTranslation();
+  const [title, setTitle] = useState<string | null | undefined>();
+  useEffect(() => {
+    const { performanceId, eventId, studioId, registrationId } = track;
+    if (!performanceId) return;
+    let active = true;
+    void getPerformance(eventId, performanceId).then(entry => {
+      if (!active) return;
+      setTitle(entry.id === performanceId && entry.eventId === eventId && entry.studioId === studioId &&
+        entry.registrationId === registrationId ? entry.title : undefined);
+    }).catch(() => { if (active) setTitle(undefined); });
+    return () => { active = false; };
+  }, [track]);
+  return <p className="music-owner"><span className="ui-help">{t(track.performanceId ? "Music.trackLinked" : "Music.unattached")}</span>
+    {title !== undefined && <strong>{title ?? t("Performance.untitled")}</strong>}</p>;
+}
+
 function TrackEditor({ track, value, performanceId, execute, disabled, dirty, limits }: { track: MusicTrack; value: MusicWorkspace; performanceId: string | null; execute: (op: Operation) => void; disabled: boolean; dirty: (value: boolean) => void; limits: ReactNode }) {
   const { t, locale } = useTranslation(); const [file, setFile] = useState<File | null>(null); const [replace, setReplace] = useState(false);
   const [reason, setReason] = useState(""); const [until, setUntil] = useState(""); const [previewError, setPreviewError] = useState(false);
@@ -54,21 +73,23 @@ function TrackEditor({ track, value, performanceId, execute, disabled, dirty, li
     execute({ success: messages[action], run: async () => { const result = await commandMusic(track.eventId, track.studioId, track.id, parsed.data); dirty(false); return result; } });
   }
   return <section className="music-track" aria-labelledby="music-track-title">
+    <div className="music-file-summary">
     <div className="music-track-heading"><div><p className="ui-help">{t("Music.current")}</p><h2 id="music-track-title">{version?.displayName ?? t("Music.noFile")}</h2></div><p className="entry-state-label">{t(`Music.${track.state}`)}</p></div>
     <ErrorSummary title={t("Entry.error")} error={error} />
-    <p className="ui-help">{t(track.performanceId ? "Music.trackLinked" : "Music.unattached")}</p>
+    <TrackOwner key={track.performanceId} track={track} />
     <dl className="music-ledger"><div><dt>{t("Performance.revision")}</dt><dd>{new Intl.NumberFormat(locale).format(track.revision)}</dd></div>
       {version && <><div><dt>{t("Music.size")}</dt><dd>{new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(version.byteLength / 1048576)}</dd></div><div><dt>{t("Music.duration")}</dt><dd>{new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(version.durationMs / 1000)}</dd></div></>}
       {track.correctionUntil && <div><dt>{t("Music.until")}</dt><dd>{new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(new Date(track.correctionUntil))}</dd></div>}
     </dl>
     {!track.performanceId && performanceId && <Button variant="tonal" disabled={disabled || !writable} onClick={() => command("ATTACH")}>{t("Music.attach")}</Button>}
     {version && <><audio key={version.id} aria-label={`${t("Music.current")}: ${version.displayName}`} controls preload="none" crossOrigin="use-credentials" src={musicAudioUrl(track.eventId, track.studioId, track.id, version.id)} onError={() => setPreviewError(true)} />{previewError && <p role="alert">{t("Music.previewError")}</p>}</>}
+    </div>
+    {track.state === "DRAFT" && limits}
     {track.state === "DRAFT" && <form noValidate onSubmit={event => {
       event.preventDefault(); if (!file || !policy || !canUpload) return;
       const body = { operationId: crypto.randomUUID(), expectedRevision: track.revision, policyRevision: value.configuration.revision };
       execute({ success: "Music.fileSaved", cancellable: true, run: async (signal, progress) => { const result = await uploadMusic(track.eventId, track.studioId, track.id, body, file, signal, progress); setFile(null); setReplace(false); if (input.current) input.current.value = ""; dirty(false); return result; } });
     }}>
-      {limits}
       <div className="music-picker"><label className="ui-button ui-button-secondary" data-disabled={!canChoose || undefined} htmlFor="music-file">
         {t("Music.file")}<input id="music-file" ref={input} type="file" accept={policy?.allowedMime.join(",")} aria-describedby="music-upload-requirements music-file-selection" disabled={!canChoose} onChange={event => { setFile(event.target.files?.[0] ?? null); setReplace(false); dirty(!!event.target.files?.length); }} /></label>
         <span id="music-file-selection">{file?.name ?? t("Music.noSelection")}</span></div>

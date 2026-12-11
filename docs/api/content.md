@@ -34,14 +34,50 @@ update endpoint and cannot be reassigned. Event deletion is restrictive.
 | POST /content/documents/:documentId/unpublish | Operation/version; clears publication while retaining history |
 | POST /content/documents/:documentId/archive | Operation/version; unpublished edition only, permanently stops editing |
 | GET /content/documents/:documentId/operations/:operationId | Current authorized actor's committed receipt, or 404 |
+| GET /content/dance-express/workspace-edition | Workspace selection revision, nullable selected edition ID and eligible linked editions |
+| PATCH /content/dance-express/workspace-edition | `expectedRevision` plus `selection` containing `editionId` and `eventId`, or `null` to clear. Returns the current workspace selection. |
+| GET /content/dance-express/homepage-edition | Homepage selection revision, nullable saved edition ID and eligible published editions with their current revision IDs |
+| PATCH /content/dance-express/homepage-edition | `expectedRevision` plus `selection` containing `editionId` and `publishedRevisionId`, or `null` for the general homepage. Returns the current homepage selection. |
 
-Every write has a UUID operation identity and expected document version. An
+Every document write has a UUID operation identity and expected document version. An
 identical committed retry returns its original receipt after current authority
 checks. A changed actor/target/kind/body returns 409. Receipts describe that
 operation, not the current publication. Read back current state separately.
 Concurrent stale writes return 409; semantic writes are never automatically
 replayed. Domain changes, revision references, receipt and audit commit together.
 Revision, asset-reference and receipt history are database immutable.
+
+### Dance Express workspace edition
+
+In festival content management, use `dance-express` for the Dance Express
+festival slug and link each working edition to its operational event. The selector
+lists those editions while they are active. An unconfigured workspace reads as
+no selection. Selecting an unpublished edition is permitted. The server
+checks the exact edition-to-event link and the current selection revision within
+the write transaction. The selection change and audit commit together. Retrying
+the same selection immediately after its commit does not create another write or
+audit. A conflicting selection requires reading current state before retrying.
+Clear or change the selection before relinking its edition to a different event.
+An archived edition ceases to be the effective selection. The selector leaves
+event stages and public publication untouched.
+
+### Dance Express homepage edition
+
+The director opens the homepage edition control in the festival CMS. It lists
+published, active editions belonging to Dance Express, including editions
+without a linked operational event. The server checks the independent homepage
+selection revision and the edition's current published revision before saving.
+The selection and audit commit together. An immediate identical retry against the
+same publication returns the current state without another audit. Reload the
+selection after a conflict or an unconfirmed response.
+
+The saved edition leads the locale homepages while it has a current publication.
+Withdrawal immediately restores the general homepage and leaves the saved
+selection visible in the CMS until the director changes or clears it. Republishing
+that edition makes the saved selection effective again. The control leaves CMS
+document versions and workspace selection independent.
+
+### Review, publication and edition copies
 
 Publication rechecks readiness, current media rights and the exact revision.
 The required `policyDigest` is a 64-character lowercase SHA-256 fingerprint from
@@ -141,7 +177,7 @@ Current browser routes are `/app/content/studio`, `/app/content/festivals` and
 API content paths remain `/api/v1/content`. The coordinated local
 [`/app`/legacy-link transition](workspace-routing.md) now supports an explicit
 festival cohost rehearsal. Public-only entries retain their separate defaults;
-hosted ingress and Wix transition release checks remain open.
+hosted ingress and public release checks remain open.
 No DNS, cookie, deployment or hosting change is included. See
 [CMS validation](../CONTENT_EDITOR_VALIDATION.md) and
 [public consumer validation](../PUBLIC_SITES_VALIDATION.md).

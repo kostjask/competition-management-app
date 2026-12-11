@@ -7,12 +7,18 @@ datasource db {
 }
 
 model Festival {
-  id         String            @id @default(uuid())
-  slug       String            @unique
-  name       String
-  archivedAt DateTime?
-  createdAt  DateTime          @default(now())
-  editions   FestivalEdition[]
+  id                       String            @id @default(uuid())
+  slug                     String            @unique
+  name                     String
+  archivedAt               DateTime?
+  createdAt                DateTime          @default(now())
+  workspaceEditionId       String?
+  workspaceEditionRevision Int               @default(0)
+  workspaceEdition         FestivalEdition?  @relation("WorkspaceEdition", fields: [id, workspaceEditionId], references: [festivalId, id], onDelete: Restrict, onUpdate: Restrict)
+  homepageEditionId        String?
+  homepageEditionRevision  Int               @default(0)
+  homepageEdition          FestivalEdition?  @relation("HomepageEdition", fields: [id, homepageEditionId], references: [festivalId, id], onDelete: Restrict, onUpdate: Restrict)
+  editions                 FestivalEdition[] @relation("FestivalEditions")
 }
 
 model FestivalEdition {
@@ -23,11 +29,14 @@ model FestivalEdition {
   archivedAt    DateTime?
   everPublished Boolean          @default(false)
   createdAt     DateTime         @default(now())
-  festival      Festival         @relation(fields: [festivalId], references: [id], onDelete: Restrict)
+  festival      Festival         @relation("FestivalEditions", fields: [festivalId], references: [id], onDelete: Restrict)
+  workspaceFor  Festival[]       @relation("WorkspaceEdition")
+  homepageFor   Festival[]       @relation("HomepageEdition")
   event         Event?           @relation(fields: [eventId], references: [id], onDelete: Restrict)
   document      ContentDocument?
 
   @@unique([festivalId, slug])
+  @@unique([festivalId, id])
 }
 
 model ContentDocument {

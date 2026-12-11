@@ -4,7 +4,13 @@
   "private": true,
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
-  "exports": { ".": "./dist/index.js", "./site.css": "./dist/site.css" },
+  "exports": {
+    ".": "./dist/index.js",
+    "./site.css": "./dist/site.css",
+    "./leap.webp": "./assets/leap.webp",
+    "./oswald.ttf": "./assets/oswald.ttf",
+    "./OFL.txt": "./assets/OFL.txt"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json && node build-css.cjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",

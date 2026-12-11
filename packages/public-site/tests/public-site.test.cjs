@@ -68,6 +68,7 @@ test('studio metadata counts the lead published photo and excludes the rest of t
   assert.deepEqual(publicMetadata(data,route(),{en:data},origins).alternates.map(row=>row.locale),['en']);
   const home=render('home');
   assert.match(home,/<figure class="studio-opening-photo"><img [^>]+alt="Dance studio photo"[^>]+loading="eager"/);
+  assert.doesNotMatch(home,/leap\.webp/);
   assert.doesNotMatch(home,/Private alt|Stuudio teine foto/);
   assert.deepEqual(publicMetadata(data,route('media'),{en:data},origins).alternates,[]);
   assert.match(render('media'),/Stuudio teine foto/);
@@ -94,6 +95,19 @@ test('active external handoff retains public contact and reviewed result attribu
   const html=renderPublicPage({route:r,data,variants:{en:data},origins});assert.ok(html.includes('Open registration'));assert.ok(html.includes('public@example.invalid'));
   data.links.push({path:'results.fixture',title:{text:'Results',lang:'en',fallback:false},url:'https://example.invalid/results.pdf',result:{editionLabel:'Dance Express 2025',date:'2025-11-17',locale:'et'}});
   const results=renderPublicPage({route:{...r,section:'results'},data,variants:{en:data},origins});assert.ok(results.includes('Dance Express 2025'));assert.ok(results.includes('Document language'));assert.ok(results.includes('results.pdf'));
+});
+test('Dance Express homepage renders only the selected edition and keeps localized edition links', () => {
+  const selected = fixture('en', 'FESTIVAL_EDITION');
+  const home = { homepage: selected };
+  const html = renderPublicPage({ route: route('home', 'festival'), data: home, variants: { en: home }, origins });
+  assert.match(html, /Dance Express 2026/);
+  assert.match(html, /href="\/en\/festivals\/dance-express\/2026\/rules"/);
+  assert.match(html, /href="\/ru"/);
+  assert.doesNotMatch(html, /Past editions|All editions|Upcoming and current/);
+  const fallback = { homepage: null };
+  const empty = renderPublicPage({ route: route('home', 'festival'), data: fallback, variants: { en: fallback }, origins });
+  assert.match(empty, /<h1>Dance Express<\/h1>/);
+  assert.doesNotMatch(empty, /Past editions|2026|register/);
 });
 test('portal renders separate past/upcoming ledgers and stable edition paths',()=>{
   const data=portal('en');const html=renderPublicPage({route:route('home','festival'),data,variants:{en:data},origins});

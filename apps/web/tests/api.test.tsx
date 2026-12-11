@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { apiClient, decode, privateImageUrl } from "../src/api/client";
+import { downloadDancerPhoto, uploadDancerPhoto } from "../src/api/images";
 import { ApiError, toUiError } from "../src/api/error";
 import { AuthResponseSchema } from "@dance/schemas";
 const storage = new Map<string, string>();
@@ -48,4 +49,29 @@ test("private image client sends cookie credentials only to canonical API-origin
   await assert.rejects(apiClient.image(url), error => error instanceof ApiError && error.reason === "invalidResponse");
   globalThis.fetch = async () => new Response(JSON.stringify({ code: "FORBIDDEN", reason: "ownershipRequired", params: {}, issues: [] }), { status: 403 });
   await assert.rejects(apiClient.image(url), error => error instanceof ApiError && error.reason === "ownershipRequired");
+});
+
+test("dancer photo upload and download carry exactly one event scope", async t => {
+  const original = globalThis.fetch;
+  t.after(() => { globalThis.fetch = original; });
+  const url = "/uploads/dancers/00000000-0000-4000-8000-000000000000.webp";
+  let requests = 0;
+  globalThis.fetch = async (target, options) => {
+    requests++;
+    if (options?.method === "POST") {
+      assert.equal(String(target), "/api/v1/images/dancers/dancer-id?eventId=event-id");
+      assert.ok(options.body instanceof FormData);
+      assert.ok(options.body.get("photo") instanceof File);
+      return Response.json({ success: true, messageId: "saved", photoUrl: url });
+    }
+    assert.equal(String(target), "http://localhost:4000" + url + "?eventId=event-id");
+    assert.equal(options?.credentials, "include");
+    return new Response(new Uint8Array([1]), { headers: { "Content-Type": "image/webp" } });
+  };
+  const uploaded = await uploadDancerPhoto("event-id", "dancer-id", new File(["photo"], "photo.png"));
+  assert.equal((await downloadDancerPhoto("event-id", uploaded.photoUrl)).type, "image/webp");
+  for (const suffix of ["", "?eventId=", "?eventId=first&eventId=second", "?eventId=event-id&token=secret"]) {
+    await assert.rejects(apiClient.image(url + suffix), error => error instanceof ApiError && error.reason === "invalidResponse");
+  }
+  assert.equal(requests, 2);
 });

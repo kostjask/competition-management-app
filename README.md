@@ -15,7 +15,7 @@ The developer and director administer both through one private workspace.
 | Target experience | Purpose |
 | --- | --- |
 | neposedo.ee | New public studio website: about/teachers, groups/classes, timetable, joining, media and contact/social links |
-| fest.neposedo.ee | Replace Wix: annual festival branding, ET/EN/RU rules, registration access, judges, results and archives |
+| fest.neposedo.ee | Dance Express homepage, edition branding, ET/EN/RU rules, registration access, judges and published results links |
 | fest.neposedo.ee/app initially | Shared content administration and authorized competition workflows |
 
 These are target addresses, not verified hosted routes. Studio content is created
@@ -23,9 +23,9 @@ from scratch; Instagram/Facebook remain social channels. A bounded CMS provides
 draft/preview/publish and reusable edition setup. CRM, student records, attendance,
 tuition billing and multiple organizers are outside current scope.
 [Product scope](docs/PRODUCT_SCOPE.md) and [website roadmap](docs/roadmap/website.md)
-own detail. Next: P9-WIX-TRANSITION, starting with the coordinated `/app` and
-legacy identity-link integration before cohosting. Public launches need not wait for M3/M5.
-Keep Wix live until replacement verification and authorized cutover.
+describe the release requirements. Wix migration is outside scope. Public launches
+can proceed independently of M3/M5. See the [checkpoint](DEVELOPMENT_PLAN.md#next-action)
+for current work.
 
 The private browser workspace now uses `/app`; API routes stay `/api/v1`.
 [Routing and local cohosting](docs/api/workspace-routing.md) covers indefinite

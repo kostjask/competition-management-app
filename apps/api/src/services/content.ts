@@ -1,6 +1,6 @@
 import { Prisma, type PrismaClient, type ContentDocument, type ContentOperation } from "@prisma/client";
-import { CmsPayloadSchema, CmsDocumentSchema, CmsReceiptSchema, CmsPublicSchema, CmsPublicPortalSchema, CmsIdSchema, cmsReadiness, cmsText, eventAgeDate,
-  type CmsPayload, type CmsLocale, type CmsPublic, type CmsPublicPortal, type CmsIssue, type AuthoredContent, type AuditRecord } from "@dance/schemas";
+import { DANCE_EXPRESS_SLUG, CmsPayloadSchema, CmsDocumentSchema, CmsReceiptSchema, CmsPublicSchema, CmsPublicPortalSchema, CmsIdSchema, cmsReadiness, cmsText, eventAgeDate,
+  type CmsFestivalHome, type CmsPayload, type CmsLocale, type CmsPublic, type CmsPublicPortal, type CmsIssue, type AuthoredContent, type AuditRecord } from "@dance/schemas";
 import { ConflictError, ForbiddenError, NotFoundError } from "../errors";
 import type { AuthContext } from "../middleware/auth";
 import { appendAudit } from "./audit";
@@ -149,6 +149,36 @@ export async function readPublishedContent(prisma: PrismaClient, kind: CmsPayloa
 }
 export async function readPublishedVariants(prisma: PrismaClient, kind: CmsPayload["kind"], identity?: { festivalSlug: string; editionSlug: string }): Promise<Record<CmsLocale, CmsPublic | CmsPublicPortal>> {
   return contentTransaction(prisma, async db => ({ et: await readPublishedContentTx(db,kind,"et",identity), en: await readPublishedContentTx(db,kind,"en",identity), ru: await readPublishedContentTx(db,kind,"ru",identity) }));
+}
+
+export async function readPublishedHomepageVariants(prisma: PrismaClient): Promise<Record<CmsLocale, CmsFestivalHome>> {
+  return contentTransaction(prisma, async db => {
+    const festival = await db.festival.findUnique({
+      where: { slug: DANCE_EXPRESS_SLUG, archivedAt: null },
+      select: { homepageEdition: { select: { archivedAt: true, document: true } } },
+    });
+    const edition = festival?.homepageEdition;
+    const project = async (document: ContentDocument | null) => {
+      const revisionId = document?.publishedRevisionId;
+      if (!document || !revisionId) return null;
+      try {
+        return {
+          et: { homepage: await projectContent(db, document, revisionId, "et") },
+          en: { homepage: await projectContent(db, document, revisionId, "en") },
+          ru: { homepage: await projectContent(db, document, revisionId, "ru") },
+        };
+      } catch (error) {
+        if (error instanceof NotFoundError) return null;
+        throw error;
+      }
+    };
+    if (edition && !edition.archivedAt && edition.document?.kind === "FESTIVAL_EDITION") {
+      const published = await project(edition.document);
+      if (published) return published;
+    }
+    const portal = await db.contentDocument.findFirst({ where: { kind: "FESTIVAL_PORTAL", publishedRevisionId: { not: null } } });
+    return await project(portal) ?? { et: { homepage: null }, en: { homepage: null }, ru: { homepage: null } };
+  });
 }
 async function readPublishedContentTx(db: Db, kind: CmsPayload["kind"], locale: CmsLocale,
   identity?: { festivalSlug: string; editionSlug: string }): Promise<CmsPublic | CmsPublicPortal> {

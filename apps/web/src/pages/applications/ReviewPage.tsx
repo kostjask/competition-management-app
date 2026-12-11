@@ -5,6 +5,7 @@ import { getEvent } from "../../api/events";
 import { getStudios } from "../../api/studios";
 import { toUiError, type UiError } from "../../api/error";
 import { Button, EmptyState, ErrorSummary, Field, Input } from "../../components/ui/Foundation";
+import { useOrganizerEventName } from "../../components/layouts/organizerEventContext";
 import { studioDisplayLabel } from "../../features/studios/labels";
 import { useTranslation } from "../../i18n/useTranslation";
 import { ApplicationDetail } from "./ApplicationDetail";
@@ -16,6 +17,7 @@ export default function ReviewPage() {
   const { eventId = "" } = useParams(); const { t, locale } = useTranslation(); const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState("");
   const [value, setValue] = useState<{ event: Event; rows: StudioRegistration[] } | null>(null); const [error, setError] = useState<UiError | null>(null); const [attempt, setAttempt] = useState(0);
+  useOrganizerEventName(value?.event.name);
   useEffect(() => { let active = true; void Promise.all([getEvent(eventId), getStudios(eventId)]).then(([event, rows]) => { if (active) setValue({ event, rows }); }).catch((err: unknown) => { if (active) setError(toUiError(err)); }); return () => { active = false; }; }, [eventId, attempt]);
   const changed = useCallback(() => { void getStudios(eventId).then(rows => setValue(value => value ? { ...value, rows } : null)).catch(() => { /* Detail owns readback recovery. */ }); }, [eventId]);
   const axis = params.get("axis") === "EVENT" ? "EVENT" : "ORGANIZATION";

@@ -102,7 +102,9 @@ Product contact fields have no notification authority.
 
 Deploy migration 55 before switching the API and web application together to the
 studio revision contract. Keep the legacy event agreement until the relationship
-cutover. Cover stale independent revisions, lost-response retries,
+cutover. The studio response identifies events through its registration
+summaries. Member contact updates use the agreed registration's event for
+permission and stage checks. Cover stale independent revisions, lost-response retries,
 cross-studio and roleless authority, active locks, per-event role reconciliation,
 one organization notice per revision, archive replay and preserved history.
 Repoint the performance studio key to the stable studio ID and keep its

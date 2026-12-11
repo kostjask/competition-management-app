@@ -12,11 +12,15 @@ async function start() {
   const servers: Server[]=[];
   const origins={studio:"",festival:""};
   const state={fallback:false,missing:false,failed:false,policyChanged:false,external:false,sparseStudio:false,
-    archivedOnly:false,artwork:false,brand:"forest" as NonNullable<CmsPublic["brand"]>};
+    archivedOnly:false,artwork:false,homepage:"edition" as "edition"|"portal"|"empty",brand:"forest" as NonNullable<CmsPublic["brand"]>};
   for(const surface of ["studio","festival"] as const) {
     const server=createServer((req,res)=>{
       res.setHeader("Cache-Control","no-store");
-      res.setHeader("Content-Security-Policy","default-src 'none'; style-src 'self'; img-src 'self'; script-src 'none'");
+      res.setHeader("Content-Security-Policy","default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; script-src 'none'");
+      if(surface==="studio" && (req.url==="/studio-assets/leap.webp" || req.url==="/studio-assets/oswald.ttf")) {
+        res.setHeader("Content-Type",req.url.endsWith(".ttf")?"font/ttf":"image/webp");
+        res.end(readFileSync("packages/public-site/assets/"+req.url.split("/").pop()));return;
+      }
       if(req.url==="/site.css") {res.setHeader("Content-Type","text/css");res.end(readFileSync("packages/public-site/dist/site.css"));return;}
       if(req.url===`/api/v1/public/assets/${ids.asset}`&&state.artwork) {
         res.setHeader("Content-Type","image/png");
@@ -27,11 +31,12 @@ async function start() {
       res.setHeader("Content-Type","text/html; charset=utf-8");
       if(state.missing||state.failed){res.statusCode=state.missing?404:503;res.end(renderPublicError(route,origins,state.missing?404:503));return;}
       const read=(locale:CmsLocale):PublicData=>{
-        if(surface==="festival"&&!route.editionSlug) {
+        const homepage=surface==="festival"&&!route.festivalSlug;
+        if(surface==="festival"&&!route.editionSlug&&(!homepage||state.homepage!=="edition")) {
           const index=portal(locale,state.fallback);
           index.content.brand=state.brand;
           if(state.archivedOnly)index.editions=index.editions.filter(row=>row.period==="past");
-          return index;
+          return homepage ? {homepage:state.homepage==="empty"?null:index.content} : index;
         }
         else {
           const content=fixture(locale,surface==="studio"?"STUDIO_SITE":"FESTIVAL_EDITION",state.fallback);
@@ -55,7 +60,7 @@ async function start() {
             if(state.artwork)content.images.push({path:"brand.artwork",image:{id:ids.asset,url:`/api/v1/public/assets/${ids.asset}`,width:480,height:640,alt:{text:"Dance Express 2026",lang:locale,fallback:false},decorative:false}});
             content.links.push({path:"results.fixture",title:{text:"Dance Express 2025",lang:locale,fallback:false},url:"https://example.invalid/results.pdf",result:{editionLabel:"Dance Express 2025",date:"2025-11-17",locale:"et"}});
           }
-          return content;
+          return homepage ? {homepage:content} : content;
         }
       };
       const variants={et:read("et"),en:read("en"),ru:read("ru")};
@@ -81,12 +86,13 @@ for(const locale of ["et","en","ru"] as const)for(const width of [320,375,390,76
         const luminance=(colour:string)=>{context.fillStyle=colour;context.fillRect(0,0,1,1);const rgb=context.getImageData(0,0,1,1).data;const channel=(n:number)=>{const c=n/255;return c<=.04045?c/12.92:((c+.055)/1.055)**2.4;};return .2126*channel(rgb[0]!)+.7152*channel(rgb[1]!)+.0722*channel(rgb[2]!);};
         const ratio=(a:string,b:string)=>{const x=luminance(a),y=luminance(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05);};
         const style=getComputedStyle(document.body);const background=style.backgroundColor;const token=(name:string)=>style.getPropertyValue(name).trim();
-        const opening=document.querySelector(".studio-opening, .festival-period .edition-list");
+        const opening=document.querySelector(".studio-opening, .festival-edition-opening");
         const preview=document.querySelector(".studio-timetable-preview");
         const openingBackground=opening?getComputedStyle(opening).backgroundColor:background;
         const previewBackground=preview&&getComputedStyle(preview).backgroundColor!=="rgba(0, 0, 0, 0)"?getComputedStyle(preview).backgroundColor:openingBackground;
         return {body:ratio(style.color,background),link:ratio(getComputedStyle(document.querySelector(".masthead>a")!).color,background),muted:ratio(token("--color-muted"),background),primary:ratio(token("--color-accent-ink"),token("--color-accent")),focus:ratio(token("--color-focus"),background),boundary:ratio(token("--color-control"),background),
-          preview:ratio(token("--color-accent"),previewBackground),previewMuted:ratio(token("--color-muted"),previewBackground),openingFocus:ratio(token("--color-focus"),openingBackground)};
+          preview:ratio(token("--color-accent"),previewBackground),previewMuted:ratio(token("--color-muted"),previewBackground),
+          openingFocus:ratio(opening?getComputedStyle(opening).getPropertyValue("--color-focus").trim():token("--color-focus"),openingBackground)};
       });
       for(const key of ["body","link","muted","primary","preview","previewMuted"] as const)expect(contrasts[key],key).toBeGreaterThanOrEqual(4.5);
       for(const key of ["focus","boundary","openingFocus"] as const)expect(contrasts[key],key).toBeGreaterThanOrEqual(3);
@@ -96,6 +102,8 @@ for(const locale of ["et","en","ru"] as const)for(const width of [320,375,390,76
       await page.keyboard.press("Tab");await expect(page.locator(".skip")).toBeFocused();await page.keyboard.press("Enter");await expect(page.locator("main")).toBeFocused();
       const copy=publicCopy[locale];
       if(surface==="studio") {
+        await expect(page.locator(".studio-art")).toHaveJSProperty("naturalWidth",1536);
+        expect(await page.evaluate(async()=> (await document.fonts.load("600 32px Oswald")).length)).toBeGreaterThan(0);
         await expect(page.locator("html")).toHaveCSS("color-scheme",mode);
         const navLines=await page.locator(".section-nav a").evaluateAll(anchors=>anchors.map(anchor=>{
           const text=document.createRange();text.selectNodeContents(anchor);return text.getClientRects().length;
@@ -121,15 +129,14 @@ for(const locale of ["et","en","ru"] as const)for(const width of [320,375,390,76
         await expect(page.locator('a[href^="tel:"]')).toHaveAttribute("href","tel:+3725551234");
       } else {
         await expect(page.locator("html")).toHaveCSS("color-scheme",mode);
-        await expect(page.locator(".section-nav")).toHaveCount(0);
-        await expect(page.getByRole("heading",{name:copy.past,exact:true})).toBeVisible();
-        await expect(page.locator('main a[href="mailto:public%40example.invalid"]')).toBeVisible();
-        const edition=page.locator('a[href$="/dance-express/2026"]');
-        await expect(edition).toHaveCount(1);await edition.click();
+        await expect(page.locator(".edition-list, .festival-families")).toHaveCount(0);
+        await expect(page.locator('link[rel=canonical]')).toHaveAttribute("href",f.origins.festival+`/${locale}`);
         await expect(page.locator(".festival-facts")).toContainText("Example festival venue");
         await expect(page.locator(".opening-artwork")).toHaveCount(0);
         await expect(page.locator(".festival-edition-opening")).toContainText(copy.registrationUnavailable);
-        await expect(page.locator(".section-nav [aria-current=page]")).toHaveText(copy.overview);
+        const overview=page.locator(".section-nav [aria-current=page]");
+        await expect(overview).toHaveText(copy.overview);
+        await expect(overview).toHaveAttribute("href",`/${locale}`);
         const navLines=await page.locator(".section-nav a").evaluateAll(anchors=>anchors.map(anchor=>{
           const text=document.createRange();text.selectNodeContents(anchor);return text.getClientRects().length;
         }));
@@ -176,8 +183,19 @@ test("all studio sections, contact/social and cross-site links work without a sh
 test("policy changes remove registration/rules on reload and retain contact and results",async({page})=>{
   const f=await start();try {
     f.state.external=true;const base=f.origins.festival+"/en/festivals/dance-express/2026";
-    await page.goto(base+"/registration");await expect(page.getByRole("link",{name:publicCopy.en.externalAction})).toBeVisible();await expect(page.locator("address")).toContainText("public@example.invalid");
-    f.state.policyChanged=true;await page.reload();await expect(page.getByRole("link",{name:publicCopy.en.externalAction})).toHaveCount(0);await expect(page.getByRole("note")).toContainText(publicCopy.en.policy);
+    const homepage=f.origins.festival+"/en";
+    await page.goto(homepage);
+    await page.locator("main .primary").click();
+    await expect(page).toHaveURL(base+"/registration");
+    await expect(page.getByRole("link",{name:publicCopy.en.externalAction})).toBeVisible();await expect(page.locator("address")).toContainText("public@example.invalid");
+    await page.locator(".section-nav").getByRole("link",{name:publicCopy.en.overview,exact:true}).click();
+    await expect(page).toHaveURL(base);
+    await page.goto(homepage);
+    f.state.policyChanged=true;await page.reload();
+    await expect(page.locator("main .primary")).toHaveAttribute("href","/en/festivals/dance-express/2026/contact");
+    await expect(page.getByRole("note")).toContainText(publicCopy.en.policy);
+    await page.goto(base+"/registration");
+    await expect(page.getByRole("link",{name:publicCopy.en.externalAction})).toHaveCount(0);await expect(page.getByRole("note")).toContainText(publicCopy.en.policy);
     await page.goto(base+"/rules");await expect(page.locator(".festival-rule")).toHaveCount(0);await expect(page.getByRole("note")).toContainText(publicCopy.en.policy);
     await expect(page.locator("main").getByRole("link",{name:publicCopy.en.contactOrganizer})).toHaveAttribute("href","/en/festivals/dance-express/2026/contact");
     await page.goto(base+"/results");await expect(page.locator('a[href="https://example.invalid/results.pdf"]')).toBeVisible();await expect(page.locator("main")).toContainText(publicCopy.en.resultLanguage);
@@ -216,7 +234,7 @@ test("artwork, actual handoff and a retired link keep their edition context",asy
 test("archive-only discovery leads to reviewed documents with edition and language attribution",async({page})=>{
   const f=await start();try {
     f.state.archivedOnly=true;
-    await page.goto(f.origins.festival+"/en");
+    await page.goto(f.origins.festival+"/en/festivals/dance-express");
     await expect(page.getByRole("heading",{name:publicCopy.en.upcoming,exact:true})).toHaveCount(0);
     await page.getByRole("link",{name:"Dance Express 2025",exact:true}).click();
     await page.locator("main .primary").click();
@@ -224,6 +242,24 @@ test("archive-only discovery leads to reviewed documents with edition and langua
     await expect(page.locator(".festival-result-details")).toContainText("Dance Express 2025");
     await expect(page.locator(".festival-result-details dd[lang=et]")).toHaveText("Eesti");
     await expect(page.locator('a[href="https://example.invalid/results.pdf"]')).toBeVisible();
+  } finally {await f.close();}
+});
+test("Dance Express between editions retains published contact and localized navigation",async({page},info)=>{
+  const f=await start();try {
+    f.state.homepage="portal";
+    await page.setViewportSize({width:320,height:900});
+    await page.emulateMedia({colorScheme:"dark"});
+    await page.goto(f.origins.festival+"/en");
+    await expect(page.getByRole("heading",{level:1})).toHaveText("Dance Express");
+    await expect(page.locator('main a[href="mailto:public%40example.invalid"]')).toBeVisible();
+    await expect(page.locator(".edition-list, .festival-edition-opening")).toHaveCount(0);
+    await page.screenshot({path:info.outputPath("dance-express-between-editions.png"),fullPage:true});
+    await page.locator(".languages a[lang=ru]").click();
+    await expect(page).toHaveURL(f.origins.festival+"/ru");
+    f.state.homepage="empty";
+    await page.reload();
+    await expect(page.locator("main")).toContainText(publicCopy.ru.betweenEditions);
+    await expect(page.locator("address")).toHaveCount(0);
   } finally {await f.close();}
 });
 test("localized unpublished and failed reads have navigation and a real retry",async({page})=>{

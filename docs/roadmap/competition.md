@@ -13,8 +13,8 @@ checkpoint's delivery priority: finish the local M2/M3 path before promoting thi
 track, unless a concrete prerequisite or explicit user request requires it.
 The current queue additionally prioritizes public studio/festival delivery, whose
 anonymous content/archives do not require M3/M5. Preserve competition tasks and
-their own prerequisites; no old score reconstruction is required to migrate Wix
-result documents. Public CMS publication never substitutes for P7-PUBLISH.
+their own prerequisites. Publishing verified historical document links requires
+no score reconstruction. Public CMS publication never substitutes for P7-PUBLISH.
 Complete model/specification tasks before their own dependent screens. Do not
 require these models for M2 registration.
 
@@ -72,7 +72,9 @@ The user directed results to stay private on 2026-11-23.
 [the results contract](../api/results.md) own private review and finalization,
 including the atomic LIVE → FINALIZED transition for a reviewed revision.
 Public projection, publishing, post-finalization corrections and exports remain
-open. The Phase 6 venue rehearsal and M5 release gates still apply.
+open. The first live Dance Express run ends with private results review and still
+requires venue rehearsal and the applicable hosted release gates. Public results
+retain the separate M5 release gates in the [checkpoint](../../DEVELOPMENT_PLAN.md#milestone-gates).
 
 - [ ] P7-UI-RESULTS: S16 private completeness, grouped review, saved revision inspection and explicit finalization are implemented in ET/EN/RU. The rest of F10 still requires publication preview/confirmation, public grouping/ranking/empty states, correction version/time notices, localized exports, public access checks and human accessibility acceptance.
 

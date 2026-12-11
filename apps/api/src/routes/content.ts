@@ -11,6 +11,10 @@ export function contentRouter(db: PrismaClient) {
   const router = Router(); const c = new ContentController(db); const a = new ContentAssetsController(db);
   router.use((_req, res, next) => { res.set({ "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, nofollow" }); next(); });
   router.use(asyncHandler(async (req, _res, next) => { await a.authorize(req); next(); }));
+  router.get("/dance-express/workspace-edition", asyncHandler((req, res) => c.workspaceEdition(req, res)));
+  router.patch("/dance-express/workspace-edition", asyncHandler((req, res) => c.changeWorkspaceEdition(req, res)));
+  router.get("/dance-express/homepage-edition", asyncHandler((req, res) => c.homepageEdition(req, res)));
+  router.patch("/dance-express/homepage-edition", asyncHandler((req, res) => c.changeHomepageEdition(req, res)));
   router.get("/documents", asyncHandler((req, res) => c.index(req, res)));
   router.post("/documents", asyncHandler((req, res) => c.initialize(req, res)));
   router.post("/festivals", asyncHandler((req, res) => c.festival(req, res)));

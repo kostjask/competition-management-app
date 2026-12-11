@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { IdSchema } from "./common.schema.js";
 import { AuthoredContentSchema, resolveAuthoredContent } from "./content.schema.js";
 import { EntrySettingsSchema } from "./entry.schema.js";
 
@@ -7,6 +8,7 @@ export const CmsIdSchema = z.uuid().toLowerCase();
 export const CmsKindSchema = z.enum(["STUDIO_SITE", "FESTIVAL_PORTAL", "FESTIVAL_EDITION"]);
 const Name = z.string().trim().min(1).max(160);
 export const CmsSlugSchema = z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(80);
+export const DANCE_EXPRESS_SLUG = "dance-express";
 export const CmsHttpsSchema = z.url().max(2048).refine(value => {
   const url = new URL(value);
   return url.protocol === "https:" && !url.username && !url.password;
@@ -101,6 +103,41 @@ export const CmsDocumentSchema = z.strictObject({ id: CmsIdSchema, kind: CmsKind
   draft: CmsRevisionSchema, publishedRevisionId: CmsIdSchema.nullable(), assets: z.array(CmsAssetSchema), facts: CmsFactsSchema.nullable() });
 export type CmsDocument = z.infer<typeof CmsDocumentSchema>;
 export const CmsIndexSchema = z.strictObject({ documents: z.array(CmsDocumentSchema), festivals: z.array(z.strictObject({ id: CmsIdSchema, slug: CmsSlugSchema, name: Name })) });
+
+export const WorkspaceEditionSchema = z.strictObject({
+  revision: z.int().nonnegative(),
+  selectedEditionId: CmsIdSchema.nullable(),
+  editions: z.array(z.strictObject({ id: CmsIdSchema, slug: CmsSlugSchema, eventId: IdSchema, eventName: z.string().min(1) })),
+});
+export const SelectWorkspaceEditionSchema = z.strictObject({
+  expectedRevision: z.int().min(0).max(2147483646),
+  selection: z.strictObject({ editionId: CmsIdSchema, eventId: IdSchema }).nullable(),
+});
+export type WorkspaceEdition = z.infer<typeof WorkspaceEditionSchema>;
+export type SelectWorkspaceEdition = z.infer<typeof SelectWorkspaceEditionSchema>;
+
+export const WorkspaceLandingQuerySchema = z.strictObject({ role: z.enum(["studio", "judge", "moderator"]) });
+export const WorkspaceLandingSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("noEdition") }),
+  z.strictObject({ kind: z.literal("noAssignment") }),
+  z.strictObject({ kind: z.literal("studio"), eventId: IdSchema, eventName: z.string().min(1), canApply: z.boolean() }),
+  z.strictObject({ kind: z.literal("judge"), eventId: IdSchema }),
+  z.strictObject({ kind: z.literal("moderator"), eventId: IdSchema, sessionId: CmsIdSchema }),
+]);
+export type WorkspaceLanding = z.infer<typeof WorkspaceLandingSchema>;
+export type WorkspaceLandingRole = z.infer<typeof WorkspaceLandingQuerySchema>["role"];
+
+export const HomepageEditionSchema = z.strictObject({
+  revision: z.int().nonnegative(),
+  selectedEditionId: CmsIdSchema.nullable(),
+  editions: z.array(z.strictObject({ id: CmsIdSchema, slug: CmsSlugSchema, publishedRevisionId: CmsIdSchema })),
+});
+export const SelectHomepageEditionSchema = z.strictObject({
+  expectedRevision: z.int().min(0).max(2147483646),
+  selection: z.strictObject({ editionId: CmsIdSchema, publishedRevisionId: CmsIdSchema }).nullable(),
+});
+export type HomepageEdition = z.infer<typeof HomepageEditionSchema>;
+export type SelectHomepageEdition = z.infer<typeof SelectHomepageEditionSchema>;
 export const CmsIssueSchema = z.strictObject({ path: z.string(), reason: z.enum(["required", "asset", "review", "internalDisabled"]) });
 export type CmsIssue = z.infer<typeof CmsIssueSchema>;
 export function cmsReadiness(payload: CmsPayload): CmsIssue[] {
@@ -134,5 +171,8 @@ export const CmsPublicPortalSchema = z.strictObject({ content: CmsPublicSchema,
   editions: z.array(z.strictObject({ festivalSlug: CmsSlugSchema, editionSlug: CmsSlugSchema, title: Resolved.nullable(), revisionId: CmsIdSchema,
     startsOn: Day.nullable(), endsOn: Day.nullable(), period: z.enum(["upcoming", "past", "undated"]) })) });
 export type CmsPublicPortal = z.infer<typeof CmsPublicPortalSchema>;
+export const CmsFestivalHomeSchema = z.strictObject({ homepage: CmsPublicSchema.nullable() }).refine(({ homepage }) =>
+  !homepage || homepage.kind === "FESTIVAL_PORTAL" || (homepage.kind === "FESTIVAL_EDITION" && homepage.identity?.festivalSlug === DANCE_EXPRESS_SLUG));
+export type CmsFestivalHome = z.infer<typeof CmsFestivalHomeSchema>;
 export const CmsPreviewSchema = z.strictObject({ content: CmsPublicSchema, issues: z.array(CmsIssueSchema), policyDigest: CmsPolicyDigestSchema, facts: CmsFactsSchema.nullable() });
 export function cmsText(content: z.infer<typeof AuthoredContentSchema>, locale: CmsLocale) { return resolveAuthoredContent(content, locale); }

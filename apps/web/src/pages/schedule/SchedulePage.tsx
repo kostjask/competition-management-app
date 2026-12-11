@@ -4,6 +4,7 @@ import { ScheduleCommandSchema, type ScheduleCommand, type SchedulePreview, type
 import { commandSchedule, getSchedule, previewSchedule } from "../../api/schedule";
 import { ApiError, toUiError, type UiError } from "../../api/error";
 import { Alert, Button, ErrorSummary, Field, Input } from "../../components/ui/Foundation";
+import { useOrganizerEventName } from "../../components/layouts/organizerEventContext";
 import { useTranslation } from "../../i18n/useTranslation";
 import { useAuth } from "../../auth/useAuth";
 import { useUnsaved } from "../entries/useUnsaved";
@@ -18,6 +19,7 @@ function Workspace({ eventId }: { eventId: string }) {
   const encodedEvent = encodeURIComponent(eventId);
   const { t, locale } = useTranslation(); const [params, setParams] = useSearchParams();
   const [value, setValue] = useState<ScheduleWorkspace | null>(null); const [queues, setQueues] = useState<ScheduleQueues>([]);
+  useOrganizerEventName(value?.eventName);
   const [comparison, setComparison] = useState<ScheduleWorkspace | null>(null); const [preview, setPreview] = useState<SchedulePreview | null>(null);
   const [sourceChanged, setSourceChanged] = useState(false);
   const [error, setError] = useState<UiError | null>(null); const [busy, setBusy] = useState(false); const lock = useRef(false);

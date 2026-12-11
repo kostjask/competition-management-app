@@ -12,8 +12,7 @@ import { EventReviewSummary } from "../applications/EventReviewSummary";
 import "../events/event-setup.css";
 
 export default function AdminDashboard() {
-  const { t, locale } = useTranslation();
-  const { user } = useAuth();
+  const { t } = useTranslation();
   const [events, setEvents] = useState<Event[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<UiError | null>(null);
@@ -56,38 +55,41 @@ export default function AdminDashboard() {
         <EmptyState title={t("Events.noEventsYet")} description={t("Setup.noEvents")} />
       ) : (
         <ul className="event-collection">
-          {ordered.map(({ event, incomplete }) => {
-            const overview = `/events/${encodeURIComponent(event.id)}`;
-            const target = `/admin${overview}`;
-            const action = organizerStageAction[event.stage];
-            const live = event.stage === "LIVE";
-            const location = [event.venue, eventLocality(event, locale)].filter(Boolean).join(", ");
-            return (
-              <li className="event-row" key={event.id}>
-                <div className="event-row-main">
-                  <h2><Link to={overview}>{event.name}</Link></h2>
-                  <div className="event-row-facts">
-                    <p className="event-row-stage" data-live={live}>{t(stageKey[event.stage])}</p>
-                    <p>{eventDateRange(event, locale, user?.preferredDateFormat)}</p>
-                  </div>
-                  {location && <p>{location}</p>}
-                </div>
-                <div className="event-row-task">
-                  <Link className={`ui-button ${live ? "ui-button-primary" : "ui-button-tonal"}`} to={`${target}/${action.path}`} aria-label={`${t(action.label)}: ${event.name}`}>
-                    {t(action.label)}
-                  </Link>
-                  {(incomplete || event.stage === "PRE_REGISTRATION") && <p>{t(incomplete ? "Setup.registrationDetailsMissing" : "Setup.ready")}</p>}
-                  <div className="event-row-actions">
-                    {action.path !== "setup" && <Link to={`${target}/setup`} aria-label={`${t("Setup.title")}: ${event.name}`}>{t("Setup.title")}</Link>}
-                    {action.path !== "applications" && <Link to={`${target}/applications`} aria-label={`${t("Application.review")}: ${event.name}`}>{t("Application.review")}</Link>}
-                  </div>
-                </div>
-                <EventReviewSummary eventId={event.id} eventName={event.name} />
-              </li>
-            );
-          })}
+          {ordered.map(({ event }) => <li className="event-row" key={event.id}><OrganizerEventSummary event={event} /></li>)}
         </ul>
       )}
     </div>
   );
+}
+
+export function OrganizerEventSummary({ event, prominent = false }: { event: Event; prominent?: boolean }) {
+  const { t, locale } = useTranslation();
+  const { user } = useAuth();
+  const overview = `/events/${encodeURIComponent(event.id)}`;
+  const target = `/admin${overview}`;
+  const action = organizerStageAction[event.stage];
+  const live = event.stage === "LIVE";
+  const incomplete = eventSetupBlockers(event).length > 0;
+  const location = [event.venue, eventLocality(event, locale)].filter(Boolean).join(", ");
+  return <>
+    <div className="event-row-main">
+      <h2><Link to={overview}>{event.name}</Link></h2>
+      <div className="event-row-facts">
+        <p className="event-row-stage" data-live={live}>{t(stageKey[event.stage])}</p>
+        <p>{eventDateRange(event, locale, user?.preferredDateFormat)}</p>
+      </div>
+      {location && <p>{location}</p>}
+    </div>
+    <div className="event-row-task">
+      <Link className={`ui-button ${live || prominent ? "ui-button-primary" : "ui-button-tonal"}`} to={`${target}/${action.path}`} aria-label={`${t(action.label)}: ${event.name}`}>
+        {t(action.label)}
+      </Link>
+      {(incomplete || event.stage === "PRE_REGISTRATION") && <p>{t(incomplete ? "Setup.registrationDetailsMissing" : "Setup.ready")}</p>}
+      <div className="event-row-actions">
+        {action.path !== "setup" && <Link to={`${target}/setup`} aria-label={`${t("Setup.title")}: ${event.name}`}>{t("Setup.title")}</Link>}
+        {action.path !== "applications" && <Link to={`${target}/applications`} aria-label={`${t("Application.review")}: ${event.name}`}>{t("Application.review")}</Link>}
+      </div>
+    </div>
+    <EventReviewSummary eventId={event.id} eventName={event.name} />
+  </>;
 }

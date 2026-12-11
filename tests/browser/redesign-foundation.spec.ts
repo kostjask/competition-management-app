@@ -10,6 +10,38 @@ const admin: UserProfile = {
 };
 const signedOut = { code: "UNAUTHORIZED", reason: "authenticationRequired", params: {}, issues: [] };
 
+for (const [mode, width] of [["day", 1440], ["night", 390]] as const) {
+  test(`route headings stay visually quiet and keyboard controls show focus in ${mode}`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.addInitScript(preference => {
+      localStorage.setItem("workspace-appearance", preference);
+      localStorage.setItem("app-language", "en");
+    }, mode);
+    await page.route("**/api/v1/**", route => route.fulfill({ json: route.request().url().endsWith("/auth/profile") ? admin : [] }));
+    await page.goto("/app/admin/events");
+
+    const workspace = page.getByRole("heading", { name: getTranslation("Setup.dashboard", "en"), exact: true });
+    await expect(workspace).toBeFocused();
+    await expect(workspace).toHaveCSS("outline-style", "none", { timeout: 1000 });
+    await page.screenshot({ path: info.outputPath("workspace-arrival.png") });
+
+    await page.keyboard.press("Tab");
+    const create = page.getByRole("link", { name: getTranslation("Events.createTitle", "en"), exact: true });
+    await expect(create).toBeFocused();
+    await expect(create).toHaveCSS("outline-style", "solid");
+    await create.press("Enter");
+
+    const editor = page.getByRole("heading", { name: getTranslation("Events.createTitle", "en"), exact: true });
+    await expect(editor).toBeFocused();
+    await expect(editor).toHaveCSS("outline-style", "none");
+    const skip = page.getByRole("link", { name: getTranslation("Shell.skip", "en") });
+    await skip.press("Enter");
+    const main = page.getByRole("main");
+    await expect(main).toBeFocused();
+    await expect(main).toHaveCSS("outline-style", "solid");
+  });
+}
+
 for (const [locale, width, mode] of [["et", 320, "day"], ["ru", 390, "night"], ["en", 1440, "day"]] as const) {
   test(`header preferences fit and dismiss with keyboard in ${locale} at ${width}px ${mode}`, async ({ page }, info) => {
     await page.setViewportSize({ width, height: 780 });
@@ -18,7 +50,7 @@ for (const [locale, width, mode] of [["et", 320, "day"], ["ru", 390, "night"], [
     let showPage = () => {};
     const pageModule = new Promise<void>(resolve => { showPage = resolve; });
     await page.route("**/src/pages/admin/AdminDashboard.tsx*", async route => { await pageModule; await route.continue(); }, { times: 1 });
-    await page.goto(`/app/admin?lang=${locale}`, { waitUntil: "commit" });
+    await page.goto(`/app/admin/events?lang=${locale}`, { waitUntil: "commit" });
     const language = page.locator("#workspace-language");
     const languageTrigger = language.locator("summary");
     const appearance = page.locator("#workspace-appearance");
@@ -62,12 +94,14 @@ for (const [locale, width, mode] of [["et", 320, "day"], ["ru", 390, "night"], [
 test("organizer navigation advertises staff work only for actual assignments", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("app-language", "en"));
   let profile = admin;
-  await page.route("**/api/v1/**", route => route.fulfill({
-    json: route.request().url().endsWith("/auth/profile") ? profile : [],
-  }));
+  await page.route("**/api/v1/**", route => {
+    const path = new URL(route.request().url()).pathname;
+    return route.fulfill({ json: path.endsWith("/auth/profile") ? profile : path.endsWith("/dance-express/workspace") ? { kind: "noAssignment" }
+      : path.endsWith("/workspace-edition") ? { revision: 0, selectedEditionId: null, editions: [] } : [] });
+  });
   await page.goto("/app/admin");
   const nav = page.getByRole("navigation", { name: "Main navigation" });
-  await expect(nav.getByRole("link", { name: "Events", exact: true })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "Events", exact: true })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Home", exact: true })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Moderator", exact: true })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Judge", exact: true })).toHaveCount(0);
@@ -80,6 +114,8 @@ test("organizer navigation advertises staff work only for actual assignments", a
   }] };
   await page.reload();
   await nav.getByRole("link", { name: "Moderator", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "You have no assignment for this edition" })).toBeVisible();
+  await page.getByRole("link", { name: "My assignments", exact: true }).click();
   await expect(page.getByRole("link", { name: "Assigned event", exact: true })).toBeVisible();
 });
 

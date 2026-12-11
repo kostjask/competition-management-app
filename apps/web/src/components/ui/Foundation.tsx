@@ -22,11 +22,13 @@ export function Field({ id, label, hint, error, required = false, children }: {
     {error && <p className="ui-field-error" id={`${id}-error`}>{error}</p>}
   </div>;
 }
-export function ErrorSummary({ error, title, fields, message }: { error: UiError | null; title: string; fields?: Record<string, string>; message?: string }) {
+export function ErrorSummary({ error, title, fields, message, focusOnError = true }: {
+  error: UiError | null; title: string; fields?: Record<string, string>; message?: string; focusOnError?: boolean;
+}) {
   const root = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (error) root.current?.focus(); }, [error]);
+  useEffect(() => { if (error && focusOnError) root.current?.focus(); }, [error, focusOnError]);
   if (!error) return null;
-  return <div ref={root} tabIndex={-1} className="ui-alert ui-tone-danger ui-error-summary">
+  return <div ref={root} tabIndex={focusOnError ? -1 : undefined} className="ui-alert ui-tone-danger ui-error-summary">
     <h2>{title}</h2><ErrorFeedback error={error} fields={fields} message={message} />
   </div>;
 }

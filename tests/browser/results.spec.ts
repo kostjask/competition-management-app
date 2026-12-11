@@ -100,6 +100,9 @@ for (const locale of ["et", "en", "ru"] as const) for (const width of [320, 390,
     if (width < 1056) await manage.click();
     const navigation = page.getByRole("navigation", { name: tr("Events.manageEvent") });
     await expect(navigation.getByRole("link", { name: tr("Events.sectionSetup") })).toHaveAttribute("href", "/app/admin/events/e/setup");
+    await expect(navigation.getByRole("link", { name: tr("Events.sectionResults"), exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(page.locator(".organizer-event-name")).toBeVisible();
+    await expect(page.locator(".organizer-event-name")).toHaveText(state.workspace.eventName);
     if (width < 1056) await manage.press("Escape");
     const table = page.getByRole("table", { name: "Open / Adults / Solo" });
     await expect(table.getByRole("rowheader", { name: /Paper & Light/ })).toBeVisible();

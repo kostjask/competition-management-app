@@ -118,6 +118,6 @@ export default function EventInfo() {
     </div>
   );
   return isAdmin && data && data.id === id && !error && !loading
-    ? <OrganizerEvent key={id} eventId={data.id}>{content}</OrganizerEvent>
+    ? <OrganizerEvent key={id} eventId={data.id} name={data.name}>{content}</OrganizerEvent>
     : content;
 }

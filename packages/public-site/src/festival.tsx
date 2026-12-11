@@ -1,10 +1,32 @@
 import type { CmsLocale, CmsPublic, CmsPublicPortal } from "@dance/schemas";
-import { languageNames, publicCopy } from "./copy";
+import { festivalName, languageNames, publicCopy } from "./copy";
 import { Contact, Fallback, Image, Profiles, Text, field, formatDate, hasPublicContact, publicImage } from "./public-content";
 import { editionSections, publicPath, type PublicRoute } from "./routes";
 
 type EditionSummary = CmsPublicPortal["editions"][number];
 const periods = ["upcoming", "past", "undated"] as const;
+
+export function FestivalHome({ content, route }: { content: CmsPublic | null; route: PublicRoute }) {
+  const { locale } = route;
+  const copy = publicCopy[locale];
+  if (content?.kind === "FESTIVAL_EDITION" && content.identity) {
+    return <FestivalEdition content={content} route={{ ...route, ...content.identity }} homepage />;
+  }
+  const intro = content ? field(content, "introduction") : undefined;
+  return <>
+    <header className="festival-heading festival-index-heading">
+      <div className="festival-heading-copy">
+        <h1>{festivalName}</h1>
+        {intro ? <Text value={intro} locale={locale} /> : <p>{copy.betweenEditions}</p>}
+      </div>
+      {content && <Image content={content} path="brand.artwork" eager className="festival-index-artwork" />}
+    </header>
+    {content && hasPublicContact(content) && <section id="contact" className="festival-contact" aria-labelledby="festival-home-contact">
+      <h2 id="festival-home-contact">{copy.contact}</h2>
+      <OrganizerContact content={content} locale={locale} />
+    </section>}
+  </>;
+}
 
 function CalendarDates({ start, end, locale }: { start: string | null; end: string | null; locale: CmsLocale }) {
   const first = start ?? end;
@@ -101,10 +123,11 @@ function EditionFacts({ content, locale }: { content: CmsPublic; locale: CmsLoca
   </dl>;
 }
 
-function EditionNav({ route }: { route: PublicRoute }) {
+function EditionNav({ route, homepage = false }: { route: PublicRoute; homepage?: boolean }) {
   const copy = publicCopy[route.locale];
   return <nav className="section-nav festival-edition-nav" aria-label={copy.navigation}>
-    {(["home", ...editionSections] as const).map(section => <a key={section} href={publicPath(route, route.locale, section)}
+    {(["home", ...editionSections] as const).map(section => <a key={section} href={homepage && section === "home"
+      ? publicPath({ surface: "festival", locale: route.locale, section }) : publicPath(route, route.locale, section)}
       aria-current={route.section === section ? "page" : undefined}>{section === "home" ? copy.overview : copy[section]}</a>)}
   </nav>;
 }
@@ -130,7 +153,7 @@ function PolicyNotice({ content, locale }: { content: CmsPublic; locale: CmsLoca
   return content.policyChanged && <p className="notice festival-policy" role="note">{hasPublicContact(content) ? copy.policy : copy.policyWithoutContact}</p>;
 }
 
-function EditionOpening({ content, route }: { content: CmsPublic; route: PublicRoute }) {
+function EditionOpening({ content, route, homepage }: { content: CmsPublic; route: PublicRoute; homepage: boolean }) {
   const { locale } = route;
   const copy = publicCopy[locale];
   const title = field(content, "title");
@@ -155,7 +178,7 @@ function EditionOpening({ content, route }: { content: CmsPublic; route: PublicR
         {!canRegister && canContact && action !== "contact" && <a className="festival-text-link" href={publicPath(route, locale, "contact")}>{copy.contactOrganizer}</a>}
       </div>}
     </div>
-    <EditionNav route={route} />
+    <EditionNav route={route} homepage={homepage} />
     <Image content={content} path="brand.artwork" eager className="opening-artwork" />
   </header>;
 }
@@ -222,13 +245,13 @@ function FestivalDetails({ content, route }: { content: CmsPublic; route: Public
   }
 }
 
-export function FestivalEdition({ content, route }: { content: CmsPublic; route: PublicRoute }) {
+export function FestivalEdition({ content, route, homepage = false }: { content: CmsPublic; route: PublicRoute; homepage?: boolean }) {
   const { locale } = route;
   const copy = publicCopy[locale];
   const title = field(content, "title");
   const overview = route.section === "home";
   return <>
-    {overview ? <EditionOpening content={content} route={route} /> : <header className="festival-heading festival-detail-heading">
+    {overview ? <EditionOpening content={content} route={route} homepage={homepage} /> : <header className="festival-heading festival-detail-heading">
       <div className="festival-heading-copy">
         <h1>{route.section === "results" ? copy.resultsArchive : copy[route.section]}</h1>
         <p className="festival-fact-detail" lang={title?.lang}>{title?.text}</p>

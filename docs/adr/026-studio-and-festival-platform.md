@@ -12,8 +12,8 @@ model, controlled CMS and published JSON/raster boundary. [Current contracts](..
 record explicit singleton initialization, existing `/content` workspace paths,
 server-generated identities and selective text/color copy (images are excluded
 and re-uploaded into the new document). The design text below remains the decision
-record; public HTML/SEO, `/app` identity-link transition, hosts and Wix migration
-are consumer/release work, not implied implementation. [Validation](../CONTENT_EDITOR_VALIDATION.md).
+record. Public HTML, SEO, the `/app` identity links and hosting have separate
+implementation and release checks. [Validation](../CONTENT_EDITOR_VALIDATION.md).
 
 Implementation note (2026-11-17): the [public HTML consumers](../api/public-pages.md)
 now have a separate React/Node render build and opt-in loopback server entry,
@@ -23,8 +23,7 @@ existing private SPA/auth/mail routes. This is a local delivery boundary, not a
 second database/service domain or production topology decision. The coordinated
 `/app` transition below is a prerequisite for **cohosting** festival HTML and the
 private workspace; it is not required to exercise the isolated local consumers.
-P9-WIX-TRANSITION owns that integration before cutover, with all original
-identity/legacy-link/session tests. No ingress, hostname, cookie, DNS or deployment
+Cohosting requires the identity, legacy link and session tests. No ingress, hostname, cookie, DNS or deployment
 change follows from starting the local entry. [Evidence](../PUBLIC_SITES_VALIDATION.md).
 
 ## Context
@@ -34,13 +33,12 @@ Implementation continuation (2026-11-17): the coordinated local
 router/assets/client/returns/onboarding/mail together. An explicit loopback
 festival cohost serves the built SPA and protected API while public-only entries
 remain available. Target hosts, production ingress, content/rights/attribution,
-TLS/ownership and Wix cutover are still release work. The design below continues
+TLS and ownership are still release work. The design below continues
 to govern those gates; local integration does not approve deployment.
 
 The existing monorepo primarily implements festival application and entry
 workflows. Neposedõ also needs a new public dance studio website; its present
-studio presence is Instagram/Facebook. The festival Wix site needs replacement
-and annual edition branding without recurring developer rebuilds. The developer
+studio presence is Instagram/Facebook. Dance Express needs annual edition branding without recurring developer rebuilds. The developer
 and director administer content/operations. Student administration and CRM are
 explicitly outside current scope; additional organizers remain a future option.
 
@@ -71,6 +69,51 @@ consistent operational workspace. Public-site releases are independent of M3/M5
 when their own dependencies pass. Keep historical result documents/links without
 inventing scoring records. Real registration and calculated result links require
 their respective released workflows.
+
+### Dance Express homepage and workspace defaults
+
+Accepted 2026-12-11. The public homepage presents Dance Express and the signed-in
+workspace defaults to Dance Express tasks. The director explicitly selects the
+public homepage edition and the workspace default edition independently. The
+public selection can use a published Dance Express edition with or without a
+linked operational event. The workspace default uses a Dance Express edition with
+a valid linked operational event and may be set while its public content is private.
+Each default identifies an edition. Dates, publication alone and operational
+lifecycle transitions do not select an edition or move either default.
+
+Resolve the public homepage through the existing published-content boundary. A
+missing or no-longer-published selection shows the general Dance Express homepage
+with published information. Registration uses the selected edition's approved
+handoff and policy. Stable edition links retain their public visibility rules.
+Keep verified historical documents and links. A Past editions index is deferred.
+
+Resolve signed-in landing tasks using the selected edition's event, role and exact
+studio or staff relationship. Provide an appropriate empty state or permitted
+next step when the default or a user's task is unavailable. Authorized explicit
+links retain their event, studio and session identity through sign-in and default
+changes. The director can open a different edition in private management without
+changing either default. Recording or reading a default grants no permissions and
+never edits the event stage, registration policy, scores or publication state.
+
+Keep the existing Festival, FestivalEdition and Event identities. The
+implementation slice owns persistence, authorization/audit and conflict handling
+for changing defaults, and must verify preview, withdrawal and route behavior.
+The workspace selection lives on the Dance Express festival identified by the
+stable `dance-express` slug, with a same-festival edition reference and its own
+revision. Choose a linked edition in director management or clear the selection.
+Changing a selected edition's linked event requires moving or clearing the
+selection first. The public homepage has its own selection state.
+Store the homepage selection on the same festival with a separate same-festival
+reference and selection revision. The editor confirms against the edition's
+current published revision. Withdrawal uses the general homepage while retaining
+the saved selection for the director to change or clear. The general homepage
+uses the portal's published introduction, artwork and contact details when
+available. Publishing a different edition leaves the selection in place.
+The administrator landing and [selection API](../api/content.md#dance-express-workspace-edition)
+are implemented locally, along with [studio and staff default destinations](../api/workspace-routing.md#browser-and-link-contract).
+The public homepage uses its existing entry point. Director publishing uses the existing CMS
+authorization. Any additional studio editor needs separately scoped authority. The festival Moderator role
+confers no publishing access.
 
 ## Alternatives and consequences
 
@@ -278,9 +321,9 @@ attaching. Use exclusive random keys/containment checks. Never make private
 uploads public by altering URLs/middleware. No arbitrary remote URL fetch/import.
 
 Initial documents are reviewed external HTTPS links, including historical PDFs.
-P9-WIX-TRANSITION owns necessary Wix file imports: rights/edition review, size/
-type/structural validation and safe attachment delivery must pass before enabling
-first-party PDF support. Until then retain the source host and do not cancel Wix.
+The 2026-12-11 scope update excludes Wix migration. Any future first-party
+document import requires rights and edition review, file size, type and
+structure checks and safe attachment delivery before publication.
 The CMS document-link use case needs no premature PDF parser/provider dependency.
 Video is a reviewed external link, not an upload pipeline or live social embed.
 
@@ -368,7 +411,7 @@ not cached drafts. This chooses rendering/bundle boundaries, not a new framework
 | Surface | Target paths |
 | --- | --- |
 | Studio | /et, /en, /ru; shared ASCII suffixes /about, /teachers, /classes, /timetable, /join, /contact |
-| Festival | /:locale; /:locale/festivals/:festivalSlug and /:locale/festivals/:festivalSlug/:editionSlug with /rules, /judges, /registration, /results |
+| Festival | /:locale for the Dance Express homepage; retain existing festival and edition paths, including /:locale/festivals/:festivalSlug/:editionSlug with /rules, /judges, /registration, /results |
 | CMS | /app/content/studio, /app/content/festivals, /app/content/editions/:editionId; private preview in the document view |
 | Existing workspace | Current paths under /app, e.g. /app/events/:id/register, /app/admin/events/:id/setup, /app/auth/login, /app/verify-email |
 

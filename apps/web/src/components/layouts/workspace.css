@@ -10,6 +10,7 @@
 
 .workspace-shell > main { min-width: 0; }
 .workspace-shell > main:focus-visible { outline-offset: -3px; }
+.workspace-shell h1[data-route-focus]:focus { outline: none; }
 .workspace-skip:focus { position: absolute; z-index: 50; color: var(--color-ink); background: var(--color-surface); }
 
 .workspace-header {

@@ -6,6 +6,7 @@ import { EventsController } from "../controllers";
 export const eventsRouter = (prisma: PrismaClient) => {
   const router = Router();
   const eventsController = new EventsController(prisma);
+  router.get("/dance-express/workspace", asyncHandler((req, res) => eventsController.workspaceLanding(req, res)));
 
   // GET all events (authenticated)
   router.get(

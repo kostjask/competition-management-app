@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { chooseWorkspaceLanguage } from "./workspace-language";
-import { EventSchema, type Event, type UserProfile } from "../../packages/schemas/src/index";
+import { EventSchema, SelectWorkspaceEditionSchema, type Event, type UserProfile, type WorkspaceEdition } from "../../packages/schemas/src/index";
 import { getTranslation, type TranslationKey, type TranslationArgs } from "../../apps/web/src/i18n/translations";
 import type { Locale } from "../../apps/web/src/i18n/locale";
 
@@ -9,6 +9,8 @@ const label = (key: PlainKey, locale: Locale = "en") => getTranslation(key, loca
 const user = (admin = true): UserProfile => ({ id: "organizer", name: "Synthetic organizer", email: "organizer@example.invalid", preferredLocale: null, createdAt: "2026-01-01T00:00:00.000Z", isAdmin: admin, roles: [], permissions: [] });
 const event = (): Event => ({ id: "e", name: "Synthetic competition", startsAt: "2027-06-01T08:00:00.000Z", endsAt: "2027-06-01T10:00:00.000Z", timeZone: "Europe/Tallinn", registrationDeadline: null, createdAt: "2026-01-01T00:00:00.000Z", stage: "PRE_REGISTRATION", venue: "Hall", country: "EE", city: "Tallinn", description: { sourceLocale: "et", sourceText: "Algtekst <script>literal</script>", translations: { en: "Instructions" } }, unclassifiedDescription: null, organizerEmail: "organizer@example.invalid", organizerPhone: null, revision: 1, maxStudios: null, maxPerformances: null, imageUrl: null });
 const error = (reason = "concurrentChange") => ({ code: "CONFLICT", reason, params: {}, issues: [] });
+const firstEditionId = "00000000-0000-4000-8000-000000000001";
+const nextEditionId = "00000000-0000-4000-8000-000000000002";
 async function install(page: Page, locale: Locale = "en", width = 390) {
   await page.setViewportSize({ width, height: 950 }); await page.addInitScript(value => localStorage.setItem("app-language", value), locale);
   const state = { current: event(), additionalEvents: [] as Event[], dateFormat: null as UserProfile["preferredDateFormat"], admin: true, valid: true, readFail: false, writeFailure: 0, loseResponse: false, writes: [] as Record<string, unknown>[], creates: [] as Record<string, unknown>[], empty: false };
@@ -17,6 +19,9 @@ async function install(page: Page, locale: Locale = "en", width = 390) {
     if (path.endsWith("/auth/login")) { state.valid = true; return route.fulfill({ json: { session: "cookie", expiresAt: "2027-06-01T00:00:00.000Z", user: { id: "organizer", email: "organizer@example.invalid", name: "Synthetic organizer" } } }); }
     if (!state.valid) return route.fulfill({ status: 401, json: error("authenticationRequired") });
     if (path.endsWith("/auth/profile")) return route.fulfill({ json: { ...user(state.admin), preferredDateFormat: state.dateFormat } });
+    if (path === "/api/v1/content/dance-express/workspace-edition") return route.fulfill({ json: state.empty ?
+      { revision: 0, selectedEditionId: null, editions: [] } :
+      { revision: 1, selectedEditionId: firstEditionId, editions: [{ id: firstEditionId, slug: "2027", eventId: state.current.id, eventName: state.current.name }] } });
     if (route.request().method() === "POST" && path.endsWith("/events")) {
       const body: Record<string, unknown> = route.request().postDataJSON(); state.creates.push(body);
       const { operationId: _operationId, ...fields } = body;
@@ -35,6 +40,8 @@ async function install(page: Page, locale: Locale = "en", width = 390) {
     if (state.readFail) return route.abort();
     if (path === "/api/v1/events") return route.fulfill({ json: state.empty ? [] : [state.current, ...state.additionalEvents] });
     if (path === "/api/v1/events/e") return route.fulfill({ json: state.current });
+    const additional = state.additionalEvents.find(item => path === `/api/v1/events/${item.id}`);
+    if (additional) return route.fulfill({ json: additional });
     if (path.endsWith("/studio-registrations") && route.request().method() === "GET") return route.fulfill({ json: [] });
     return route.fulfill({ status: 404, json: error("recordNotFound") });
   });
@@ -43,6 +50,79 @@ async function install(page: Page, locale: Locale = "en", width = 390) {
 async function save(page: Page, locale: Locale = "en") {
   await page.getByRole("button", { name: label("Events.saveChanges", locale), exact: true }).click();
 }
+
+for (const [locale, width, mode] of [["et", 320, "day"], ["ru", 390, "night"], ["en", 1440, "day"]] as const) {
+  test(`Dance Express opens the selected edition and safely switches it in ${locale} ${mode}`, async ({ page }, info) => {
+    const state = await install(page, locale, width);
+    await page.addInitScript(value => localStorage.setItem("workspace-appearance", value), mode);
+    const next = { ...event(), id: "live", name: "Dance Express 2028", stage: "LIVE" } as const;
+    state.additionalEvents = [next];
+    const editions = [
+      { id: firstEditionId, slug: "2027", eventId: state.current.id, eventName: state.current.name },
+      { id: nextEditionId, slug: "2028", eventId: next.id, eventName: next.name },
+    ];
+    let workspace: WorkspaceEdition = { revision: 1, selectedEditionId: firstEditionId, editions };
+    await page.route("**/api/v1/content/dance-express/workspace-edition", route => {
+      if (route.request().method() === "PATCH") {
+        const command = SelectWorkspaceEditionSchema.parse(route.request().postDataJSON());
+        expect(command.expectedRevision).toBe(workspace.revision);
+        if (command.selection) expect(command.selection.eventId).toBe(next.id);
+        workspace = { ...workspace, selectedEditionId: command.selection?.editionId ?? null, revision: workspace.revision + 1 };
+      }
+      return route.fulfill({ json: workspace });
+    });
+    await page.goto("/app/admin");
+    await expect(page.getByRole("heading", { name: state.current.name })).toBeVisible();
+    await expect(page.getByRole("heading", { name: next.name })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: label("Setup.title", locale) + ": " + state.current.name })).toHaveAttribute("href", "/app/admin/events/e/setup");
+    await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(0);
+    const toggle = page.getByRole("button", { name: label("DanceExpress.changeEdition", locale) });
+    await toggle.focus();
+    await toggle.press("Enter");
+    await page.keyboard.press("Tab");
+    const choice = page.getByLabel(label("DanceExpress.workspaceEdition", locale));
+    await expect(choice).toBeFocused();
+    await choice.selectOption(nextEditionId);
+    const saveEdition = page.getByRole("button", { name: label("DanceExpress.saveEdition", locale) });
+    await saveEdition.click();
+    await expect(page.getByText(label("DanceExpress.editionSaved", locale))).toBeVisible();
+    await expect(page.getByRole("link", { name: label("Events.sectionLive", locale) + ": " + next.name })).toHaveAttribute("href", "/app/admin/events/live/live");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: info.outputPath("dance-express-dashboard.png"), fullPage: true });
+    await page.goto("/app/admin/events/e/setup");
+    await expect(page.locator("#event-name")).toHaveValue(state.current.name);
+    await page.goto("/app/admin");
+    await expect(page.getByRole("heading", { name: next.name })).toBeVisible();
+    await page.getByRole("button", { name: label("DanceExpress.changeEdition", locale) }).click();
+    await choice.selectOption("");
+    await saveEdition.click();
+    await expect(page.getByRole("heading", { name: label("DanceExpress.noEdition", locale) })).toBeVisible();
+  });
+}
+
+test("Dance Express reconciles an unconfirmed edition save before enabling another change", async ({ page }) => {
+  const state = await install(page);
+  const edition = { id: firstEditionId, slug: "2027", eventId: state.current.id, eventName: state.current.name };
+  let workspace: WorkspaceEdition = { revision: 0, selectedEditionId: null, editions: [edition] };
+  await page.route("**/api/v1/content/dance-express/workspace-edition", route => {
+    if (route.request().method() === "PATCH") {
+      workspace = { ...workspace, revision: 1, selectedEditionId: edition.id };
+      return route.abort();
+    }
+    return route.fulfill({ json: workspace });
+  });
+  await page.goto("/app/admin");
+  const choice = page.getByLabel(label("DanceExpress.workspaceEdition"));
+  await choice.selectOption(edition.id);
+  await page.getByRole("button", { name: label("DanceExpress.saveEdition") }).click();
+  await expect(page.getByRole("heading", { name: label("DanceExpress.saveError") })).toBeVisible();
+  await expect(choice).toBeDisabled();
+  await expect(page.getByText(label("DanceExpress.editionSaved"))).toHaveCount(0);
+  await page.getByRole("button", { name: label("DanceExpress.refresh") }).click();
+  await expect(page.getByRole("heading", { name: state.current.name })).toBeVisible();
+  await expect(choice).toHaveValue(edition.id);
+});
+
 for (const locale of ["et", "en", "ru"] as const) for (const width of [320, 390, 768, 1440]) {
   test(`${locale} S05 setup, language preview and lifecycle at ${width}px`, async ({ page }, info) => {
     const state = await install(page, locale, width);
@@ -142,7 +222,7 @@ test("S05 language and session recovery retain mounted form and disable writes u
 test("S05 direct URL denial, empty dashboard and read retry stay actionable", async ({ page }) => {
   const state = await install(page); state.admin = false;
   await page.goto("/app/admin/events/e/setup"); await expect(page.getByRole("heading", { name: label("Access.denied"), exact: true })).toBeVisible(); expect(state.writes).toHaveLength(0);
-  state.admin = true; state.empty = true; await page.goto("/app/admin"); await expect(page.getByText(label("Setup.noEvents"), { exact: true })).toBeVisible();
+  state.admin = true; state.empty = true; await page.goto("/app/admin"); await expect(page.getByRole("heading", { name: label("DanceExpress.noEdition") })).toBeVisible();
   state.empty = false; state.readFail = true; await page.goto("/app/admin/events/e/setup"); await expect(page.locator(".ui-error-summary")).toBeVisible();
   state.readFail = false; await page.getByRole("button", { name: label("Shell.retry"), exact: true }).click(); await expect(page.locator("#event-name")).toHaveValue(state.current.name);
 });
@@ -257,14 +337,99 @@ test("organizer overview offers the task for the current event stage", async ({ 
   await expect(actions.getByRole("link", { name: label("Events.sectionLive"), exact: true })).toHaveAttribute("href", "/app/admin/events/e/live");
 });
 
+for (const locale of ["et", "en", "ru"] as const) {
+  test(`${locale} phone event menu preserves page position and closes on Escape or an outside click`, async ({ page }, info) => {
+    const state = await install(page, locale, 320);
+    state.current.name = "Synthetic spring dance competition";
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.addInitScript(() => localStorage.setItem("workspace-appearance", "night"));
+    await page.goto("/app/events/e");
+    const heading = page.getByRole("heading", { name: state.current.name, exact: true });
+    await expect(heading).toBeVisible();
+    const top = await heading.evaluate(node => node.getBoundingClientRect().top);
+    const toggle = page.getByRole("button", { name: new RegExp(label("Events.manageEvent", locale)) });
+    const navigation = page.getByRole("navigation", { name: label("Events.manageEvent", locale) });
+    await toggle.press("Enter");
+    await expect(navigation).toBeVisible();
+    expect(await heading.evaluate(node => node.getBoundingClientRect().top)).toBe(top);
+    const overview = navigation.getByRole("link", { name: label("Events.sectionOverview", locale), exact: true });
+    await expect(overview).toHaveAttribute("aria-current", "page");
+    const eventLinks = navigation.getByRole("list", { name: label("Events.navigationEvent", locale), exact: true }).getByRole("link");
+    expect(await eventLinks.evaluateAll(links => links.every(link => {
+      const range = document.createRange();
+      range.selectNodeContents(link);
+      return range.getClientRects().length === 1;
+    }))).toBe(true);
+    const live = navigation.getByRole("link", { name: label("Events.sectionLive", locale), exact: true });
+    expect(await live.evaluate(node => {
+      const panel = node.closest(".organizer-event-panel")?.getBoundingClientRect();
+      const { bottom, height } = node.getBoundingClientRect();
+      return !!panel && bottom <= Math.min(panel.bottom, innerHeight) && height >= 44;
+    })).toBe(true);
+    await overview.focus();
+    await page.keyboard.press("Escape");
+    await expect(toggle).toBeFocused();
+    await expect(navigation).toBeHidden();
+
+    await toggle.click();
+    await page.screenshot({ path: info.outputPath("phone-event-menu.png") });
+    const globalMenu = page.getByRole("button", { name: label("Shell.menu", locale), exact: true });
+    await globalMenu.click();
+    await expect(navigation).toBeHidden();
+    await expect(globalMenu).toBeFocused();
+  });
+}
+
+test("switching events clears the old name and keeps an open menu focused while the next event loads", async ({ page }) => {
+  const state = await install(page, "en", 390);
+  const next = { ...event(), id: "next", name: "Synthetic spring competition" };
+  state.additionalEvents = [next];
+  let release: () => void = () => {};
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  let eventReads = 0;
+  await page.route("**/api/v1/events/next", async route => {
+    eventReads++;
+    await pending;
+    await route.fulfill({ json: next });
+  });
+  await page.goto("/app/admin/events/e/setup");
+  const toggle = page.getByRole("button", { name: /Manage event/ });
+  const navigation = page.getByRole("navigation", { name: label("Events.manageEvent") });
+  const name = page.locator(".organizer-event-name");
+  try {
+    await toggle.click();
+    await expect(name).toHaveText(state.current.name);
+    await page.getByRole("link", { name: label("DanceExpress.title"), exact: true }).click();
+    await page.getByRole("link", { name: label("DanceExpress.eventRecords"), exact: true }).click();
+    await page.getByRole("link", { name: `${label("Setup.title")}: ${next.name}`, exact: true }).click();
+    await expect(page).toHaveURL("/app/admin/events/next/setup");
+    await toggle.press("Enter");
+    await expect(name).toHaveCount(0);
+    const setup = navigation.getByRole("link", { name: label("Events.sectionSetup"), exact: true });
+    await setup.focus();
+    release();
+    await expect(name).toHaveText(next.name);
+    await expect(setup).toBeFocused();
+    await expect(setup).toHaveAttribute("aria-current", "page");
+    const readsWithPageLoaded = eventReads;
+    await setup.press("Escape");
+    await expect(toggle).toBeFocused();
+    await toggle.press("Enter");
+    await expect(name).toBeVisible();
+    expect(eventReads).toBe(readsWithPageLoaded);
+  } finally {
+    release();
+  }
+});
+
 for (const locale of ["et", "en", "ru"] as const) for (const [mode, width] of [["night", 320], ["day", 1440]] as const) {
-  test(`${locale} organizer workspace puts the live event and its action first in ${mode} at ${width}px`, async ({ page }, info) => {
+  test(`${locale} organizer event records put the live event and its action first in ${mode} at ${width}px`, async ({ page }, info) => {
     const state = await install(page, locale, width);
     state.current.venue = null;
     state.additionalEvents = [{ ...event(), id: "live", name: "Synthetic festival on stage", stage: "LIVE" }];
     state.dateFormat = "DAY_MONTH_YEAR";
     await page.addInitScript(value => localStorage.setItem("workspace-appearance", value), mode);
-    await page.goto("/app/admin");
+    await page.goto("/app/admin/events");
     const events = page.getByRole("main").getByRole("listitem");
     const current = events.first();
     await expect(current.getByRole("heading", { name: "Synthetic festival on stage" })).toBeVisible({ timeout: 2000 });
@@ -296,7 +461,7 @@ for (const [locale, width] of [["en", 320], ["ru", 390], ["et", 768], ["en", 144
   test(`${locale} S01/S02/S05 organizer screens and discovery states at ${width}px`, async ({ page }, info) => {
     const state = await install(page, locale, width);
     for (const [path, file, title] of [
-      ["/admin", "dashboard", label("Setup.dashboard", locale)],
+      ["/admin", "dashboard", label("DanceExpress.title", locale)],
       ["/events", "event-list", label("Events.listTitle", locale)],
       ["/events/e", "event-detail", state.current.name],
       ["/events/new", "event-create", label("Events.createTitle", locale)],
@@ -316,6 +481,11 @@ for (const [locale, width] of [["en", 320], ["ru", 390], ["et", 768], ["en", 144
           await toggle.click();
         }
         await expect(eventNavigation.getByRole("link")).toHaveCount(9);
+        await expect(eventNavigation.getByRole("list", { name: label("Events.navigationEvent", locale), exact: true }).getByRole("link")).toHaveCount(3);
+        await expect(eventNavigation.getByRole("list", { name: label("Events.navigationRegistration", locale), exact: true }).getByRole("link")).toHaveCount(2);
+        await expect(eventNavigation.getByRole("list", { name: label("Events.navigationCompetition", locale), exact: true }).getByRole("link")).toHaveCount(4);
+        await expect(page.locator(".organizer-event-name")).toHaveText(state.current.name);
+        await expect(page.getByRole("link", { name: label("DanceExpress.title", locale), exact: true })).toHaveAttribute("href", "/app/admin");
         await expect(eventNavigation.getByRole("link", { name: label("Events.sectionOverview", locale) })).toHaveAttribute("aria-current", "page");
         await expect(eventNavigation.getByRole("link", { name: label("Events.sectionLive", locale) })).toHaveAttribute("href", "/app/admin/events/e/live");
         await expect(page.getByRole("link", { name: label("Setup.title", locale), exact: true })).toHaveAttribute("href", "/app/admin/events/e/setup");
@@ -331,7 +501,7 @@ for (const [locale, width] of [["en", 320], ["ru", 390], ["et", 768], ["en", 144
       await page.screenshot({ path: info.outputPath(file + ".png"), fullPage: true });
     }
     state.empty = true;
-    await page.goto("/app/admin"); await expect(page.getByText(label("Setup.noEvents", locale), { exact: true })).toBeVisible();
+    await page.goto("/app/admin"); await expect(page.getByRole("heading", { name: label("DanceExpress.noEdition", locale) })).toBeVisible();
     await page.screenshot({ path: info.outputPath("dashboard-empty.png"), fullPage: true });
     state.admin = false;
     await page.goto("/app/events"); await expect(page.getByText(label("Events.noEventsYet", locale), { exact: true })).toBeVisible();

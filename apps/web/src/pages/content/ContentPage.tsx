@@ -16,6 +16,7 @@ import { contentFields, fieldLabel, record, setField } from "./fieldDefinitions"
 import { ContentPreview } from "./ContentPreview";
 import { ContentFacts } from "./ContentFacts";
 import "./content.css";
+import { HomepageEditionControl } from "./HomepageEditionControl";
 
 type Index = z.infer<typeof CmsIndexSchema>;
 type Preview = { documentId: string; revisionId: string; result: z.infer<typeof CmsPreviewSchema> };
@@ -254,6 +255,7 @@ export default function ContentPage() {
 
     {index && base?.kind === "FESTIVAL_PORTAL" && <section className="cms-index" aria-labelledby="cms-editions">
       <h2 id="cms-editions">{t("editions")}</h2>
+      <HomepageEditionControl disabled={locked} />
       {editionRows.length > 0 ? <ul>
         {editionRows.map(row => <li className="cms-index-row" key={row.id}>
           <Link to={`/content/editions/${row.editionId}`}>{row.label}</Link>

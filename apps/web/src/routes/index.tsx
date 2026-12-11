@@ -23,6 +23,7 @@ import { FullPageLoading } from "../components/LoadingSpinner.tsx";
 
 // Lazy load role-specific sections
 const AdminDashboard = lazy(() => import("../pages/admin/AdminDashboard.tsx"));
+const DanceExpressDashboard = lazy(() => import("../pages/admin/DanceExpressDashboard.tsx"));
 const ContentPage = lazy(() => import("../pages/content/ContentPage.tsx"));
 const InvitationsPage = lazy(() => import("../pages/admin/InvitationsPage.tsx"));
 const StaffPage = lazy(() => import("../pages/admin/StaffPage.tsx"));
@@ -35,6 +36,7 @@ const DancerRoster = lazy(() => import("../pages/entries/DancerRoster.tsx"));
 const EntryWorkspace = lazy(() => import("../pages/entries/EntryWorkspace.tsx"));
 const MusicPage = lazy(() => import("../pages/music/MusicPage.tsx"));
 const ApplicationsPage = lazy(() => import("../pages/applications/ApplicationsPage.tsx"));
+const DanceExpressLanding = lazy(() => import("../pages/applications/DanceExpressLanding.tsx"));
 const EventApplicationPage = lazy(() => import("../pages/applications/EventApplicationPage.tsx"));
 const JudgeInterface = lazy(() => import("../pages/judge/JudgeInterface.tsx"));
 const RepresentativeConsole = lazy(() => import("../pages/representative/RepresentativeConsole.tsx"));
@@ -107,6 +109,7 @@ export function AppRoutes() {
               <Route path="/events/:id" element={<RequireAuth><EventInfo /></RequireAuth>} />
               <Route path="/events/:id/edit" element={<RequireRole role="admin"><EventEdit /></RequireRole>} />
               <Route path="/applications" element={<RequireAuth><LazyWrapper><ApplicationsPage /></LazyWrapper></RequireAuth>} />
+              <Route path="/applications/current" element={<RequireAuth><LazyWrapper><DanceExpressLanding role="studio" /></LazyWrapper></RequireAuth>} />
               <Route path="/events/:eventId/studios/:studioId/music" element={<RequireAuth><LazyWrapper><MusicPage /></LazyWrapper></RequireAuth>} />
               <Route path="/events/:eventId/studios/:studioId/dancers" element={<RequireAuth><LazyWrapper><DancerRoster /></LazyWrapper></RequireAuth>} />
               <Route path="/events/:eventId/studios/:studioId/performances" element={<RequireAuth><LazyWrapper><EntryWorkspace /></LazyWrapper></RequireAuth>} />
@@ -138,6 +141,7 @@ export function AppRoutes() {
                 }
               >
                 <Route path="invitations" element={<LazyWrapper><InvitationsPage /></LazyWrapper>} />
+                <Route path="events" element={<LazyWrapper><AdminDashboard /></LazyWrapper>} />
                 <Route path="events/:eventId" element={<OrganizerEventLayout />}>
                   <Route path="staff" element={<LazyWrapper><StaffPage /></LazyWrapper>} />
                   <Route path="applications" element={<LazyWrapper><ReviewPage /></LazyWrapper>} />
@@ -152,7 +156,7 @@ export function AppRoutes() {
                   index
                   element={
                     <LazyWrapper>
-                      <AdminDashboard />
+                      <DanceExpressDashboard />
                     </LazyWrapper>
                   }
                 />
@@ -167,14 +171,8 @@ export function AppRoutes() {
                   </RequireRole>
                 }
               >
-                <Route
-                  index
-                  element={
-                    <LazyWrapper>
-                      <JudgeInterface />
-                    </LazyWrapper>
-                  }
-                />
+                <Route index element={<LazyWrapper><DanceExpressLanding role="judge" /></LazyWrapper>} />
+                <Route path="assignments" element={<LazyWrapper><JudgeInterface /></LazyWrapper>} />
                 <Route path="events/:eventId/score" element={<LazyWrapper><JudgeInterface /></LazyWrapper>} />
                 <Route path="*" element={<NotFound />} />
               </Route>
@@ -209,14 +207,8 @@ export function AppRoutes() {
                   </RequireRole>
                 }
               >
-                <Route
-                  index
-                  element={
-                    <LazyWrapper>
-                      <ModeratorControls />
-                    </LazyWrapper>
-                  }
-                />
+                <Route index element={<LazyWrapper><DanceExpressLanding role="moderator" /></LazyWrapper>} />
+                <Route path="assignments" element={<LazyWrapper><ModeratorControls /></LazyWrapper>} />
                 <Route path="events/:eventId/live" element={<LazyWrapper><ModeratorControls /></LazyWrapper>} />
                 <Route
                   path="*"

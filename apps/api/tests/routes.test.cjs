@@ -67,6 +67,128 @@ async function fixture(t) {
   return { request, calls, prisma };
 }
 
+test('Dance Express homepage selection requires the current published edition revision', async (t) => {
+  const { request, prisma } = await fixture(t);
+  const path = '/api/v1/content/dance-express/homepage-edition';
+  const published = { id: randomUUID(), slug: '2027', archivedAt: null, document: { publishedRevisionId: randomUUID() } };
+  const privateEdition = { id: randomUUID(), slug: '2028', archivedAt: null, document: { publishedRevisionId: null } };
+  const festival = { id: randomUUID(), homepageEditionId: null, homepageEditionRevision: 0, editions: [published, privateEdition] };
+  const audits = [];
+  prisma.festival = {
+    findUnique: async () => ({ ...festival }),
+    update: async ({ where, data }) => {
+      assert.equal(where.homepageEditionRevision, festival.homepageEditionRevision);
+      festival.homepageEditionId = data.homepageEditionId;
+      festival.homepageEditionRevision += data.homepageEditionRevision.increment;
+      return { ...festival };
+    },
+  };
+  prisma.auditLog.create = async ({ data }) => { audits.push(data); };
+  const select = (selection, expectedRevision = 0, user = 'admin') => request(path, { user, method: 'PATCH', body: { expectedRevision, selection } });
+  const target = { editionId: published.id, publishedRevisionId: published.document.publishedRevisionId };
+  assert.equal((await request(path)).status, 401);
+  assert.equal((await request(path, { user: 'moderator' })).status, 403);
+  assert.equal((await select(target, 0, 'moderator')).status, 403);
+  assert.equal((await select({ ...target, publishedRevisionId: 'draft' })).status, 400);
+  assert.equal((await select({ ...target, editionId: privateEdition.id })).status, 409);
+  assert.equal((await select({ ...target, publishedRevisionId: randomUUID() })).status, 409);
+  const saved = await select(target);
+  assert.equal(saved.status, 200);
+  assert.equal(saved.body.selectedEditionId, published.id);
+  assert.deepEqual(saved.body.editions.map(row => row.id), [published.id]);
+  assert.deepEqual((await select(target)).body, saved.body);
+  assert.equal(audits.length, 1);
+  assert.equal(audits[0].action, 'HOMEPAGE_EDITION_CHANGED');
+  assert.equal(audits[0].eventId, null);
+  published.document.publishedRevisionId = null;
+  const withdrawn = await request(path, { user: 'admin' });
+  assert.equal(withdrawn.body.selectedEditionId, published.id);
+  assert.deepEqual(withdrawn.body.editions, []);
+  assert.equal((await select(null, 1)).body.selectedEditionId, null);
+});
+
+test('Dance Express landing returns only eligible tasks for the selected edition', async (t) => {
+  const { request, prisma } = await fixture(t);
+  const path = '/api/v1/events/dance-express/workspace';
+  const event = { id: 'selected-event', name: 'Dance Express', stage: 'REGISTRATION_OPEN', registrationDeadline: new Date('2099-01-01') };
+  const edition = { archivedAt: null, event };
+  let selected = edition;
+  prisma.festival = { findUnique: async () => ({ workspaceEdition: selected }) };
+  prisma.judge.findFirst = async ({ where }) => where.userId === 'judge' && where.eventId === event.id ? { id: 'selected-judge' } : null;
+  prisma.competitionSession.findFirst = async ({ where }) => where.moderatorId === 'moderator' && where.eventId === event.id
+    ? { id: '00000000-0000-4000-8000-000000000001' } : null;
+  const get = (role, user) => request(`${path}?role=${role}`, { user });
+  assert.equal((await get('studio')).status, 401);
+  assert.equal((await get('admin', 'moderator')).status, 400);
+  const studio = await get('studio', 'moderator');
+  assert.equal(studio.status, 200);
+  assert.deepEqual(studio.body, { kind: 'studio', eventId: event.id, eventName: event.name, canApply: true });
+  assert.deepEqual((await get('judge', 'judge')).body, { kind: 'judge', eventId: event.id });
+  assert.deepEqual((await get('moderator', 'moderator')).body, { kind: 'moderator', eventId: event.id, sessionId: '00000000-0000-4000-8000-000000000001' });
+  assert.deepEqual((await get('judge', 'moderator')).body, { kind: 'noAssignment' });
+  assert.deepEqual((await get('moderator', 'judge')).body, { kind: 'noAssignment' });
+  assert.deepEqual((await get('judge', 'admin')).body, { kind: 'noAssignment' });
+  selected = { ...edition, event: { ...event, stage: 'DATA_REVIEW' } };
+  assert.equal((await get('studio', 'moderator')).body.canApply, false);
+  selected = { ...edition, archivedAt: new Date() };
+  assert.deepEqual((await get('judge', 'judge')).body, { kind: 'noEdition' });
+  selected = null;
+  assert.deepEqual((await get('studio', 'moderator')).body, { kind: 'noEdition' });
+});
+
+test('only the director workspace administrator can select a linked Dance Express edition', async (t) => {
+  const { request, prisma } = await fixture(t);
+  const path = '/api/v1/content/dance-express/workspace-edition';
+  const first = { id: randomUUID(), slug: '2026', event: { id: 'event-2026', name: 'Dance Express 2026', startsAt: new Date('2026-12-01T10:00:00Z') } };
+  const next = { id: randomUUID(), slug: '2027', event: { id: 'event-2027', name: 'Dance Express 2027', startsAt: new Date('2027-12-01T10:00:00Z') } };
+  const festival = { id: randomUUID(), workspaceEditionId: first.id, workspaceEditionRevision: 1, editions: [first, next] };
+  const audits = [];
+  prisma.festival = {
+    findUnique: async ({ where }) => where.slug === 'dance-express' && where.archivedAt === null ? festival : null,
+    update: async ({ where, data }) => {
+      assert.equal(where.id, festival.id);
+      assert.equal(where.workspaceEditionRevision, festival.workspaceEditionRevision);
+      festival.workspaceEditionId = data.workspaceEditionId;
+      festival.workspaceEditionRevision += data.workspaceEditionRevision.increment;
+      return festival;
+    },
+  };
+  prisma.auditLog.create = async ({ data }) => { audits.push(data); };
+  const change = (selection, expectedRevision = 1, user = 'admin') => request(path, { user, method: 'PATCH', body: { expectedRevision, selection } });
+  const target = { editionId: next.id, eventId: next.event.id };
+
+  assert.equal((await request(path)).status, 401);
+  assert.equal((await request(path, { user: 'moderator' })).status, 403);
+  assert.equal((await change(target, 1, 'moderator')).status, 403);
+  assert.equal((await change({ ...target, stage: 'LIVE' })).status, 400);
+  assert.equal((await change({ ...target, editionId: randomUUID() })).status, 409);
+  assert.equal((await change({ ...target, eventId: first.event.id })).status, 409);
+  assert.equal((await change(target, 0)).status, 409);
+  assert.equal(audits.length, 0);
+
+  const saved = await change(target);
+  assert.equal(saved.status, 200);
+  assert.equal(saved.body.selectedEditionId, next.id);
+  assert.equal(saved.body.revision, 2);
+  assert.deepEqual((await request(path, { user: 'admin' })).body, saved.body);
+  assert.deepEqual((await change(target)).body, saved.body);
+  assert.equal(audits.length, 1);
+  assert.equal(audits[0].action, 'WORKSPACE_EDITION_CHANGED');
+  assert.equal(audits[0].eventId, next.event.id);
+  assert.equal(audits[0].metadata.previousEditionId, first.id);
+
+  const cleared = await change(null, 2);
+  assert.equal(cleared.status, 200);
+  assert.equal(cleared.body.selectedEditionId, null);
+  assert.equal(cleared.body.revision, 3);
+  assert.equal((await change(target)).status, 409);
+  assert.equal(audits.length, 2);
+
+  prisma.festival.findUnique = async () => null;
+  assert.deepEqual((await request(path, { user: 'admin' })).body, { revision: 0, selectedEditionId: null, editions: [] });
+  assert.equal((await change(target, 0)).status, 404);
+});
+
 test('all mounted resource groups and invitation administration require authentication', async (t) => {
   const { request, calls } = await fixture(t);
   for (const [method, path] of [
@@ -794,7 +916,18 @@ async function studioFixture(t) {
     return where.id === 's' && !studio.deletedAt ? studio : null;
   };
   prisma.studio.findMany = async (args) => { calls.push({ name: 'studio-list', args }); return [studio]; };
-  prisma.studioEventRegistration = { findFirst: async () => null, updateMany: async () => ({ count: 1 }), update: async () => ({ id: 'registration', studioId: 's', revision: 2 }) };
+  prisma.studioEventRegistration = {
+    findFirst: async () => null,
+    findUnique: async ({ where }) => {
+      const { studioId, eventId } = where.studioId_eventId;
+      assert.deepEqual(where.studio, { eventId, deletedAt: null });
+      if (studioId !== studio.id || eventId !== studio.eventId || studio.deletedAt) return null;
+      const row = studio.registrations.find(registration => registration.eventId === eventId);
+      return row ? { ...row, studio, event: studio.event } : null;
+    },
+    updateMany: async () => ({ count: 1 }),
+    update: async () => ({ id: 'registration', studioId: 's', revision: 2 }),
+  };
   prisma.reviewNotice = { create: async () => ({ id: 'notice' }) };
   const receipts = new Map();
   prisma.studio.findUnique = async ({ where }) => where.id === 's'
@@ -824,11 +957,13 @@ test('studio reads allow active roleless membership and return explicit identica
   assert.equal(result.body.approvalStatus, 'PENDING');
   assert.equal(result.body.directorName, null);
   assert.equal('event' in result.body, false);
+  assert.equal('eventId' in result.body, false);
   assert.equal('createdAt' in result.body, false);
   assert.equal('logoPath' in result.body, false);
   assert.equal('user' in result.body.representatives[0], false);
   assert.equal(result.body.representatives[0].createdAt, '2026-01-01T00:00:00.000Z');
   assert.equal(result.body.registrations[0].status, 'PENDING');
+  assert.equal(result.body.registrations[0].eventId, 'e');
   const list = await request('/api/v1/studios', { user: 'applicant' });
   assert.equal(list.status, 200); assert.deepEqual(list.body, [result.body]);
   assert.deepEqual(calls.find(({ name }) => name === 'studio-list').args.where,
@@ -928,6 +1063,29 @@ test('studio representative and approval operations enforce active parents, self
   assert.equal((await request(`${studioPath}/approval`, { user: 'admin', method: 'PATCH', body: { status: 'APPROVED', eventId: 'other' } })).status, 400);
   prisma.studio.findFirst = async () => null;
   assert.equal((await request(route, { user: 'admin', method: 'PATCH', body: { name: 'x' } })).status, 404);
+});
+
+test('representative contact updates require the agreed registration for member writes', async (t) => {
+  const { request, studio, rep, calls } = await studioFixture(t);
+  rep.userId = 'global';
+  const update = user => request(`${studioPath}/representatives/r`, { user, method: 'PATCH', body: { name: 'Updated' } });
+  const agreed = studio.registrations[0];
+  studio.registrations = [{ ...agreed, id: 'other-registration', eventId: 'other', status: 'APPROVED' }];
+  assert.equal((await update('global')).status, 404);
+  assert.equal(calls.some(({ name }) => name === 'representative-update'), false);
+  const profile = await request(studioPath, { user: 'global' });
+  assert.equal(profile.status, 200);
+  assert.deepEqual(profile.body.registrations, []);
+  assert.equal((await update('admin')).status, 200);
+
+  studio.registrations.push(agreed);
+  rep.userId = 'applicant';
+  studio.event.registrationDeadline = new Date(0);
+  const closed = await update('applicant');
+  assert.equal(closed.status, 403);
+  assert.equal(closed.body.reason, 'stageLocked');
+  studio.event.registrationDeadline = null;
+  assert.equal((await update('applicant')).status, 200);
 });
 
 test('studio archive returns an exact acknowledgement and keeps retired paths unavailable', async (t) => {
@@ -1704,9 +1862,15 @@ test('all image routes use strict DTOs and standard input/error contracts with s
     const record = () => active && !archived ? { id: 'id', active: true, studioId: 's', eventId: 'e', [prefix + 'Path']: oldKey, event: { stage: 'REGISTRATION_OPEN' }, representatives: [], registrations: [] } : null;
     prisma[delegate].findUnique = async () => record();
     if (['dancers', 'studios'].includes(resource)) prisma[delegate].findFirst = async () => record();
-    if (resource === 'dancers') prisma.studio.findFirst = async () => ({ eventId: 'e', event: { stage: 'REGISTRATION_OPEN' }, representatives: [], registrations: [] });
+    if (resource === 'dancers') prisma.studioEventRegistration = {
+      findUnique: async ({ where }) => {
+        assert.deepEqual(where.studioId_eventId, { studioId: 's', eventId: 'e' });
+        assert.deepEqual(where.studio, { eventId: 'e', deletedAt: null });
+        return { eventId: 'e' };
+      },
+    };
     prisma[delegate].update = async ({ data }) => { actions.push('update'); return data; };
-    const url = '/api/v1/images/' + resource + '/id';
+    const url = '/api/v1/images/' + resource + '/id' + (resource === 'dancers' ? '?eventId=e' : '');
     assert.equal((await request(url, { method: 'POST', form: form(field) })).status, 401);
     const missingFile = await request(url, { user: 'admin', method: 'POST' }); assert.equal(missingFile.body.reason, 'uploadMissing');
     assert.equal((await request(url, { user: 'admin', method: 'POST', form: form(field, 'text/plain') })).body.reason, 'uploadType');
