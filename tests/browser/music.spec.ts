@@ -55,6 +55,8 @@ for (const locale of ["et", "en", "ru"] as const) for (const width of [320, 390,
     const state = await fixture(page, locale, width); const t = (key: TranslationKey) => getTranslation(key, locale);
     await page.addInitScript(mode => localStorage.setItem("workspace-appearance", mode), width === 320 || width === 1440 ? "night" : "day");
     await page.goto(base); await expect(page.getByText(t("Music.noTracks"))).toBeVisible(); await add(page, t);
+    await expect(page.getByText(t("Music.trackCreated"), { exact: true })).toBeVisible();
+    await expect(page.getByText(t("Music.fileSaved"), { exact: true })).toHaveCount(0);
     if (locale === "en" && width === 390) {
       await page.locator("#music-file").focus();
       const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.keyboard.press("Space")]);
@@ -73,6 +75,22 @@ for (const locale of ["et", "en", "ru"] as const) for (const width of [320, 390,
     await page.reload(); await expect(page.getByText(t("Music.CONFIRMED"), { exact: true })).toBeVisible();
   });
 }
+test("a stale track ID cannot select another entry's music in the same studio", async ({ page }) => {
+  const state = await fixture(page);
+  const draft = { eventId: "e", studioId: "s", registrationId: "r", revision: 1, state: "DRAFT", correctionUntil: null, currentVersion: null };
+  state.value.tracks = MusicWorkspaceSchema.parse({ ...state.value, tracks: [
+    { ...draft, id: trackId, performanceId: "first" },
+    { ...draft, id: "00000000-0000-4000-8000-000000000003", performanceId: "second" },
+  ] }).tracks;
+  await page.route("**/api/v1/events/e/performances/second", route => route.fulfill({ json: {
+    id: "second", revision: 1, eventId: "e", studioId: "s", registrationId: "r", title: "Second entry",
+    durationSec: null, orderOnStage: null, categoryId: null, ageGroupId: null, formatId: null, participants: [],
+  } }));
+  await page.goto(base + "?performance=second&track=" + trackId);
+  await expect(page.locator(".music-owner")).toContainText("Second entry");
+  await expect(page.locator("#music-track-select")).toHaveCount(0);
+});
+
 test("music ignores a mismatched studio title and resolves the linked entry on refresh", async ({ page }) => {
   const state = await fixture(page);
   state.value.tracks = [{ id: trackId, eventId: "e", studioId: "s", registrationId: "r", performanceId: "p",

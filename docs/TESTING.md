@@ -71,8 +71,12 @@ checking the handoff from application history to the entry editor. Filter by
 `Dance Express` for current edition retries, both approval checks, ET/EN/RU
 keyboard entry access and links back to assigned staff work. Filter
 `applications.spec.ts` by `synthetic signup` for the shared signup, review,
-entry creation and reopening journey. It simulates a 403 for another studio
-and checks that no editor appears. API authorization needs its own database
+entry creation and reopening journey. Both drafts share one studio music
+response. Check that the second draft excludes the first track and the
+title search survives closing Music and the editor. The test also simulates
+a 403 for another studio and checks that no editor appears. Filter
+`music.spec.ts` by `stale track ID` to check a conflicting link when both
+entries have tracks. API authorization needs its own database
 evidence. The content baseline verifies
 exact staff records, session assignments and access removal against PostgreSQL.
 

@@ -36,7 +36,7 @@ export const musicTranslations = {
   confirm: { et: "Kinnita versioon", en: "Confirm version", ru: "Подтвердить версию" },
   confirmEffect: { et: "Kinnitamine lukustab faili asendamise kuni korraldaja avab paranduse.", en: "Confirmation locks replacement until the organizer reopens it for correction.", ru: "Подтверждение блокирует замену до открытия исправлений организатором." },
   policySaved: { et: "Muusika reeglid salvestatud", en: "Music rules saved", ru: "Правила музыки сохранены" },
-  trackCreated: { et: "Muusikapala lisatud", en: "Music track added", ru: "Музыкальный трек добавлен" },
+  trackCreated: { et: "Muusikapala lisatud. Vali fail ja laadi see üles.", en: "Track created. Choose and upload a music file.", ru: "Трек создан. Выберите и загрузите аудиофайл." },
   fileSaved: { et: "Muusikafail salvestatud", en: "Music file saved", ru: "Музыкальный файл сохранён" },
   attached: { et: "Muusikapala seotud etteastega", en: "Music track attached to performance", ru: "Музыкальный трек привязан к выступлению" },
   confirmed: { et: "Muusika versioon kinnitatud", en: "Music version confirmed", ru: "Версия музыки подтверждена" },

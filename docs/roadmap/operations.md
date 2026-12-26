@@ -254,8 +254,12 @@ for screen-by-screen decisions, control coverage and Day/Night requirements.
    saves and reopens the first entry draft through the current edition and
    checks a denied cross-studio link. It also creates a track for the saved
    draft, verifies its title in Music and returns through the editor to the
-   same studio's list. Next, verify that a second draft excludes the first
-   track and that the filtered list returns to the original entry. The user deferred manual
+   same studio's list. The second draft excludes the first track. Closing
+   Music and the editor preserves the search, and filtering for the original
+   entry reopens its track. A stale track ID cannot override the selected
+   performance. The creation receipt distinguishes adding a track from
+   uploading the file in ET/EN/RU. Next, check keyboard navigation to Retry and
+   application error links from the initial focus position. The user deferred manual
    testing. When it resumes, start with the
    [director rehearsal](../CONTENT_EDITOR_VALIDATION.md#director-rehearsal),
    then record feedback on the remaining role journeys, including sign-out and

@@ -522,7 +522,7 @@ test("synthetic signup, verification, application, independent review and return
     const body = CreatePerformanceBodySchema.parse(route.request().postDataJSON());
     expect(body.studioId).toBe(state.row?.studioId);
     const entry = PerformanceSchema.parse({
-      id: "first", revision: 1, title: body.title, eventId: state.event.id, studioId: body.studioId,
+      id: entries.length === 0 ? "first" : "second", revision: 1, title: body.title, eventId: state.event.id, studioId: body.studioId,
       registrationId: state.row?.id, durationSec: null, orderOnStage: null, categoryId: null,
       ageGroupId: null, formatId: null, participants: [],
     });
@@ -566,18 +566,49 @@ test("synthetic signup, verification, application, independent review and return
     music.tracks.push(receipt.track);
     return route.fulfill({ status: 201, json: receipt });
   });
-  await page.getByRole("link", { name: label("Music.title"), exact: true }).click();
+  const closeEditor = page.getByRole("button", { name: label("Entry.close"), exact: true });
+  const closeMusic = page.getByRole("link", { name: label("Entry.close"), exact: true });
+  const openMusic = page.getByRole("link", { name: label("Music.title"), exact: true });
+  await openMusic.click();
   await expect(page).toHaveURL("/app/events/e/studios/s/music?performance=first");
   await page.getByRole("button", { name: label("Music.newTrack") }).click();
   await expect(page.getByText(label("Music.trackLinked"), { exact: true })).toBeVisible();
   await expect(page.locator(".music-track").getByText("First studio draft", { exact: true })).toBeVisible();
   await page.screenshot({ path: info.outputPath("linked-entry-music.png"), fullPage: true });
   expect(music.tracks).toHaveLength(1);
-  await page.getByRole("link", { name: label("Entry.close"), exact: true }).click();
+  await closeMusic.click();
   await expect(page).toHaveURL(editor);
-  await page.getByRole("button", { name: label("Entry.close"), exact: true }).click();
+  await closeEditor.click();
   await expect(page).toHaveURL("/app/events/e/studios/s/performances");
-  await expect(page.getByRole("row").filter({ hasText: "First studio draft" })).toBeVisible();
+  const firstRow = page.getByRole("row").filter({ hasText: "First studio draft" });
+  await expect(firstRow).toBeVisible();
+
+  await page.getByRole("link", { name: label("Roster.newEntry"), exact: true }).click();
+  await page.locator("#entry-new-title").fill("Second studio draft");
+  await page.getByRole("button", { name: label("Performance.saveDraft"), exact: true }).click();
+  await expect(page.locator("#edit-title")).toHaveValue("Second studio draft");
+  await closeEditor.click();
+  const search = page.getByLabel("Search by title");
+  await search.fill("Second");
+  await expect(firstRow).toHaveCount(0);
+  await page.getByRole("row").filter({ hasText: "Second studio draft" }).getByRole("link", { name: label("Entry.edit") }).click();
+  await openMusic.click();
+  await expect(page).toHaveURL(/[?&]performance=second(&|$)/);
+  await expect(page.getByText(label("Music.noTracks"), { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: label("Music.newTrack") })).toBeEnabled();
+  await expect(page.locator(".music-track")).toHaveCount(0);
+  await closeMusic.click();
+  await expect(page.locator("#edit-title")).toHaveValue("Second studio draft");
+  await closeEditor.click();
+  await expect(search).toHaveValue("Second");
+  await expect(firstRow).toHaveCount(0);
+
+  await search.fill("First");
+  await firstRow.getByRole("link", { name: label("Entry.edit") }).click();
+  await openMusic.click();
+  await expect(page).toHaveURL(/[?&]performance=first(&|$)/);
+  await expect(page.locator(".music-track").getByText("First studio draft", { exact: true })).toBeVisible();
+  expect(music.tracks).toHaveLength(1);
   await page.route("**/api/v1/events/e/studios/other/entry-context**", route => route.fulfill({
     status: 403, json: { code: "FORBIDDEN", reason: "permissionDenied", params: {}, issues: [] },
   }));
@@ -586,7 +617,7 @@ test("synthetic signup, verification, application, independent review and return
   await expect(page.locator(".ui-error-summary")).toBeVisible();
   await expect(page.locator("#edit-title")).toHaveCount(0);
   await expect(page.getByText("First studio draft", { exact: false })).toHaveCount(0);
-  expect(entries).toHaveLength(1);
+  expect(entries).toHaveLength(2);
 });
 
 test("guest return retains exact studio and refuses arbitrary redirect parameters", async ({ page }) => {

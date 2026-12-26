@@ -1,18 +1,32 @@
 # Development checkpoint
 
-Updated: 2026-12-12. This file owns current priority, state summary and release
+Updated: 2026-12-26. This file owns current priority, state summary and release
 gates. [Product scope](docs/PRODUCT_SCOPE.md) owns audiences/features; roadmaps own
 task checkboxes. [The map](docs/README.md) routes selected work to its docs/source.
 
 ## Next action
 
-**P9-BROWSER — check music isolation between two entries.** Open a second
-draft in the same studio and verify that Music excludes the first draft's
-attached track. Return through the filtered list and reopen the first track.
-The individual upload and replacement checks already run separately.
-This work can proceed locally while
+**P9-BROWSER — check keyboard recovery.** Use Tab from the failed
+workspace lookup to reach Retry, then activate it with Enter. Check the
+same keyboard path from an application error summary to a field inside
+a collapsed section. This can proceed locally while
 venue rehearsal and the intended deployment audit need external access.
 [Operations roadmap](docs/roadmap/operations.md#app-redesign-delivery-order).
+
+**Studio music isolation (2026-12-26).** The synthetic signup journey now
+saves two drafts in one studio. Chromium verified that the second draft
+shows no tracks, closing Music and the editor restores the title search,
+and searching for the first draft reopens its linked track. Disabling the
+entry filter in a temporary browser response made the empty-state assertion
+fail. When both drafts have music, a stale track ID in the URL leaves
+the requested entry's track selected. The ET/EN/RU creation message now
+asks the representative to choose and upload a file.
+
+All 131 application, entry and music Chromium cases passed before the
+copy change. The 17 focused cases passed afterwards, including the stale
+link. Render review covered 320px Night in all three languages. Workspace
+tests passed on retry after a public startup timeout. Private file access
+and human acceptance have separate checks.
 
 **Studio music (2026-12-11).** The returning applicant journey now creates
 a linked track from the saved draft, checks its entry title and returns via
@@ -821,7 +835,7 @@ Existing local completion and release evidence retain their scope.
 | 3 | P4-PUBLIC-EDITOR — complete locally | Shared CMS and S20/F12 delivered; validation/release limits above |
 | 4 | P4-STUDIO-PAGES — local consumer complete | Isolated request-rendered studio site; WEB-STUDIO still requires its own integration/material/hosted/human gates |
 | 5 | P4-PUBLIC-PAGES — local consumer complete | Isolated portal, edition rules/judges, historical links and registration handoff; WEB-FESTIVAL remains unreleased |
-| 6 | P9-BROWSER — next local step | Verify track isolation across two studio entries and return through the filtered list. P9-WIX-TRANSITION is outside scope. |
+| 6 | P9-BROWSER — next local step | Verify keyboard navigation to Retry and application error links. P9-WIX-TRANSITION is outside scope. |
 | 7 | P5-ENTRIES with P5-UI-ENTRIES S09/S10 — complete locally | Scoped roster and saved entry/participant drafts with recovery; S11/S12 are now complete locally in their owning slices |
 | 8 | P5-APPLICATION-ESTIMATES with S06/S08 — complete locally | Actual-day planning counts, revisioned owner adjustments and reasoned organizer correction; preserve M2 approvals |
 | 9 | P3-MUSIC-MODEL/P8-MEDIA/P5-MUSIC/P5-SUBMISSION — complete locally | Private music and S11/organizer review plus S12 checklist, receipts and scoped correction delivered; M3 release gates remain open |
