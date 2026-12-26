@@ -45,10 +45,13 @@ unpublished/archived editions and mismatched festival/edition identities return
 localized 404 HTML, never a login wall. Database/read failures return localized
 503 HTML with Retry-After and a same-page retry. GET/HEAD, success and failure
 use no-store without ETags or conditional reuse. Error HTML is noindex/nofollow.
-HTML CSP permits local CSS and images plus same-origin fonts on the studio
-surface. It forbids scripts, forms, frames and base overrides. The studio
-serves three fixed files under `/studio-assets/` (`oswald.ttf`, its license
-`OFL.txt` and decorative `leap.webp`). The public raster service rechecks live rights and
+HTML CSP permits local CSS, images and fonts on both surfaces. It forbids
+scripts, forms, frames and base overrides. Each site serves `oswald.ttf`,
+its license `OFL.txt` and one decorative image under its own asset prefix.
+The studio uses `/studio-assets/leap.webp`. The festival homepage uses
+`/festival-assets/express.webp` when no published artwork is available.
+This generated illustration still needs director approval for release.
+The public raster service rechecks live rights and
 publication for every GET/HEAD. No embedded social feed or remote media fetch.
 
 The separate [workspace rehearsal](workspace-routing.md#local-rehearsal) can now
@@ -57,6 +60,13 @@ Public-only entry defaults and script-free public-page behavior remain as above;
 this is local integration, not production ingress or release approval.
 
 ## Content, language and metadata
+
+The selected published Dance Express edition shows its festival schedule on the
+homepage and on the edition overview when the published revision contains items.
+Visitors can jump to the schedule from the edition heading without signing in.
+Entries display in date and local start-time order, with an optional end time and
+location. On the festival cohost, **Studio workspace** opens the protected studio
+landing in the visitor’s language.
 
 Studio pages render about, public teacher profiles, classes/teacher links,
 public timetable with weekday/local times/IANA zone/validity, joining, contact,

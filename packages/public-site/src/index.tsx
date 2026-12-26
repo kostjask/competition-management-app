@@ -35,6 +35,12 @@ function prose(data: PublicData, route: PublicRoute): Resolved[] {
   const indexSummary = "editions" in data ? data.festivals.find(row => row.slug === route.festivalSlug)?.summary : undefined;
   const values = content.fields.filter(row => includedPath(row.path, contentRoute, content)
     && (!indexSummary || row.path !== "introduction") && !(homepage && !content.identity && row.path === "title")).map(row => row.value);
+  if (route.section === "home" && content.kind === "FESTIVAL_EDITION") {
+    for (const row of content.schedule ?? []) {
+      values.push(row.title);
+      if (row.location) values.push(row.location);
+    }
+  }
   const links = route.section === "results" ? festivalResults(content) : content.links;
   for (const row of links) if (includedPath(row.path, contentRoute, content)) values.push(row.title);
   const isStudioHome = route.surface === "studio" && route.section === "home";
@@ -81,7 +87,9 @@ function Shell({ route, origins, children }: { route: PublicRoute; origins: Publ
     <a className="skip" href="#main">{copy.skip}</a>
     <header className="container masthead">
       <a className="wordmark" href={`/${locale}`} aria-current={surfaceHome ? "page" : undefined}>{name}</a>
-      {!studio && <a href={origins.studio + `/${locale}`}>{copy.studioSite}</a>}
+      {!studio && <a href={origins.studio + `/${locale}`}>{copy.studioSite}
+        {surfaceHome && <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 16 16 4M5 4h11v11"/></svg>}
+      </a>}
       {studio && <nav className="section-nav" aria-label={copy.navigation}>
         {(["classes", "timetable", "teachers", "join"] as const).map(sectionLink)}
       </nav>}
@@ -91,7 +99,7 @@ function Shell({ route, origins, children }: { route: PublicRoute; origins: Publ
       </nav>
     </header>
     {children}
-    <footer className="container">
+    {(studio || !surfaceHome) && <footer className="container">
       <p className="footer-name">{name}</p>
       {studio ? <nav className="studio-footer-links" aria-label={copy.moreStudio}>
         {sectionLink("about")}
@@ -102,10 +110,12 @@ function Shell({ route, origins, children }: { route: PublicRoute; origins: Publ
         {!surfaceHome && <a href={`/${locale}`}>{copy.back}</a>}
         {route.festivalSlug && route.festivalSlug !== DANCE_EXPRESS_SLUG && <a href={`/${locale}/festivals/${route.festivalSlug}`}>{copy.index}</a>}
       </>}
-    </footer>
+    </footer>}
   </>;
 }
-export function renderPublicPage(input: { route: PublicRoute; data: PublicData; variants: Partial<Record<CmsLocale, PublicData>>; origins: PublicOrigins }) {
+export function renderPublicPage(input: {
+  route: PublicRoute; data: PublicData; variants: Partial<Record<CmsLocale, PublicData>>; origins: PublicOrigins; workspaceAvailable?: boolean;
+}) {
   const { route, origins } = input;
   // Parse the public allowlist again at the rendering boundary. The caller uses
   // the published-read service; private-preview image paths are also refused.
@@ -136,10 +146,10 @@ export function renderPublicPage(input: { route: PublicRoute; data: PublicData; 
         <meta property="og:locale" content={{et:"et_EE",en:"en_GB",ru:"ru_RU"}[title?.lang ?? metadata.actual]} />
         <link rel="stylesheet" href="/site.css" />
       </head>
-      <body data-brand={route.surface === "festival" ? content?.brand ?? "cobalt" : "cobalt"}>
+      <body className={"homepage" in data ? "express" : undefined} data-brand={route.surface === "festival" ? content?.brand ?? "cobalt" : "cobalt"}>
         <Shell route={route} origins={origins}>
           <main id="main" tabIndex={-1} className="container">
-            {"homepage" in data ? <FestivalHome content={data.homepage} route={route} />
+            {"homepage" in data ? <FestivalHome content={data.homepage} route={route} workspaceAvailable={!!input.workspaceAvailable} />
               : "editions" in data ? <FestivalIndex data={data} route={route} festivalName={directoryName} />
               : route.surface === "festival" ? <FestivalEdition content={data} route={route} />
                 : <>

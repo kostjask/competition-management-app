@@ -1,6 +1,6 @@
 # Development checkpoint
 
-Updated: 2026-12-11. This file owns current priority, state summary and release
+Updated: 2026-12-12. This file owns current priority, state summary and release
 gates. [Product scope](docs/PRODUCT_SCOPE.md) owns audiences/features; roadmaps own
 task checkboxes. [The map](docs/README.md) routes selected work to its docs/source.
 
@@ -51,6 +51,12 @@ applications, entries, judge, moderator and shell passed. The extended signup
 case passed separately against the same synthetic server. Workspace tests,
 typecheck, lint, build and Prisma checks passed. Human acceptance remains open.
 
+**Dance Express redesign (S19, 2026-12-12).** The local homepage uses a
+festival poster in ET/EN/RU with a generated dancer when no artwork is
+published. Review the [homepage](docs/roadmap/website.md) with the director
+between editions and with the intended edition, artwork and registration link.
+Hosted acceptance remains open.
+
 **Dance Express public homepage (P4-DANCE-EXPRESS-HOME).** The director can
 choose a published edition independently of the signed-in workspace. The
 ET/EN/RU roots feature that edition and link to its registration, rules,
@@ -62,6 +68,16 @@ workspace choice. The full PostgreSQL baseline and workspace tests passed when
 rerun separately. Hosted acceptance still needs approved copy, artwork, live
 registration and verification of any links selected for publication.
 [Public homepage contract](docs/api/public-pages.md#content-language-and-metadata).
+
+**Public festival schedule (2026-12-12).** Edition CMS revisions now carry an
+optional festival schedule. The published edition shows it to visitors on the
+homepage and edition overview. Representatives can open Studio workspace from
+the festival cohost. CMS, public pages and applications passed 207 of 208
+Chromium cases together. The application profile timed out at 768px and passed
+in isolation. The full PostgreSQL baseline verified publication, withdrawal
+and the cohost link’s anonymous API boundary. The director still
+needs to publish the intended edition’s schedule and verify the handoff on the
+intended host.
 
 **Dance Express signed-in workspace (P9-UI-REDESIGN).** The organizer dashboard
 and revisioned edition selector are implemented locally. The director's choice

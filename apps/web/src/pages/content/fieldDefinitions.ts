@@ -22,6 +22,8 @@ export const contentFields: Record<string, Field> = {
   media: array({ ...image, optional: false }, () => ({ assetId: "", decorative: false, alt: null }), 30),
   brand, festivals: array({ type: "object", fields: { festivalId: { type: "select", source: "festivals" }, summary: requiredProse } }, () => ({ festivalId: "", summary: newText() }), 20),
   studioUrl: { ...text, optional: true }, startsOn: { type: "date", optional: true }, endsOn: { type: "date", optional: true }, location: prose,
+  schedule: array({ type: "object", fields: { date: { type: "date" }, start: { type: "time" }, end: { type: "time", optional: true }, title: requiredProse, location: prose } },
+    () => ({ id: crypto.randomUUID(), date: "", start: "", end: null, title: newText(), location: null }), 100),
   rules: array({ type: "object", fields: { heading: requiredProse, paragraphs: array(requiredProse, newText, 50) } }, () => ({ id: crypto.randomUUID(), heading: newText(), paragraphs: [] }), 30),
   results: array({ type: "object", fields: { title: requiredProse, url: text, editionLabel: text, date: { type: "date" }, locale: { type: "select", options: ["et", "en", "ru"] }, reviewed: { type: "boolean" } } },
     () => ({ id: crypto.randomUUID(), title: newText(), url: "", editionLabel: "", date: "", locale: "et", reviewed: false }), 50),

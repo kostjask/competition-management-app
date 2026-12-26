@@ -3,6 +3,7 @@ const {spawnSync}=require('node:child_process');
 const {once}=require('node:events');
 const {randomUUID}=require('node:crypto');
 const {createServer}=require('node:http');
+const path=require('node:path');
 module.exports=({serverEnv,baseUrl})=>{
   const result=spawnSync(process.execPath,[__filename],{env:{...serverEnv,PUBLIC_TEST_API:baseUrl},encoding:'utf8',timeout:120000});
   if(result.status!==0)throw new Error('Public HTML fixture failed: '+result.stderr.trim());
@@ -117,6 +118,40 @@ async function main(){
       assert.doesNotMatch(html,/Dance Express 2030|edition-list|current-registration/);
       assert.ok((await(await fetch(origins.festival+registration)).text()).includes('current-registration'));
     }
+    stage='festival schedule appears only in the published edition revision';
+    const schedule = [
+      {id:randomUUID(),date:'2029-11-18',start:'14:30',end:null,title:text('Afternoon finals'),location:null},
+      {id:randomUUID(),date:'2029-11-17',start:'10:00',end:'10:30',title:text('Opening ceremony'),location:text('Main hall')},
+    ];
+    const withSchedule = await save(featured.id,{...featured.draft.payload,schedule});
+    const preview = await get(`documents/${featured.id}/preview?revisionId=${withSchedule.draft.id}&locale=en`);
+    assert.deepEqual(preview.content.schedule.map(row=>row.id),[schedule[1].id,schedule[0].id]);
+    html=await(await fetch(origins.festival+'/en')).text();
+    assert.doesNotMatch(html,/Opening ceremony|Afternoon finals|id="schedule"/);
+    await publish(featured.id);
+    for (const publicPath of ['/en','/en/festivals/dance-express/2029']){
+      html=await(await fetch(origins.festival+publicPath)).text();
+      assert.match(html,/id="schedule"/);
+      assert.match(html,/English Opening ceremony/);
+      assert.match(html,/2029-11-17T10:00/);
+      assert.ok(html.indexOf('Opening ceremony') < html.indexOf('Afternoon finals'));
+      assert.doesNotMatch(html,/\/app\/applications\/current/);
+    }
+    const cohost = createServer();
+    cohost.listen(0,'127.0.0.1');
+    await once(cohost,'listening');
+    servers.push(cohost);
+    const cohostOrigin = `http://127.0.0.1:${cohost.address().port}`;
+    cohost.on('request',createPublicApp(db,{surface:'festival',origins:{...origins,festival:cohostOrigin}},path.resolve(__dirname,'../apps/web/dist')));
+    const cohostHome = await (await fetch(cohostOrigin+'/en')).text();
+    const studioWorkspace = '/app/applications/current?lang=en';
+    assert.ok(cohostHome.includes(`href="${studioWorkspace}"`));
+    assert.match(cohostHome,/English Opening ceremony/);
+    assert.equal((await fetch(cohostOrigin+'/api/v1/events/dance-express/workspace?role=studio')).status,401);
+    await save(featured.id,{...withSchedule.draft.payload,schedule:[]});
+    assert.match(await(await fetch(origins.festival+'/en')).text(),/Opening ceremony/);
+    await publish(featured.id);
+    assert.doesNotMatch(await(await fetch(origins.festival+'/en')).text(),/Opening ceremony|id="schedule"/);
     assert.equal((await fetch(origins.festival+editionPath+'/results')).status,200);
     await selectHomepage({editionId:alternate.editionId,publishedRevisionId:alternate.draft.id});
     html=await(await fetch(origins.festival+'/en')).text();
@@ -143,7 +178,7 @@ async function main(){
     stage='publication withdrawal and private-route preservation';await unpublish(edition.id);assert.equal((await fetch(origins.festival+editionPath,{method:'HEAD',headers:{'If-None-Match':'*'}})).status,404);html=await(await fetch(origins.festival+'/en')).text();assert.ok(!html.includes(editionPath));sitemap=await(await fetch(origins.festival+'/sitemap.xml')).text();assert.ok(!sitemap.includes(editionPath));
     for(const origin of Object.values(origins))for(const path of ['/api/v1/auth/profile','/api/v1/events','/app/content/studio','/uploads/users/private.png','/en?preview=true'])assert.equal((await fetch(origin+path)).status,404);
     assert.equal((await fetch(api.origin+'/api/v1/events')).status,401);
-    console.log('PASS: real published HTML/JSON, 24 localized studio routes, independent Dance Express homepage selection and withdrawal, archives/handoff/contact, source canonical/sitemap, draft/cross-festival/private exclusion, raster rights and immediate GET/HEAD withdrawal.');
+    console.log('PASS: real published HTML/JSON, 24 localized studio routes, Dance Express homepage selection and published schedule, cohost workspace handoff, archives/handoff/contact, source canonical/sitemap, draft/cross-festival/private exclusion, raster rights and immediate GET/HEAD withdrawal.');
   }catch(error){throw new Error(`stage ${stage}: ${error.message}`);}finally{await Promise.all(servers.map(server=>new Promise(resolve=>{server.close(resolve);server.closeAllConnections();})));await db.$disconnect();}
 }
 if(require.main===module)main().catch(error=>{console.error(error.message);process.exitCode=1;});

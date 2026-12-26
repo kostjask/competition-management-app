@@ -57,8 +57,12 @@ const Handoff = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("external"), url: CmsHttpsSchema, availableFrom: z.iso.datetime(), availableUntil: z.iso.datetime(), reviewed: z.boolean() }).refine(row => Date.parse(row.availableFrom) < Date.parse(row.availableUntil)),
   z.strictObject({ kind: z.literal("internal") }),
 ]);
+const ScheduleTime = z.strictObject({ date: Day, start: Time, end: Time.nullable() });
+const FestivalScheduleEntry = ScheduleTime.extend({ id: CmsIdSchema, title: Text, location: OptionalText })
+  .refine(row => !row.end || row.start < row.end, { path: ["end"], message: "End must follow start" });
 export const CmsEditionSchema = z.strictObject({ kind: z.literal("FESTIVAL_EDITION"), ...Common, brand: Brand,
   startsOn: Day.nullable(), endsOn: Day.nullable(), location: OptionalText,
+  schedule: z.array(FestivalScheduleEntry).max(100).optional(),
   rules: z.array(z.strictObject({ id: CmsIdSchema, heading: Text, paragraphs: z.array(Text).max(50) })).max(30),
   judges: z.array(Profile).max(30), handoff: Handoff,
   results: z.array(z.strictObject({ id: CmsIdSchema, title: Text, url: CmsHttpsSchema, editionLabel: Name, date: Day, locale: CmsLocaleSchema, reviewed: z.boolean() })).max(50),
@@ -80,7 +84,7 @@ export function emptyCmsPayload(kind: CmsPayload["kind"]): CmsPayload {
   const common = { primaryLocale: "et" as const, title: null, introduction: null, metadata: null, contact: { email: null, phone: null, address: null, links: [] } };
   if (kind === "STUDIO_SITE") return { kind, ...common, about: null, teachers: [], classes: [], timetable: [], joining: null, media: [] };
   if (kind === "FESTIVAL_PORTAL") return { kind, ...common, brand: { accent: "cobalt", artwork: null }, festivals: [], studioUrl: null };
-  return { kind, ...common, brand: { accent: "cobalt", artwork: null }, startsOn: null, endsOn: null, location: null, rules: [], judges: [], handoff: { kind: "contact" }, results: [] };
+  return { kind, ...common, brand: { accent: "cobalt", artwork: null }, startsOn: null, endsOn: null, location: null, schedule: [], rules: [], judges: [], handoff: { kind: "contact" }, results: [] };
 }
 export const CmsCommandSchema = z.strictObject({ operationId: CmsIdSchema, expectedVersion: z.int().min(0).max(2147483646) });
 export const CmsSaveSchema = CmsCommandSchema.extend({ payload: CmsPayloadSchema });
@@ -162,6 +166,7 @@ export const CmsPublicSchema = z.strictObject({ kind: CmsKindSchema, revisionId:
   contact: z.strictObject({ email: z.email().nullable(), phone: z.string().nullable() }),
   action: z.discriminatedUnion("kind", [z.strictObject({ kind: z.literal("contact"), email: z.string().nullable(), phone: z.string().nullable() }), z.strictObject({ kind: z.literal("external"), url: CmsHttpsSchema })]),
   timetable: z.array(z.strictObject({ classId: CmsIdSchema, weekday: z.int(), start: Time, end: Time, timeZone: Zone, location: Name, validFrom: Day.nullable(), validUntil: Day.nullable() })),
+  schedule: z.array(ScheduleTime.extend({ id: CmsIdSchema, title: Resolved, location: Resolved.nullable() })).max(100).optional(),
   classes: z.array(z.strictObject({ id: CmsIdSchema, teacherIds: z.array(CmsIdSchema) })), profiles: z.array(z.strictObject({ id: CmsIdSchema, name: Name })),
   brand: z.enum(["cobalt", "forest", "brick"]).nullable(), startsOn: Day.nullable(), endsOn: Day.nullable(),
 });

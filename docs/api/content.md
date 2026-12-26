@@ -79,6 +79,13 @@ document versions and workspace selection independent.
 
 ### Review, publication and edition copies
 
+An edition draft can include an optional festival `schedule` with up to 100
+dated program items. Each has a document-local ID, a translatable title, a local
+start time, an optional later same-day end time, and an optional translatable
+location. Private preview shows the selected revision. Publishing exposes only
+its schedule, and publishing an empty schedule removes it from the public
+overview. Edition copies start with an empty schedule.
+
 Publication rechecks readiness, current media rights and the exact revision.
 The required `policyDigest` is a 64-character lowercase SHA-256 fingerprint from
 the authorized preview. A new publication compares it with canonical facts inside

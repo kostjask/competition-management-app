@@ -87,6 +87,13 @@ with published information. Registration uses the selected edition's approved
 handoff and policy. Stable edition links retain their public visibility rules.
 Keep verified historical documents and links. A Past editions index is deferred.
 
+The public schedule is editorial content in the edition document. The director
+reviews and publishes dated program items with the edition revision. Operational
+sessions, queue order and assignments retain their existing private access rules.
+The public homepage offers the studio workspace on the cohost, using its existing
+sign-in and studio landing. The two edition selections still serve their
+respective audiences independently.
+
 Resolve signed-in landing tasks using the selected edition's event, role and exact
 studio or staff relationship. Provide an appropriate empty state or permitted
 next step when the default or a user's task is unavailable. Authorized explicit

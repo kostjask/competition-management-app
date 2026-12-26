@@ -133,6 +133,17 @@ builder, microservices or organizer tenancy. Preserve all existing task IDs.
   newly calculated public results remain deferred.
   [Homepage contract](../api/public-pages.md#content-language-and-metadata).
 
+- [x] S19 Dance Express homepage redesign (2026-12-12, local). The festival
+  poster covers the interval between editions and the selected edition.
+  Published artwork takes priority. Check the generated fallback, localized
+  navigation and registration with the director before hosted acceptance.
+- [x] Public festival schedule and studio handoff are implemented locally.
+  The director edits and publishes the festival schedule in the edition CMS.
+  Visitors see the schedule on the selected edition’s homepage and overview when
+  published. The festival cohost links to the protected studio landing.
+  The next release step is to review and publish the intended edition’s actual
+  schedule and verify the studio handoff on the intended host.
+
 ### Wix transition
 
 **P9-WIX-TRANSITION retired by the user on 2026-12-11.** Wix inventory,

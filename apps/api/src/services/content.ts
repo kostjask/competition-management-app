@@ -139,6 +139,10 @@ export async function projectContent(db: Db, document: ContentDocument, revision
     identity: edition ? { festivalSlug: edition.festival.slug, editionSlug: edition.slug } : null,
     fields, images, links, facts: facts ? { startsAt: facts.startsAt, endsAt: facts.endsAt, timeZone: facts.timeZone, venue: facts.venue, registrationDeadline: facts.registrationDeadline } : null,
     policyChanged, contact: { email: payload.contact.email, phone: payload.contact.phone }, action, timetable, profiles, classes, brand: payload.kind === "STUDIO_SITE" ? null : payload.brand.accent,
+    ...(payload.kind === "FESTIVAL_EDITION" && payload.schedule?.length && {
+      schedule: [...payload.schedule].sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start))
+        .map(({ id, date, start, end, title, location }) => ({ id, date, start, end, title: cmsText(title, locale), location: location ? cmsText(location, locale) : null })),
+    }),
     startsOn: payload.kind === "FESTIVAL_EDITION" && !facts ? payload.startsOn : null, endsOn: payload.kind === "FESTIVAL_EDITION" && !facts ? payload.endsOn : null });
 }
 

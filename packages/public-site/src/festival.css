@@ -1,6 +1,10 @@
 /* Hallmark · festival public site · editorial · hero: Banner · signature: published edition dates and artwork · v2.0.0 */
 /* Hallmark · critique: one edition list, a registration decision beside the facts, and records scoped to the edition. */
 :root {
+  --stage: #080ec5;
+  --flash: #ff661c;
+  --chalk: #fffdf6;
+  --poster: Express, Impact, sans-serif;
   --festival-paper: #f7f7fa;
   --festival-panel: #eceef5;
   --festival-notice: #f0eee7;
@@ -199,4 +203,169 @@ html[data-surface="festival"] {
   .festival-index-links:has(.festival-families) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .festival-facts > div { grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr); }
   .festival-registration { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+}
+
+/* Hallmark · Dance Express · full redesign · festival poster */
+/* Keep the title clear of the leap and the edition actions ahead of the art. */
+@font-face {
+  font-family: Express;
+  font-weight: 200 700;
+  font-display: swap;
+  src: url("/festival-assets/oswald.ttf") format("truetype");
+}
+.express {
+  --edge: max(5vw, (100% - 96rem) / 2);
+}
+.express .masthead {
+  max-width: none;
+  padding: .875rem var(--edge);
+  gap: 0 2rem;
+  border: 0;
+  font-weight: 600;
+}
+.express .masthead a {
+  color: var(--color-ink);
+  text-decoration: none;
+  gap: .45rem;
+}
+.express .masthead .wordmark {
+  font: 700 1.55rem/1 var(--poster);
+  text-transform: uppercase;
+  letter-spacing: -.045em;
+  transform: skewX(-10deg);
+}
+.express .wordmark::before {
+  content: "";
+  width: 1.5rem;
+  height: 1.3rem;
+  transform: skewX(-18deg);
+  background: repeating-linear-gradient(90deg, var(--flash) 0 24%, transparent 24% 38%);
+}
+.express .languages a { padding-inline: .65rem; }
+.express .masthead a:hover, .express .languages [aria-current] {
+  text-decoration: underline;
+  text-decoration-color: var(--flash);
+  text-decoration-thickness: 3px;
+  text-underline-offset: .4em;
+}
+.express main { max-width: none; padding: 0; }
+.express main > :is(section, .festival-edition-intro) {
+  max-width: var(--container);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+.express :is(.festival-index-heading, .festival-edition-opening) {
+  position: relative;
+  isolation: isolate;
+  margin: 0;
+  border-radius: 0;
+  padding: 4vw var(--edge);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  background: var(--stage);
+  color: var(--chalk);
+  --color-muted: var(--chalk);
+  --color-accent: var(--chalk);
+  --color-focus: var(--chalk);
+  --color-rule-2: color-mix(in srgb, var(--chalk) 40%, transparent);
+}
+.express .festival-index-heading { min-height: calc(100svh - 4.5rem); }
+.express-art {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: -1;
+  height: 100%;
+  width: 68%;
+  object-fit: cover;
+  object-position: 30% top;
+  --fade: linear-gradient(90deg, transparent, black 35%);
+  mask-image: var(--fade), linear-gradient(transparent, black 5%, black 95%, transparent);
+  mask-composite: intersect;
+}
+.express .festival-edition-opening .express-art {
+  width: 56%;
+  --fade: linear-gradient(90deg, transparent 10%, black 47%);
+}
+@media (min-width: 48.01rem) {
+  .express-art {
+    max-height: 55vw;
+    margin-block: auto;
+  }
+  .express .festival-edition-opening .express-art {
+    max-height: 43vw;
+    object-position: 55% top;
+  }
+}
+.express .festival-heading-copy { gap: 1rem; }
+.express .festival-heading-copy h1 {
+  font: 700 clamp(3rem, 6vw, 7rem)/1.04 var(--poster);
+  letter-spacing: -.045em;
+  text-transform: uppercase;
+}
+.express .festival-index-heading h1 {
+  font-size: min(12.5vw, 14rem);
+  line-height: .96;
+  transform: skewX(-8deg) translateX(.045em);
+  margin-block-end: 1.5rem;
+  max-width: 3.4em;
+}
+.express-category {
+  display: flex;
+  align-items: center;
+  gap: .7em;
+  font-size: clamp(1.25rem, 2vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -.035em;
+}
+.express-category::before {
+  content: "";
+  width: 1.7em;
+  height: .23em;
+  background: var(--flash);
+  transform: skewX(-24deg);
+}
+.express .festival-index-heading p:not([class]) {
+  font-size: clamp(1rem, 1.3vw, 1.4rem);
+  max-width: 34ch;
+}
+.express .festival-actions a:not(.primary), .express .festival-edition-nav a { color: inherit; }
+.express .festival-edition-nav { grid-column: 1 / -1; background: var(--stage); }
+.express .festival-edition-nav a:is([aria-current], :hover) { background: var(--chalk); color: var(--stage); }
+.express .festival-policy { color: var(--color-ink); background: var(--color-paper); }
+.express .festival-heading-copy .primary, .express .festival-index-heading .festival-text-link {
+  background: var(--chalk);
+  color: var(--stage);
+  padding: .8rem 1.4rem;
+  border-radius: .5rem;
+  text-decoration: none;
+}
+.express .festival-index-heading .festival-text-link:hover { text-decoration: underline; }
+.express .festival-heading-copy .primary:hover { text-decoration: underline; }
+@media (prefers-reduced-motion: no-preference) {
+  .express-art { animation: express-arrival .75s ease-out; }
+  @keyframes express-arrival { from { opacity: .6; transform: translateX(2%); } }
+}
+@media (max-width: 48rem) {
+  .express .masthead { gap: 0 .75rem; padding-block: .5rem; }
+  .express .masthead .wordmark { font-size: 1.15rem; }
+  .express .languages { margin-inline: auto; }
+  .express :is(.festival-index-heading, .festival-edition-opening) {
+    grid-template-columns: minmax(0, 1fr);
+    padding-block: 2rem;
+    gap: 1.5rem;
+    min-height: auto;
+  }
+  .express .festival-index-heading h1 { font-size: 25vw; margin-block-end: .5rem; }
+  .express .festival-heading-copy { gap: .65rem; }
+  .express .festival-index-heading { min-height: calc(100svh - 6.5rem); }
+  .express .festival-edition-opening .express-art, .express-art {
+    position: static;
+    width: 112%;
+    max-width: none;
+    height: auto;
+    min-height: 76vw;
+    object-position: 68% top;
+    margin: -1rem -6% -2rem;
+    mask-image: linear-gradient(transparent, black 6%);
+  }
+  .express .opening-artwork { grid-area: auto; }
 }

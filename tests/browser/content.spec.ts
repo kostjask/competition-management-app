@@ -39,6 +39,9 @@ async function install(page: Page, locale: Locale = "en", width = 390) {
       if (!revision || revision.id !== revisionId) return failure(404, "recordNotFound");
       const payload = revision.payload;
       const content: CmsPublic = { kind: payload.kind, identity: null, revisionId: revision.id, publishedAt: revision.createdAt, requestedLocale, primaryLocale: "et", fields: ["title", "introduction"].flatMap(key => { const text = key === "title" ? payload.title : payload.introduction; return text ? [{ path: key, value: cmsText(text, requestedLocale) }] : []; }), images: [], links: [], facts: null, policyChanged: false, contact: { email: payload.contact.email, phone: null }, action: { kind: "contact", email: payload.contact.email, phone: null }, timetable: [], profiles: [], classes: [], brand: null, startsOn: null, endsOn: null };
+      if (payload.kind === "FESTIVAL_EDITION") content.schedule = payload.schedule?.map(({ title, location, ...slot }) => ({
+        ...slot, title: cmsText(title, requestedLocale), location: location && cmsText(location, requestedLocale),
+      }));
       return route.fulfill({ json: { content, issues: cmsReadiness(payload), policyDigest: state.policyDigest, facts: doc.facts } });
     }
     if (path.endsWith("/revisions") && method === "GET") {
@@ -58,6 +61,34 @@ async function install(page: Page, locale: Locale = "en", width = 390) {
     if (state.lost) { state.lost = false; return route.abort(); } return route.fulfill({ json: receipt });
   }); return state;
 }
+test("director can add a public schedule to an older festival draft and preview the saved item", async ({ page }) => {
+  const state = await install(page);
+  const document = cmsDocument("FESTIVAL_EDITION", randomUUID());
+  if (document.draft.payload.kind !== "FESTIVAL_EDITION") throw new Error("Expected a festival edition");
+  delete document.draft.payload.schedule;
+  document.editionId = randomUUID();
+  document.slug = "2029";
+  document.festivalSlug = "dance-express";
+  state.documents.push(document);
+  await page.goto(`/app/content/editions/${document.editionId}`);
+  await page.locator("#cms-section").selectOption("schedule");
+  await page.locator("#cms-schedule").getByRole("button", { name: `${label("add")} ${label("schedule")}`, exact: true }).click();
+  await page.locator('[id="cms-schedule.0.date"]').fill("2029-11-17");
+  await page.locator('[id="cms-schedule.0.start"]').fill("10:00");
+  await page.locator('[id="cms-schedule.0.end"]').fill("09:00");
+  await page.locator('[id="cms-schedule.0.title-sourceText"]').fill("Avamine");
+  const save = page.getByRole("button", { name: label("save"), exact: true });
+  await save.click();
+  await expect(page.locator('[id="cms-schedule.0.end"]')).toHaveAttribute("aria-invalid", "true");
+  expect(state.writes).toHaveLength(0);
+  await page.locator('[id="cms-schedule.0.end"]').fill("10:30");
+  await save.click();
+  await expect(page.getByText(label("saved"), { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: label("preview"), exact: true }).click();
+  await expect(page.locator(".cms-preview")).toContainText("Avamine");
+  await expect(page.locator(".cms-preview")).toContainText("10:00 – 10:30");
+  expect(state.publishCount).toBe(0);
+});
 for (const locale of ["et", "en", "ru"] as const) {
   test(`${locale} director chooses the Dance Express homepage edition and recovers a lost response`, async ({ page }, info) => {
     const state = await install(page, locale, locale === "en" ? 1440 : 320);

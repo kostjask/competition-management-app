@@ -108,6 +108,8 @@ export const contentTranslations = {
   external: { et: "Kontrollitud väline link", en: "Reviewed external link", ru: "Проверенная внешняя ссылка" }, internal: { et: "Sisemine (veel suletud)", en: "Internal (not released)", ru: "Внутренняя (ещё закрыта)" },
   availableFrom: { et: "Saadaval alates (UTC ISO)", en: "Available from (UTC ISO)", ru: "Доступно с (UTC ISO)" }, availableUntil: { et: "Saadaval kuni (UTC ISO)", en: "Available until (UTC ISO)", ru: "Доступно до (UTC ISO)" },
   reviewed: { et: "Link ja väljaanne on kontrollitud", en: "Link and edition reviewed", ru: "Ссылка и выпуск проверены" },
+  schedule: { et: "Festivali ajakava", en: "Festival schedule", ru: "Расписание фестиваля" },
+  scheduleHelp: { et: "Sisesta ajad festivali kohalikus ajas. Ajakava avaldatakse koos festivali väljaandega.", en: "Enter times in the festival’s local time. The schedule goes public when you publish the edition.", ru: "Укажите время по местному времени фестиваля. Расписание станет доступно после публикации выпуска." },
   results: { et: "Ajalooliste tulemuste lingid", en: "Historical result links", ru: "Ссылки на исторические результаты" }, editionLabel: { et: "Väljaande tähis", en: "Edition label", ru: "Обозначение выпуска" }, date: { et: "Kuupäev", en: "Date", ru: "Дата" }, locale: { et: "Keel", en: "Language", ru: "Язык" },
   add: { et: "Lisa", en: "Add", ru: "Добавить" }, remove: { et: "Eemalda", en: "Remove", ru: "Удалить" }, clear: { et: "Tühjenda", en: "Clear", ru: "Очистить" },
   up: { et: "Liiguta üles", en: "Move up", ru: "Переместить вверх" }, down: { et: "Liiguta alla", en: "Move down", ru: "Переместить вниз" },

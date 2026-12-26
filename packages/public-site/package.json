@@ -8,6 +8,7 @@
     ".": "./dist/index.js",
     "./site.css": "./dist/site.css",
     "./leap.webp": "./assets/leap.webp",
+    "./express.webp": "./assets/express.webp",
     "./oswald.ttf": "./assets/oswald.ttf",
     "./OFL.txt": "./assets/OFL.txt"
   },

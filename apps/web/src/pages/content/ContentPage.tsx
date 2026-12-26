@@ -157,7 +157,9 @@ export default function ContentPage() {
     setConfirmation({ path, body, text, publication });
     setReviewed(false);
   };
-  const keys = base ? Object.keys(record(local)).filter(key => key !== "kind" && (key in contentFields || key === "handoff")) : [];
+  const localFields = record(local);
+  const keys = base ? Object.keys(base.kind === "FESTIVAL_EDITION" ? { ...localFields, schedule: localFields.schedule } : localFields)
+    .filter(key => key !== "kind" && (key in contentFields || key === "handoff")) : [];
   const section = keys.includes(query.get("section") ?? "") ? query.get("section")! : "title";
   const update = (key: string, value: unknown) => { trigger.current = null; setLocal((previous: unknown) => setField(previous, [key], value)); setPreview(undefined); setConfirmation(undefined); setReviewed(false); setAck(undefined); setErrors([]); };
   const parsed = CmsPayloadSchema.safeParse(local); const issues = preview?.issues ?? (parsed.success ? cmsReadiness(parsed.data) : []); const locked = busy || !!pending || !!base?.archived;
@@ -309,6 +311,7 @@ export default function ContentPage() {
           </select>
           {linkedField && <p className="cms-help">{t("linkedFields")}</p>}
           <fieldset disabled={locked || linkedField} className="cms-form" key={section}>
+            {section === "schedule" && <p className="cms-help">{t("scheduleHelp")}</p>}
             {section === "handoff" ? <HandoffField value={record(local).handoff} locale={locale} onChange={value => update("handoff", value)} />
               : <ContentField field={contentFields[section]!} value={record(local)[section]} path={section} locale={locale} root={local} document={base} festivals={index.festivals} errors={errors} onChange={value => update(section, value)} />}
           </fieldset>

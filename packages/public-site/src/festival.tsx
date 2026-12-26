@@ -6,20 +6,28 @@ import { editionSections, publicPath, type PublicRoute } from "./routes";
 type EditionSummary = CmsPublicPortal["editions"][number];
 const periods = ["upcoming", "past", "undated"] as const;
 
-export function FestivalHome({ content, route }: { content: CmsPublic | null; route: PublicRoute }) {
+function ExpressArt() {
+  return <img className="express-art" src="/festival-assets/express.webp" alt="" width="1536" height="1024" fetchPriority="high" />;
+}
+
+export function FestivalHome({ content, route, workspaceAvailable }: { content: CmsPublic | null; route: PublicRoute; workspaceAvailable: boolean }) {
   const { locale } = route;
   const copy = publicCopy[locale];
   if (content?.kind === "FESTIVAL_EDITION" && content.identity) {
-    return <FestivalEdition content={content} route={{ ...route, ...content.identity }} homepage />;
+    return <FestivalEdition content={content} route={{ ...route, ...content.identity }} homepage workspaceAvailable={workspaceAvailable} />;
   }
   const intro = content ? field(content, "introduction") : undefined;
   return <>
     <header className="festival-heading festival-index-heading">
       <div className="festival-heading-copy">
         <h1>{festivalName}</h1>
+        <p className="express-category">{copy.danceFestival}</p>
         {intro ? <Text value={intro} locale={locale} /> : <p>{copy.betweenEditions}</p>}
+        {workspaceAvailable && <StudioWorkspaceLink locale={locale} />}
       </div>
-      {content && <Image content={content} path="brand.artwork" eager className="festival-index-artwork" />}
+      {content && publicImage(content, "brand.artwork")
+        ? <Image content={content} path="brand.artwork" eager className="festival-index-artwork" />
+        : <ExpressArt />}
     </header>
     {content && hasPublicContact(content) && <section id="contact" className="festival-contact" aria-labelledby="festival-home-contact">
       <h2 id="festival-home-contact">{copy.contact}</h2>
@@ -153,7 +161,11 @@ function PolicyNotice({ content, locale }: { content: CmsPublic; locale: CmsLoca
   return content.policyChanged && <p className="notice festival-policy" role="note">{hasPublicContact(content) ? copy.policy : copy.policyWithoutContact}</p>;
 }
 
-function EditionOpening({ content, route, homepage }: { content: CmsPublic; route: PublicRoute; homepage: boolean }) {
+function StudioWorkspaceLink({ locale }: { locale: CmsLocale }) {
+  return <a className="festival-text-link" href={`/app/applications/current?lang=${locale}`}>{publicCopy[locale].studioWorkspace}</a>;
+}
+
+function EditionOpening({ content, route, homepage, workspaceAvailable }: { content: CmsPublic; route: PublicRoute; homepage: boolean; workspaceAvailable: boolean }) {
   const { locale } = route;
   const copy = publicCopy[locale];
   const title = field(content, "title");
@@ -172,14 +184,16 @@ function EditionOpening({ content, route, homepage }: { content: CmsPublic; rout
       <PolicyNotice content={content} locale={locale} />
       {!canRegister && !content.policyChanged && <p className="festival-fact-detail">{copy.registrationUnavailable}</p>}
       {!canRegister && !canContact && <p className="festival-fact-detail">{copy.noOrganizerContacts}</p>}
-      {action && <div className="festival-actions">
-        <a className="primary" href={publicPath(route, locale, action)}>{actionLabel[action]}</a>
+      {(action || content.schedule?.length || workspaceAvailable) ? <div className="festival-actions">
+        {action && <a className="primary" href={publicPath(route, locale, action)}>{actionLabel[action]}</a>}
+        {!!content.schedule?.length && <a className="festival-text-link" href="#schedule">{copy.viewSchedule}</a>}
         {canRegister && hasRules && <a className="festival-text-link" href={publicPath(route, locale, "rules")}>{copy.viewRules}</a>}
         {!canRegister && canContact && action !== "contact" && <a className="festival-text-link" href={publicPath(route, locale, "contact")}>{copy.contactOrganizer}</a>}
-      </div>}
+        {workspaceAvailable && <StudioWorkspaceLink locale={locale} />}
+      </div> : null}
     </div>
     <EditionNav route={route} homepage={homepage} />
-    <Image content={content} path="brand.artwork" eager className="opening-artwork" />
+    {homepage && !hasArtwork ? <ExpressArt /> : <Image content={content} path="brand.artwork" eager className="opening-artwork" />}
   </header>;
 }
 
@@ -245,13 +259,38 @@ function FestivalDetails({ content, route }: { content: CmsPublic; route: Public
   }
 }
 
-export function FestivalEdition({ content, route, homepage = false }: { content: CmsPublic; route: PublicRoute; homepage?: boolean }) {
+function FestivalSchedule({ content, locale }: { content: CmsPublic; locale: CmsLocale }) {
+  if (!content.schedule?.length) return null;
+  const copy = publicCopy[locale];
+  return <section id="schedule" className="festival-period" tabIndex={-1} aria-labelledby="festival-schedule-title">
+    <h2 id="festival-schedule-title">{copy.festivalSchedule}</h2>
+    <p className="festival-fact-detail">{content.facts?.timeZone ?? copy.localTime}</p>
+    <ul className="edition-list">
+      {content.schedule.map(row => <li key={row.id}>
+        <div>
+          <strong lang={row.title.lang}>{row.title.text}</strong>
+          <Fallback value={row.title} locale={locale} />
+          {row.location && <Text value={row.location} locale={locale} />}
+        </div>
+        <p className="festival-row-date">
+          <time dateTime={row.date}>{formatDate(row.date, locale)}</time>{" · "}
+          <time dateTime={`${row.date}T${row.start}`}>{row.start}</time>
+          {row.end && <>{" – "}<time dateTime={`${row.date}T${row.end}`}>{row.end}</time></>}
+        </p>
+      </li>)}
+    </ul>
+  </section>;
+}
+
+export function FestivalEdition({ content, route, homepage = false, workspaceAvailable = false }: {
+  content: CmsPublic; route: PublicRoute; homepage?: boolean; workspaceAvailable?: boolean;
+}) {
   const { locale } = route;
   const copy = publicCopy[locale];
   const title = field(content, "title");
   const overview = route.section === "home";
   return <>
-    {overview ? <EditionOpening content={content} route={route} homepage={homepage} /> : <header className="festival-heading festival-detail-heading">
+    {overview ? <EditionOpening content={content} route={route} homepage={homepage} workspaceAvailable={workspaceAvailable} /> : <header className="festival-heading festival-detail-heading">
       <div className="festival-heading-copy">
         <h1>{route.section === "results" ? copy.resultsArchive : copy[route.section]}</h1>
         <p className="festival-fact-detail" lang={title?.lang}>{title?.text}</p>
@@ -259,7 +298,10 @@ export function FestivalEdition({ content, route, homepage = false }: { content:
       </div>
     </header>}
     {!overview && <EditionNav route={route} />}
-    {overview ? <div className="festival-edition-intro"><Text value={field(content, "introduction")} locale={locale} /></div>
+    {overview ? <>
+      <div className="festival-edition-intro"><Text value={field(content, "introduction")} locale={locale} /></div>
+      <FestivalSchedule content={content} locale={locale} />
+    </>
       : <FestivalDetails content={content} route={route} />}
   </>;
 }

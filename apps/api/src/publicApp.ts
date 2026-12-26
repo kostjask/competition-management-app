@@ -23,8 +23,7 @@ export function createPublicApp(prisma: PrismaClient, input: PublicSiteOptions, 
   const app = express(); app.disable("x-powered-by"); app.disable("etag"); app.set("trust proxy", false);
   app.use(observeHttp(workspaceDirectory ? "workspace" : options.surface));
   app.use(securityHeaders);
-  const fonts = options.surface === "studio" ? "font-src 'self'; " : "";
-  app.use((_req, res, next) => { res.set("Content-Security-Policy", `default-src 'none'; style-src 'self'; img-src 'self'; ${fonts}script-src 'none'; object-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'`); next(); });
+  app.use((_req, res, next) => { res.set("Content-Security-Policy", "default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; script-src 'none'; object-src 'none'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"); next(); });
   app.use((req, res, next) => {
     if (req.headers.host !== new URL(options.origins[options.surface]).host) { res.status(421).end(); return; }
     next();
@@ -42,10 +41,9 @@ export function createPublicApp(prisma: PrismaClient, input: PublicSiteOptions, 
     });
   }
   app.get("/site.css", (_req, res, next) => { res.sendFile(require.resolve("@dance/public-site/site.css"), { cacheControl: false, lastModified: false, etag: false }, error => { if (error) next(error); }); });
-  if (options.surface === "studio") {
-    for (const file of ["leap.webp", "oswald.ttf", "OFL.txt"]) {
-      app.get(`/studio-assets/${file}`, (_req, res) => res.sendFile(require.resolve(`@dance/public-site/${file}`)));
-    }
+  const image = options.surface === "studio" ? "leap.webp" : "express.webp";
+  for (const file of [image, "oswald.ttf", "OFL.txt"]) {
+    app.get(`/${options.surface}-assets/${file}`, (_req, res) => res.sendFile(require.resolve(`@dance/public-site/${file}`)));
   }
   app.use("/api/v1/public", publicContentRouter(prisma));
   app.get("/", (_req, res) => { res.redirect(302, "/et"); });
@@ -103,7 +101,7 @@ export function createPublicApp(prisma: PrismaClient, input: PublicSiteOptions, 
     try {
       const values = await variants(route); const data = values[route.locale];
       if (route.festivalSlug && !route.editionSlug && "editions" in data && !data.festivals.some(row => row.slug === route.festivalSlug) && !data.editions.some(row => row.festivalSlug === route.festivalSlug)) { notFound(); return; }
-      res.type("html").send(renderPublicPage({ route, data, variants: values, origins: options.origins }));
+      res.type("html").send(renderPublicPage({ route, data, variants: values, origins: options.origins, workspaceAvailable: !!workspaceDirectory }));
     } catch (error) {
       if (missing(error)) { notFound(); return; }
       markRequestFailure(res, "public_read_unavailable");

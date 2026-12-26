@@ -12,12 +12,13 @@ async function start() {
   const servers: Server[]=[];
   const origins={studio:"",festival:""};
   const state={fallback:false,missing:false,failed:false,policyChanged:false,external:false,sparseStudio:false,
-    archivedOnly:false,artwork:false,homepage:"edition" as "edition"|"portal"|"empty",brand:"forest" as NonNullable<CmsPublic["brand"]>};
+    archivedOnly:false,artwork:false,homepage:"edition" as "edition"|"portal"|"empty",brand:"forest" as NonNullable<CmsPublic["brand"]>,
+    schedule:false,workspaceAvailable:false};
   for(const surface of ["studio","festival"] as const) {
     const server=createServer((req,res)=>{
       res.setHeader("Cache-Control","no-store");
       res.setHeader("Content-Security-Policy","default-src 'none'; style-src 'self'; img-src 'self'; font-src 'self'; script-src 'none'");
-      if(surface==="studio" && (req.url==="/studio-assets/leap.webp" || req.url==="/studio-assets/oswald.ttf")) {
+      if(req.url===`/${surface}-assets/oswald.ttf` || req.url===(surface==="studio"?"/studio-assets/leap.webp":"/festival-assets/express.webp")) {
         res.setHeader("Content-Type",req.url.endsWith(".ttf")?"font/ttf":"image/webp");
         res.end(readFileSync("packages/public-site/assets/"+req.url.split("/").pop()));return;
       }
@@ -49,6 +50,9 @@ async function start() {
           if(surface==="festival") {
             content.brand=state.brand;
             content.facts={startsAt:"2026-11-17T10:00:00Z",endsAt:"2026-11-18T16:00:00Z",timeZone:"Europe/Tallinn",venue:"Example festival venue",registrationDeadline:"2026-11-01T22:00:00Z"};
+            const opening = { et: "Avamine", en: "Opening ceremony", ru: "Церемония открытия" };
+            if(state.schedule) content.schedule=[{id:ids.asset,date:"2026-11-17",start:"12:00",end:"12:30",
+              title:{text:opening[locale],lang:locale,fallback:false},location:{text:"Example festival hall",lang:locale,fallback:false}}];
             if(route.editionSlug==="2025"){
               const title=content.fields.find(row=>row.path==="title");
               if(title)title.value.text="Dance Express 2025";
@@ -64,7 +68,7 @@ async function start() {
         }
       };
       const variants={et:read("et"),en:read("en"),ru:read("ru")};
-      res.end(renderPublicPage({route,data:variants[route.locale],variants,origins}));
+      res.end(renderPublicPage({route,data:variants[route.locale],variants,origins,workspaceAvailable:state.workspaceAvailable}));
     });
     server.listen(0,"127.0.0.1");await once(server,"listening");
     const address=server.address();if(!address||typeof address==="string")throw new Error("Missing fixture port");
@@ -73,6 +77,36 @@ async function start() {
   return {origins,state,close:async()=>{await Promise.all(servers.map(server=>new Promise<void>(resolve=>{server.close(()=>resolve());server.closeAllConnections();})));}};
 }
 test.use({javaScriptEnabled:false});
+for (const locale of ["et", "en", "ru"] as const) {
+  test(`${locale} visitors can read the festival schedule and find the studio workspace without JavaScript`, async ({ page }, testInfo) => {
+    const f = await start();
+    try {
+      f.state.schedule = true;
+      f.state.workspaceAvailable = true;
+      await page.setViewportSize({ width: locale === "en" ? 1440 : 320, height: 900 });
+      await page.emulateMedia({ colorScheme: locale === "en" ? "light" : "dark" });
+      const copy = publicCopy[locale];
+      await page.goto(`${f.origins.festival}/${locale}`);
+      await expect(page.getByText("Example festival venue", { exact: true })).toBeVisible();
+      await expect(page.getByRole("link", { name: copy.studioWorkspace })).toHaveAttribute("href", `/app/applications/current?lang=${locale}`);
+      await page.getByRole("link", { name: copy.viewSchedule }).click();
+      const schedule = page.getByRole("region", { name: copy.festivalSchedule });
+      await expect(page).toHaveURL(/#schedule$/);
+      await expect(schedule).toBeFocused();
+      await expect(schedule).toContainText("12:00");
+      await expect(schedule).toContainText("12:30");
+      await expect(schedule).toContainText("Example festival hall");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await page.screenshot({path:testInfo.outputPath("festival-schedule.png"),fullPage:true});
+      f.state.schedule = false;
+      f.state.workspaceAvailable = false;
+      await page.reload();
+      await expect(schedule).toHaveCount(0);
+      await expect(page.getByRole("link", { name: copy.viewSchedule })).toHaveCount(0);
+      await expect(page.getByRole("link", { name: copy.studioWorkspace })).toHaveCount(0);
+    } finally { await f.close(); }
+  });
+}
 const appearances = [{surface:"studio",mode:"light"},{surface:"studio",mode:"dark"},{surface:"festival",mode:"light"},{surface:"festival",mode:"dark"}] as const;
 for(const locale of ["et","en","ru"] as const)for(const width of [320,375,390,768,1280,1440,1920])for(const {surface,mode} of appearances) {
   test(`${surface} ${locale} readable without JavaScript at ${width}px in ${mode}`,async({page},testInfo)=>{
@@ -91,7 +125,8 @@ for(const locale of ["et","en","ru"] as const)for(const width of [320,375,390,76
         const openingBackground=opening?getComputedStyle(opening).backgroundColor:background;
         const previewBackground=preview&&getComputedStyle(preview).backgroundColor!=="rgba(0, 0, 0, 0)"?getComputedStyle(preview).backgroundColor:openingBackground;
         return {body:ratio(style.color,background),link:ratio(getComputedStyle(document.querySelector(".masthead>a")!).color,background),muted:ratio(token("--color-muted"),background),primary:ratio(token("--color-accent-ink"),token("--color-accent")),focus:ratio(token("--color-focus"),background),boundary:ratio(token("--color-control"),background),
-          preview:ratio(token("--color-accent"),previewBackground),previewMuted:ratio(token("--color-muted"),previewBackground),
+          preview:ratio(getComputedStyle(preview??opening??document.body).getPropertyValue("--color-accent").trim(),previewBackground),
+          previewMuted:ratio(getComputedStyle(preview??opening??document.body).getPropertyValue("--color-muted").trim(),previewBackground),
           openingFocus:ratio(opening?getComputedStyle(opening).getPropertyValue("--color-focus").trim():token("--color-focus"),openingBackground)};
       });
       for(const key of ["body","link","muted","primary","preview","previewMuted"] as const)expect(contrasts[key],key).toBeGreaterThanOrEqual(4.5);
@@ -257,8 +292,18 @@ test("Dance Express between editions retains published contact and localized nav
     await page.locator(".languages a[lang=ru]").click();
     await expect(page).toHaveURL(f.origins.festival+"/ru");
     f.state.homepage="empty";
+    f.state.workspaceAvailable=true;
     await page.reload();
+    const workspace=page.getByRole("link",{name:publicCopy.ru.studioWorkspace});
+    await expect(workspace).toBeVisible();
+    expect(await workspace.evaluate(link=>{
+      const style=getComputedStyle(link);
+      return style.color!==style.backgroundColor;
+    })).toBe(true);
     await expect(page.locator("main")).toContainText(publicCopy.ru.betweenEditions);
+    await expect(page.locator("main")).toContainText(publicCopy.ru.danceFestival);
+    await expect.poll(()=>page.locator(".express-art").evaluate((img:HTMLImageElement)=>img.naturalWidth)).toBeGreaterThan(0);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
     await expect(page.locator("address")).toHaveCount(0);
   } finally {await f.close();}
 });

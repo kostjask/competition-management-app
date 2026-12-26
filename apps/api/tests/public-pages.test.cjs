@@ -8,9 +8,9 @@ Object.assign(process.env,{NODE_ENV:'test',DEV_AUTH:'false',DATABASE_URL:'postgr
 const {createPublicApp}=require('../dist/publicApp');
 const {PublicSiteOptionsSchema}=require('../dist/config/public');
 const origins={studio:'https://studio.example.invalid',festival:'https://festival.example.invalid'};
-async function fixture(t,{fail=false}={}) {
+async function fixture(t,{fail=false,surface='studio'}={}) {
   let reads=0;const prisma={$transaction:async work=>{reads++;if(fail)throw new Error('PRIVATE database detail');return work({contentDocument:{findFirst:async()=>null}});}};
-  const app=createPublicApp(prisma,{surface:'studio',origins});const server=app.listen(0,'127.0.0.1');await once(server,'listening');
+  const app=createPublicApp(prisma,{surface,origins});const server=app.listen(0,'127.0.0.1');await once(server,'listening');
   t.after(()=>new Promise(resolve=>{server.close(resolve);server.closeAllConnections();}));
   return {reads:()=>reads,request:(path,options={})=>new Promise((resolve,reject)=>{
     const req=require('node:http').request({hostname:'127.0.0.1',port:server.address().port,path,method:options.method??'GET',headers:{Host:'studio.example.invalid',...options.headers}},res=>{const chunks=[];res.on('data',chunk=>chunks.push(chunk));res.on('end',()=>resolve(new Response(Buffer.concat(chunks).length?Buffer.concat(chunks):null,{status:res.statusCode,headers:res.headers})));});req.on('error',reject);req.end();
@@ -19,6 +19,18 @@ async function fixture(t,{fail=false}={}) {
 test('public configuration requires exact distinct origins and forbids credentialed/non-HTTPS remote origins',()=>{
   for(const studio of ['https://user:secret@example.invalid','https://example.invalid/path','http://remote.invalid','javascript:alert(1)'])assert.equal(PublicSiteOptionsSchema.safeParse({surface:'studio',origins:{...origins,studio}}).success,false);
   assert.equal(PublicSiteOptionsSchema.safeParse({surface:'studio',origins:{studio:origins.studio,festival:origins.studio}}).success,false);
+});
+test('festival serves its own poster and font without exposing studio files',async t=>{
+  const f=await fixture(t,{surface:'festival'});
+  const request=path=>f.request(path,{headers:{Host:'festival.example.invalid'}});
+  const art=await request('/festival-assets/express.webp');
+  assert.equal(art.status,200);
+  assert.equal(art.headers.get('content-type'),'image/webp');
+  assert.match(art.headers.get('content-security-policy'),/font-src 'self'/);
+  assert.equal((await request('/festival-assets/oswald.ttf')).status,200);
+  assert.equal((await request('/festival-assets/leap.webp')).status,404);
+  assert.equal((await request('/studio-assets/leap.webp')).status,404);
+  assert.equal(f.reads(),0);
 });
 test('studio serves only the bundled artwork and licensed font assets without a CMS read',async t=>{
   const f=await fixture(t);
