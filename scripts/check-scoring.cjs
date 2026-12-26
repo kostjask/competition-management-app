@@ -1,5 +1,85 @@
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
+const { musicUpload } = require('./music-fixture.cjs');
+
+async function registerStudio(req, prefix, owner, ownerToken) {
+  const path = prefix + '/studio-registrations';
+  const application = await req(path, 'POST', {
+    operationId: randomUUID(), name: 'Exact scoring studio',
+    representativeName: owner.name, representativeEmail: owner.email,
+  }, ownerToken);
+  assert.equal(application.status, 201, JSON.stringify(application.body));
+  const { studioId, studio, revision } = application.body;
+  assert.equal(application.body.status, 'PENDING');
+  assert.equal(studio.approvalStatus, 'PENDING');
+
+  const decision = await req(path + '/' + studioId, 'PATCH', {
+    status: 'APPROVED', revision, studioRevision: studio.revision,
+  });
+  assert.equal(decision.status, 200, JSON.stringify(decision.body));
+  const roster = prefix + '/studios/' + studioId + '/dancers';
+  assert.equal((await req(roster, 'GET', undefined, ownerToken)).status, 403, 'Event approval alone cannot unlock the roster');
+  const approval = await req('/studios/' + studioId + '/approval', 'PATCH', {
+    status: 'APPROVED', expectedRevision: decision.body.studio.revision, operationId: randomUUID(),
+  });
+  assert.equal(approval.status, 200, JSON.stringify(approval.body));
+  const dancer = await req(roster, 'POST', {
+    operationId: randomUUID(), firstName: 'Private', lastName: 'Dancer', birthDate: '2010-01-01',
+  }, ownerToken);
+  assert.equal(dancer.status, 201, JSON.stringify(dancer.body));
+  return { studioId, dancerId: dancer.body.id };
+}
+
+async function acceptMusic({ req, baseUrl, prefix, studioId, performanceId, ownerToken }) {
+  const path = prefix + '/studios/' + studioId + '/music';
+  const policy = { allowedMime: ['audio/wav'], maxBytes: 20000, maxDurationMs: 1000,
+    deadline: '2099-01-01T00:00:00Z', exceptionUntil: '2099-01-02T00:00:00Z' };
+  const configured = await req(prefix + '/music-configuration', 'PUT', { expectedRevision: 0, policy });
+  assert.equal(configured.status, 200);
+  const trackId = randomUUID();
+  const created = await req(path, 'POST', { operationId: randomUUID(), trackId, performanceId }, ownerToken);
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const { form, headers } = musicUpload({
+    operationId: randomUUID(), expectedRevision: created.body.track.revision, policyRevision: configured.body.revision,
+  });
+  const uploaded = await fetch(baseUrl + '/api/v1' + path + '/' + trackId + '/versions', {
+    method: 'POST', headers: { ...headers, Authorization: 'Bearer ' + ownerToken }, body: form, signal: AbortSignal.timeout(10000),
+  });
+  assert.equal(uploaded.status, 200);
+  let { track } = await uploaded.json();
+  const versionId = track.currentVersion.id;
+  for (const action of ['CONFIRM', 'ACCEPT']) {
+    const result = await req(path + '/' + trackId + '/commands', 'POST', {
+      action, versionId, operationId: randomUUID(), expectedRevision: track.revision,
+    }, action === 'CONFIRM' ? ownerToken : undefined);
+    assert.equal(result.status, 200, JSON.stringify(result.body));
+    track = result.body.track;
+  }
+  assert.equal(track.performanceId, performanceId);
+  assert.equal(track.currentVersion.id, versionId);
+  return track;
+}
+
+async function scheduleEntries({ req, prefix, stageId, sessionId, otherSession, moderatorId, performances }) {
+  const path = prefix + '/schedule';
+  let expectedRevision = (await req(path)).body.revision;
+  const command = async fields => {
+    const response = await req(path + '/commands', 'POST', { operationId: randomUUID(), expectedRevision, ...fields });
+    assert.equal(response.status, 200, JSON.stringify(response.body));
+    expectedRevision = response.body.revision;
+  };
+  await command({ action: 'CREATE_STAGE', id: stageId, name: 'Stage' });
+  const session = { action: 'CREATE_SESSION', stageId, bufferSec: 0, restSec: 0 };
+  await command({ ...session, id: sessionId, name: 'Session', startsAt: '2026-12-05T09:00:00Z', moderatorId });
+  await command({ ...session, id: otherSession, name: 'Private session', startsAt: '2026-12-05T10:00:00Z', moderatorId: null });
+  const queues = [{ sessionId, performanceIds: performances }, { sessionId: otherSession, performanceIds: [] }];
+  const preview = await req(path + '/preview', 'POST', { expectedRevision, queues });
+  assert.equal(preview.status, 200, JSON.stringify(preview.body));
+  assert.deepEqual(preview.body.conflicts, []);
+  await command({ action: 'SAVE', queues, previewToken: preview.body.previewToken });
+  const saved = (await req(path)).body.sessions.find(row => row.id === sessionId);
+  assert.deepEqual(saved.slots.map(slot => slot.performanceId), performances);
+}
 
 // Only called by the baseline in its verified random disposable database.
 module.exports = async function checkScoring({ client, baseUrl, adminToken, login }) {
@@ -40,20 +120,33 @@ module.exports = async function checkScoring({ client, baseUrl, adminToken, logi
   const preview = async setup => { const r = await req(url + '/preview', 'POST', { expectedRevision: (await read()).revision, setup }); assert.equal(r.status, 200, JSON.stringify(r.body)); return r.body; };
   const config = async setup => { const p = await preview(setup); const body = { action: 'CONFIGURE', setup, previewToken: p.previewToken, expectedRevision: p.revision, operationId: randomUUID() }; return { result: await req(url + '/commands', 'POST', body), body }; };
   const stageId = randomUUID(), sessionId = randomUUID(), otherSession = randomUUID();
-  await client.competitionStage.create({ data: { id: stageId, eventId: event.id, name: 'Stage' } });
-  await client.competitionSession.create({ data: { id: sessionId, eventId: event.id, stageId, name: 'Session', startsAt: new Date('2026-12-05T09:00:00Z'), moderatorId: moderator.id } });
-  await client.competitionSession.create({ data: { id: otherSession, eventId: event.id, stageId, name: 'Private session', startsAt: new Date('2026-12-05T10:00:00Z') } });
+  const stage = async next => { const e = await client.event.findUniqueOrThrow({ where: { id: event.id } }); return req(prefix, 'PATCH', { expectedRevision: e.revision, expectedStage: e.stage, stage: next }); };
+  const owner = await client.user.create({ data: {
+    email: 'scoring-owner@example.invalid', name: 'Synthetic representative', emailVerified: true, password: admin.password,
+  } });
+  const ownerToken = await login(baseUrl, owner.email);
   assert.equal((await req(prefix + '/entry-configuration', 'PUT', { expectedRevision: 0, settings: { basic: { enabled: false, deadline: null }, final: { enabled: true, deadline: null }, allowYounger: true, olderPercent: 100, requireTeacher: false, requireAuthor: false, nominations: [] } })).status, 200);
-  const studio = await client.studio.create({ data: { eventId: event.id, name: 'Exact scoring studio', approvalStatus: 'APPROVED', registrations: { create: { eventId: event.id, status: 'APPROVED' } }, dancers: { create: { firstName: 'Private', lastName: 'Dancer', birthDate: new Date('2010-01-01') } } }, include: { dancers: true } });
+  const { studioId, dancerId } = await registerStudio(req, prefix, owner, ownerToken);
   const performances = [];
   for (const title of ['First score', 'Second score']) {
-    const created = await req(prefix + '/performances', 'POST', { studioId: studio.id, title, durationSec: 60, categoryId: open.id, ageGroupId: event.ageGroups[0].id, formatId: event.formats[0].id, dancerIds: [studio.dancers[0].id] });
+    const created = await req(prefix + '/performances', 'POST', { studioId, title, durationSec: 60, categoryId: open.id, ageGroupId: event.ageGroups[0].id, formatId: event.formats[0].id, dancerIds: [dancerId] }, ownerToken);
     assert.equal(created.status, 201, JSON.stringify(created.body)); performances.push(created.body.id);
-    await client.scheduleSlot.create({ data: { eventId: event.id, sessionId, performanceId: created.body.id, position: performances.length } });
   }
-  const review = (await req(prefix + `/studios/${studio.id}/entry-review`)).body.checkpoints.find(c => c.kind === 'FINAL');
-  assert.equal((await req(prefix + `/studios/${studio.id}/entry-review/FINAL`, 'POST', { action: 'SUBMIT', operationId: randomUUID(), expectedRevision: review.revision, expectedReview: review.reviewToken })).status, 200);
-  await client.event.update({ where: { id: event.id }, data: { stage: 'DATA_REVIEW' } });
+
+  const track = await acceptMusic({ req, baseUrl, prefix, studioId, performanceId: performances[0], ownerToken });
+  const reviewPath = prefix + '/studios/' + studioId + '/entry-review';
+  const entryReview = (await req(reviewPath, 'GET', undefined, ownerToken)).body;
+  assert.ok(entryReview.music.entries.some(row => row.performanceId === performances[0] && row.status === 'ACCEPTED'),
+    'The submitted entry must have its own accepted track');
+  const review = entryReview.checkpoints.find(c => c.kind === 'FINAL');
+  const submission = await req(reviewPath + '/FINAL', 'POST', {
+    action: 'SUBMIT', operationId: randomUUID(), expectedRevision: review.revision, expectedReview: review.reviewToken,
+  }, ownerToken);
+  assert.equal(submission.status, 200, JSON.stringify(submission.body));
+  const submittedIds = submission.body.manifest.entries.map(row => row.id);
+  assert.deepEqual(submittedIds.sort(), [...performances].sort());
+  assert.equal((await stage('DATA_REVIEW')).status, 200);
+  await scheduleEntries({ req, prefix, stageId, sessionId, otherSession, moderatorId: moderator.id, performances });
   const templateId = randomUUID(), criterionId = randomUUID();
   const setup = { templates: [{ id: templateId, name: 'Synthetic exact rubric', criteria: [{ id: criterionId, label: { et: 'Tehnika', en: 'Technique', ru: 'Техника' }, instructions: { et: '', en: '', ru: '' }, min: '0', max: '10', step: '0.001', weightBps: 10000 }] }], bindings: [{ categoryId: open.id, templateId }], panels: [{ sessionId, judgeIds: judges.map(j => j.id) }] };
   assert.equal((await req(url + '/preview', 'POST', { expectedRevision: 0, setup, extra: true })).status, 400);
@@ -76,11 +169,10 @@ module.exports = async function checkScoring({ client, baseUrl, adminToken, logi
   await assert.rejects(client.scoringTemplate.update({ where: { id: templateId }, data: { name: 'mutated' } }));
   await assert.rejects(client.scoringCriterion.update({ where: { id: criterionId }, data: { max: 20000 } }));
   await assert.rejects(client.scoringPanel.create({ data: { sessionId, eventId: other.id, judgeId: judges[0].id } }));
-  const stage = async next => { const e = await client.event.findUniqueOrThrow({ where: { id: event.id } }); return req(prefix, 'PATCH', { expectedRevision: e.revision, expectedStage: e.stage, stage: next }); };
   assert.equal((await stage('SCHEDULED')).status, 200);
-  await client.studio.update({ where: { id: studio.id }, data: { approvalStatus: 'REJECTED' } });
+  await client.studio.update({ where: { id: studioId }, data: { approvalStatus: 'REJECTED' } });
   assert.equal((await stage('LIVE')).status, 409, 'Live entry rechecks current source eligibility, not only rubric readiness');
-  await client.studio.update({ where: { id: studio.id }, data: { approvalStatus: 'APPROVED' } });
+  await client.studio.update({ where: { id: studioId }, data: { approvalStatus: 'APPROVED' } });
   assert.equal((await stage('LIVE')).status, 200);
   assert.equal((await judgeRead(adminToken)).status, 403);
   assert.equal((await judgeRead(modToken)).status, 403);
@@ -231,7 +323,7 @@ module.exports = async function checkScoring({ client, baseUrl, adminToken, logi
   async function resultFixture(title, position, options = {}) {
     const { categoryId = seedEntry.categoryId, state = 'DONE', withdrawn = false, disqualified = false, values = [0, 0] } = options;
     const entry = await client.performance.create({ data: {
-      title, eventId: event.id, studioId: studio.id, registrationId: seedEntry.registrationId, categoryId, ageGroupId: seedEntry.ageGroupId,
+      title, eventId: event.id, studioId, registrationId: seedEntry.registrationId, categoryId, ageGroupId: seedEntry.ageGroupId,
       formatId: seedEntry.formatId, durationSec: 60, deletedAt: withdrawn ? new Date() : null, deletedBy: withdrawn ? admin.id : null,
     } });
     await client.scheduleSlot.create({ data: {
@@ -328,7 +420,17 @@ module.exports = async function checkScoring({ client, baseUrl, adminToken, logi
   assert.equal(await client.resultFinalization.count({ where: { eventId: event.id } }), 0);
   const final = await resultCommand(finalize);
   assert.equal(final.status, 200, JSON.stringify(final.body));
-  assert.equal((await results()).stage, 'FINALIZED');
+  const finalized = await results({ revision: String(final.body.revision) });
+  assert.equal(finalized.stage, 'FINALIZED');
+  const ranked = finalized.saved.snapshot.groups.flatMap(group => group.entries).filter(row => row.performanceId === track.performanceId);
+  assert.equal(ranked.length, 1);
+  assert.equal(ranked[0].rank, 1);
+  assert.equal((await req(resultPath, 'GET', undefined, ownerToken)).status, 403);
+  const music = await req(prefix + '/studios/' + studioId + '/music');
+  const retained = music.body.tracks.find(row => row.id === track.id);
+  assert.equal(retained.performanceId, ranked[0].performanceId);
+  assert.equal(retained.currentVersion.id, track.currentVersion.id);
+  assert.equal(retained.state, 'ACCEPTED');
   assert.deepEqual((await results()).finalized, { revision: final.body.revision, createdAt: final.body.createdAt });
   assert.equal((await stage('ENDED')).status, 200);
   assert.deepEqual((await resultCommand(finalize)).body, final.body);
@@ -339,6 +441,7 @@ module.exports = async function checkScoring({ client, baseUrl, adminToken, logi
   const anonymous = await fetch(`${baseUrl}/api/v1${resultPath}`);
   assert.equal(anonymous.status, 401);
   assert.doesNotMatch(await anonymous.text(), /First score|58\.875/);
+  console.log('Representative application, both approvals, roster, music, final submission, schedule and private result retained one performance.');
   console.log('Private grouped results, frozen-source reproducibility, scope, recovery, immutable revisions and atomic finalization passed.');
   console.log('Exact scoring API, source preview, assignment scope, locks/corrections, concurrency/replay, immutable history and audit rollback passed.');
 };

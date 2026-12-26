@@ -315,6 +315,23 @@ private records out of evidence.
 
 ## Automated companion checks
 
+For one synthetic edition, follow the same event, studio and performance
+through sections 3 to 9. Use the private workspace to verify each handoff.
+The [scoring baseline](../scripts/check-scoring.cjs) uses one event for sections
+4 to 9, starting with a verified account and assigned staff. It checks access
+after each approval and follows the submitted performance ID and accepted
+track version through private finalization.
+
+| Sections | Existing checks | Verify across the handoff |
+| --- | --- | --- |
+| 2 to 4 | applications.spec.ts synthetic signup, check-public-onboarding.cjs and check-application-review.cjs | The verified account opens the approved studio in the selected event. |
+| 5 | check-music-delivery.cjs and check-entry-workflow.cjs | The submitted performance keeps the intended track and both receipts. |
+| 6 to 7 | check-staff-access.cjs and check-schedule.cjs | The approved entry appears once in the schedule and assigned staff see the correct event. |
+| 8 to 9 | judge.spec.ts, moderator.spec.ts and check-scoring.cjs | The scheduled performance reaches the assigned panel and its reviewed private result. |
+
+Verify signup, staff invitations, browser navigation and playback separately.
+Use the [venue runbook](LIVE_REHEARSAL.md) for live-device recovery.
+
 Run from the repository root in PowerShell. These exercise automated fixtures.
 Record manual observations separately.
 
@@ -322,10 +339,12 @@ Record manual observations separately.
 pnpm.cmd test
 pnpm.cmd exec playwright install chromium
 pnpm.cmd test:browser
-# With local PostgreSQL running, for isolated migration and API checks:
+# With the Compose PostgreSQL service running, check one event first.
+pnpm.cmd test:entry-foundations
+# Then run the full migration and API baseline.
 pnpm.cmd test:baseline
 ```
 
 See [testing commands and fixtures](TESTING.md#workspace-checks) and
-[PostgreSQL isolation](TESTING.md#postgresql-checks) for prerequisites and
+[PostgreSQL isolation](TESTING_REFERENCE.md#postgresql-checks) for prerequisites and
 focused runs.

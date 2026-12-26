@@ -484,5 +484,5 @@ unpublished/revoked media (including HEAD), cleanup crash/retry/restore and lega
 mail/auth/returns when routes transition. Browser/Hallmark checks cover actual
 CMS states and phone/tablet/desktop keyboard/focus. Human fluent/assistive and
 hosted checks remain release gates.
-[Testing](../TESTING.md#public-websites-and-shared-cms-acceptance) owns commands;
+[Testing](../TESTING_REFERENCE.md#public-websites-and-shared-cms-acceptance) owns commands;
 no runtime or release success is inferred from this ADR.

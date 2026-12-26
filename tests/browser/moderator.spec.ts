@@ -1,3 +1,4 @@
+import { checkDelayedWorkspaceError } from "./workspace-error";
 import { expect, test, type Page } from "@playwright/test";
 import { writeFile } from "node:fs/promises";
 import {
@@ -148,11 +149,19 @@ async function fixture(page: Page, locale: Locale = "en", organizer = false) {
 
 test("Dance Express keeps moderator assignments usable without a default edition", async ({ page }) => {
   const state = await fixture(page, "en");
-  await page.route("**/api/v1/events/dance-express/workspace?role=moderator", route => route.fulfill({ json: { kind: "noEdition" } }));
+  let unavailable = true;
+  await page.route("**/api/v1/events/dance-express/workspace?role=moderator", route => unavailable ? route.abort() : route.fulfill({ json: { kind: "noEdition" } }));
   await page.goto("/app/moderator");
+  await expect(page.locator(".ui-error-summary")).toBeFocused();
+  unavailable = false;
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: getTranslation("Shell.retry", "en"), exact: true })).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: getTranslation("DanceExpress.noCurrentEdition", "en") })).toBeVisible();
   expect(state.reads).toHaveLength(0);
-  await page.getByRole("link", { name: getTranslation("DanceExpress.assignments", "en"), exact: true }).press("Enter");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: getTranslation("DanceExpress.assignments", "en"), exact: true })).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(page).toHaveTitle(`${getTranslation("DanceExpress.assignments", "en")} | ${getTranslation("Shell.brand", "en")}`);
   await page.getByRole("link", { name: state.workspace.eventName }).click();
   await expect(page.getByText("First performance", { exact: true }).first()).toBeVisible();
@@ -423,4 +432,9 @@ test("session switching keeps authority and identity in the URL", async ({ page 
   await expect(page.getByRole("button", { name: "Start queue" })).toBeDisabled();
   await expect(page.getByText("First performance")).toHaveCount(0);
   expect(state.commands).toHaveLength(0);
+});
+
+test("Dance Express keeps the moderator link focused after a delayed lookup failure", async ({ page }) => {
+  await fixture(page, "en");
+  await checkDelayedWorkspaceError(page, "moderator");
 });

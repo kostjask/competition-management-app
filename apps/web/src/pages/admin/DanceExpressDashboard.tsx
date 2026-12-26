@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import type { Event, WorkspaceEdition } from "@dance/schemas";
 import { contentApi } from "../../api/content";
@@ -9,7 +9,7 @@ import { useTranslation } from "../../i18n/useTranslation";
 import { OrganizerEventSummary } from "./AdminDashboard";
 import "./dance-express-dashboard.css";
 
-function SelectedEvent({ eventId }: { eventId: string }) {
+function SelectedEvent({ eventId, onRetry }: { eventId: string; onRetry: () => void }) {
   const { t } = useTranslation();
   const [event, setEvent] = useState<Event | null>(null);
   const [error, setError] = useState<UiError | null>(null);
@@ -24,7 +24,7 @@ function SelectedEvent({ eventId }: { eventId: string }) {
 
   if (error) return <>
     <ErrorSummary error={error} focusOnError={false} title={t("Events.loadError")} />
-    <Button onClick={() => { setError(null); setAttempt(value => value + 1); }} variant="secondary">{t("Shell.retry")}</Button>
+    <Button onClick={() => { onRetry(); setError(null); setAttempt(value => value + 1); }} variant="secondary">{t("Shell.retry")}</Button>
   </>;
   if (!event) return <LoadingState label={t("Access.loading")} />;
   return <section className="event-row dance-express-current"><OrganizerEventSummary event={event} prominent /></section>;
@@ -32,6 +32,7 @@ function SelectedEvent({ eventId }: { eventId: string }) {
 
 export default function DanceExpressDashboard() {
   const { t } = useTranslation();
+  const heading = useRef<HTMLHeadingElement>(null);
   const [workspace, setWorkspace] = useState<WorkspaceEdition | null>(null);
   const [choice, setChoice] = useState("");
   const [error, setError] = useState<UiError | null>(null);
@@ -54,7 +55,12 @@ export default function DanceExpressDashboard() {
   const choiceChanged = choice !== (current?.id ?? "");
   const editorOpen = editing || !current;
 
+  function focusHeading() {
+    heading.current?.focus();
+  }
+
   function refresh() {
+    focusHeading();
     setError(null);
     setSaved(false);
     setWorkspace(null);
@@ -86,7 +92,7 @@ export default function DanceExpressDashboard() {
 
   return <div className="event-workbench organizer-dashboard dance-express-dashboard">
     <header className="organizer-dashboard-heading">
-      <h1>{t("DanceExpress.title")}</h1>
+      <h1 ref={heading} tabIndex={-1}>{t("DanceExpress.title")}</h1>
       <Link to="/content/festivals">{t("DanceExpress.manageEditions")}</Link>
     </header>
     {!workspace && !error && <LoadingState label={t("Access.loading")} />}
@@ -95,7 +101,7 @@ export default function DanceExpressDashboard() {
       <Button variant="secondary" onClick={refresh}>{t("DanceExpress.refresh")}</Button>
     </div>}
     {workspace && <>
-      {current ? <SelectedEvent key={current.eventId} eventId={current.eventId} /> :
+      {current ? <SelectedEvent key={current.eventId} eventId={current.eventId} onRetry={focusHeading} /> :
         <EmptyState title={t("DanceExpress.noEdition")} description={t(workspace.editions.length ? "DanceExpress.chooseEdition" : "DanceExpress.linkEdition")} />}
       {workspace.editions.length > 0 && <section className="dance-express-selection">
         {current && <Button variant="quiet" aria-expanded={editorOpen} aria-controls="dance-express-edition-form"

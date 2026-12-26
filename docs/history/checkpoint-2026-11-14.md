@@ -90,7 +90,7 @@ silently become a prerequisite for isolated participant-workflow development.
   local public tables masked the mismatch. Forward migration 40 installs the
   explicit canonical constraint without rewriting published history. The migration
   suite now owns a random empty database and reports actual/expected differences.
-  [Testing evidence](../TESTING.md#migration-ci-correction-2026-11-14) records
+  [Testing evidence](../TESTING_REFERENCE.md#migration-ci-correction-2026-11-14) records
   validation and limits. The application database remains at migration 39;
   migration 40 is pending there. Publication/hosted confirmation remain outstanding.
   This bounded repair does not change the next product task, P5-ENTRIES.

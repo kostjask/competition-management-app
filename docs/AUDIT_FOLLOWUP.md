@@ -49,7 +49,7 @@ fixtures when that yields the better model; avoid unnecessary legacy machinery.
 The policy governs the applied-history restriction below; it does not permit
 weakening security/history behavior or discarding source work to pass tests.
 
-Use [TESTING](TESTING.md#audit-correction-evidence) for evidence requirements.
+Use [TESTING](TESTING_REFERENCE.md#audit-correction-evidence) for evidence requirements.
 A finding closes only after implementation, applicable regression/validation and
 documentation are complete. Update its owning task and this mapping with the
 fix revision/evidence; keep the dated audit's original observations intact.

@@ -1,3 +1,4 @@
+import { checkDelayedWorkspaceError } from "./workspace-error";
 import { expect, test, type Page } from "@playwright/test";
 import { writeFile } from "node:fs/promises";
 import { JudgeScoringCommandSchema, JudgeScoringWorkspaceSchema, type JudgeScoringAck, type JudgeScoringCommand } from "../../packages/schemas/src/index";
@@ -93,15 +94,24 @@ async function fixture(page: Page, locale: Locale = "en") {
 test("Dance Express leaves other assigned judging links usable after the edition changes", async ({ page }) => {
   await fixture(page, "en");
   let assigned = true;
-  await page.route("**/api/v1/events/dance-express/workspace?role=judge", route => route.fulfill({
+  let unavailable = false;
+  await page.route("**/api/v1/events/dance-express/workspace?role=judge", route => unavailable ? route.abort() : route.fulfill({
     json: assigned ? { kind: "judge", eventId: "e" } : { kind: "noAssignment" },
   }));
   await page.goto("/app/judge");
   await expect(page).toHaveURL(scorePath);
   assigned = false;
+  unavailable = true;
   await page.goto("/app/judge");
+  await expect(page.locator(".ui-error-summary")).toBeFocused();
+  unavailable = false;
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: getTranslation("Shell.retry", "en"), exact: true })).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: getTranslation("DanceExpress.noAssignment", "en") })).toBeVisible();
-  await page.getByRole("link", { name: getTranslation("DanceExpress.assignments", "en"), exact: true }).click();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: getTranslation("DanceExpress.assignments", "en"), exact: true })).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(page.getByRole("link", { name: "Winter competition" })).toHaveAttribute("href", scorePath);
   await expect(page).toHaveTitle(`${getTranslation("DanceExpress.assignments", "en")} | ${getTranslation("Shell.brand", "en")}`);
   await page.getByRole("link", { name: "Winter competition" }).click();
@@ -295,4 +305,9 @@ test("another stage starting does not move focus from a current assigned sheet",
   await expect(score).toBeFocused();
   await picker.selectOption(id(6));
   await expect(page.getByRole("heading", { name: "Parallel performance" })).toBeFocused();
+});
+
+test("Dance Express keeps the judge link focused after a delayed lookup failure", async ({ page }) => {
+  await fixture(page, "en");
+  await checkDelayedWorkspaceError(page, "judge");
 });

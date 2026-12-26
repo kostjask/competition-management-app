@@ -38,6 +38,9 @@ builder, microservices or organizer tenancy. Preserve all existing task IDs.
 
 ## Tasks
 
+CMS recovery now requires a fresh receipt check after each uncertain write,
+including retries. See [P9-EDITOR](operations.md#simplification).
+
 - [x] P4-PUBLIC-MODEL (2026-11-16): [ADR-026](../adr/026-studio-and-festival-platform.md#concrete-model-and-publication-design)
   defines structured site/edition revisions, optional unique operational-event
   linkage, global-admin authority, atomic publication/audit/receipts, live policy

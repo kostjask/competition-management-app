@@ -31,8 +31,8 @@ library or generated OpenAPI infrastructure is needed for this decision.
 - Infer types from schemas. Use `z.input` for caller inputs and `z.output` for
   parsed/transformed values when they differ; `z.infer` is the output type.
   Remove duplicated frontend interfaces as each resource migrates.
-  `packages/types` holds only types that cannot be derived from schemas; remove
-  legacy nomination/performance declarations after checking their consumers.
+  Keep non-transport types with their owners. The unused `packages/types`
+  workspace was retired on 2026-12-26 after its last consumers were checked.
 - The backend validates all external input, including params and query filters.
   Use explicit request field allowlists and reject unknown body fields in migrated
   mutation contracts, so misspelled/legacy fields are not silently ignored.

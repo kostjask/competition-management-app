@@ -41,7 +41,7 @@ export default function CurrentStudioTask({ edition, userId, admin, retry }: { e
   }
 
   if (error) return <>
-    <ErrorSummary error={error} title={t("DanceExpress.taskLoadError")} />
+    <ErrorSummary error={error} focusOnError="preserve-user-focus" title={t("DanceExpress.taskLoadError")} />
     <Button variant="secondary" onClick={retry}>{t("Shell.retry")}</Button>
   </>;
   if (!studios) return <LoadingState label={t("Access.loading")} />;

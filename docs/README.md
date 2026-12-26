@@ -16,7 +16,7 @@ For a large specification, locate the task/heading with `rg -n` and read that se
 | Implemented behavior / exact payloads | Source + shared Zod schemas + Prisma/migration SQL; [API resources](API.md#resource-integration) explain them |
 | Accepted architecture | ADRs below; acceptance does not prove implementation |
 | Product/UI targets | Journeys → selected S/F/UX-D section; targets do not create endpoints |
-| Commands / isolation / evidence requirements | [TESTING](TESTING.md); setup sequence in [root README](../README.md#local-setup), settings in [environment](ENVIRONMENT_CONFIGURATION.md) |
+| Commands / isolation / evidence requirements | [Daily checks](TESTING.md), [workflow and CI reference](TESTING_REFERENCE.md), setup sequence in [root README](../README.md#local-setup), settings in [environment](ENVIRONMENT_CONFIGURATION.md) |
 | Dated validation and review findings | [History/evidence index](DEVELOPMENT_HISTORY.md#evidence-index); past results and next tasks are historical |
 
 When source and a maintained guide disagree, investigate the relevant code, tests
@@ -40,7 +40,7 @@ requires that past result or rollout limitation.
 | Moderator console / reconnect | [S14](ui/competition.md#s14--moderator-live-console), [F08](flows/F08.md), [ADR-031](adr/031-live-scoring-reconnect.md), [live schedule contract](api/schedule.md#assigned-live-console) | Assigned-session read, existing schedule and scoring commands, organizer and moderator console; venue rehearsal is downstream |
 | Live venue rehearsal | [Runbook](LIVE_REHEARSAL.md), [Phase 6](roadmap/competition.md#phase-6--scheduling-live-operations-and-judging) | Venue preflight, cross-device measurements, pause-and-verify handoff and acceptance record for F07–F09 |
 | Private grouped results / finalization | [Results contract](api/results.md), [ADR-032](adr/032-private-results.md), [S16](ui/competition.md#s16--results-review-and-public-results), [F10](flows/F10.md) | ResultsController, exact scoring calculation, private result revisions and organizer review |
-| Database migration | Owning ADR/model, [testing](TESTING.md#postgresql-checks); dated audits only for their specific findings | schema, migration SQL, scripts/check-*.cjs |
+| Database migration | Owning ADR/model, [testing](TESTING_REFERENCE.md#postgresql-checks); dated audits only for their specific findings | schema, migration SQL, scripts/check-*.cjs |
 | Frontend feature | [Web guide](../apps/web/README.md), relevant S/F IDs in [screens](UI_UX.md#screen-specifications) / [flows](USER_FLOWS.md), [design system](DESIGN_SYSTEM.md) | selected page, API helper and shared schema |
 | App-wide redesign | [UX audit and redesign plan](UX_REDESIGN_PLAN.md) | role and page findings, controls, Day/Night and staged acceptance |
 | Product overview | [Product scope](PRODUCT_SCOPE.md), [journey outcomes](USER_JOURNEYS.md) | Checkpoint for actual delivery |

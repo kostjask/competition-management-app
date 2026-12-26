@@ -319,6 +319,25 @@ test("S20 lost acknowledgement reconciles receipt without replay and retains loc
   await page.getByRole("button",{name:label("reconcile"),exact:true}).click(); await expect(page.getByText(label("server"),{exact:true})).toBeVisible(); expect(state.writes).toHaveLength(1); await expect(page.getByRole("button",{name:label("retrySame"),exact:true})).toBeDisabled();
   await page.getByRole("button",{name:label("useServer"),exact:true}).click(); await expect(page.locator("#cms-title-sourceText")).toBeEnabled(); expect(state.writes).toHaveLength(1);
 });
+test("S20 a lost retry response requires a fresh receipt check", async ({ page }) => {
+  const state = await install(page);
+  await page.goto("/app/content/studio");
+  await page.locator("#cms-title-sourceText").fill("Retain this draft");
+  await page.route("**/documents/*/revisions", route => route.abort(), { times: 1 });
+  const button = (key: Parameters<typeof label>[0]) => page.getByRole("button", { name: label(key), exact: true });
+  await button("save").click();
+  await button("reconcile").click();
+  await expect(button("retrySame")).toBeEnabled();
+  state.lost = true;
+  await button("retrySame").click();
+  await expect(button("reconcile")).toBeEnabled();
+  await expect(button("retrySame")).toBeDisabled();
+  await expect(page.getByText(label("server"), { exact: true })).toHaveCount(0);
+  await button("reconcile").click();
+  await expect(page.getByText(label("server"), { exact: true })).toBeVisible();
+  await expect(button("retrySame")).toBeDisabled();
+  expect(state.writes).toHaveLength(1);
+});
 test("S20 concurrent administrator conflict keeps local edits until explicit reconciliation", async ({page}) => {
   const state = await install(page); await page.goto("/app/content/studio"); await page.locator("#cms-title-sourceText").fill("My title"); state.conflict = true;
   await page.getByRole("button",{name:label("save"),exact:true}).click(); state.documents[0]!.version = 2; state.documents[0]!.draft.payload.title!.sourceText = "Other title";

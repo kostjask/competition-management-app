@@ -84,7 +84,7 @@ and the [development plan](../../DEVELOPMENT_PLAN.md). ADR-001's reusable-studio
    implicit approval reset.
 
 Migration 54 prepares the unambiguous registration backfill. The read-only
-[preflight](../TESTING.md#studio-identity-preflight) flags legacy associations
+[preflight](../TESTING_REFERENCE.md#studio-identity-preflight) flags legacy associations
 that still need provenance review. [ADR-035](035-shared-roster-locks.md) records
 the accepted cross-event roster lock decision and remaining access work.
 

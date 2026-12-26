@@ -78,10 +78,10 @@ Run it sequentially. Do not use demonstration accounts for external operations.
 | --- | --- |
 | Validation commands / scope | [TESTING](docs/TESTING.md#workspace-checks) |
 | Database deploy / generation / validation | pnpm db:migrate / db:generate / db:validate |
-| Isolated database workflows | [TESTING](docs/TESTING.md#postgresql-checks) |
+| Isolated database workflows | [TESTING](docs/TESTING_REFERENCE.md#postgresql-checks) |
 | Backend | apps/api — Express 5, Prisma 7, PostgreSQL, JWT |
 | Frontend | apps/web — React 19, Vite 8, Tailwind 4, React Router 7 |
-| Contracts / remaining shared types | packages/schemas / packages/types |
+| Shared contracts and inferred types | packages/schemas |
 
 Build/typecheck cover all four packages; lint covers web. TypeScript 7 supplies
 the compiler; the TypeScript 6 alias supplies the tooling API. Manifests/lockfile

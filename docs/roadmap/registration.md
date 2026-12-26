@@ -61,7 +61,7 @@ Music remains independently gated. No whole M3 or external release is claimed.
 - [x] P3-REGISTRATION (local technical scope, 2026-11-09): ADR-003 M2 state/action/actor/timezone/deadline/DST/correction/reason/retry/audit matrix accepted; migration 30, shared DTOs, canonical API/current clients and tests pass. Independent decisions derive access only when both approvals qualify; pending profile correction increments revision and returns organization approval to pending. Required reapply slice below passes. Live transitions remain P6-LIVE-MODEL; application/review screens and notifications remain P4/P5. See [evidence](../REGISTRATION_LIFECYCLE_VALIDATION.md).
 - [ ] P3-STUDIO-IDENTITY: [ADR-035](../adr/035-shared-roster-locks.md) records the
   accepted rule that shared roster edits honor every affected active event lock.
-  The [aggregate preflight and migration 54](../TESTING.md#studio-identity-preflight)
+  The [aggregate preflight and migration 54](../TESTING_REFERENCE.md#studio-identity-preflight)
   preserve retained decisions and backfill unregistered studios as pending.
   Application, entry, performance, music and derived access use the exact
   registration. The legacy event agreement still guards access during cutover.
@@ -74,19 +74,19 @@ Music remains independently gated. No whole M3 or external release is claimed.
   availability. [ADR-036](../adr/036-versioned-studio-profile.md) documents
   the versioned profile, approval and archive commands and studio-scoped notices
   in migration 55. The S06/S08 clients use the independent studio revision.
-  [Local checks](../TESTING.md#versioned-studio-profile-checks-2026-12-10).
+  [Local checks](../TESTING_REFERENCE.md#versioned-studio-profile-checks-2026-12-10).
   The migration 55 upgrade fixture connects the read-only preflight to the
   replacement-key refusal and verifies preservation of studio command receipts,
   notices, delivery, audit and checkpoint evidence. Dancer photo uploads and
   downloads use the exact registration in the requested event. Studio logos
   follow studio management authority and all active registration stages.
   [Image contract](../api/images.md) and
-  [local checks](../TESTING.md#studio-identity-image-verification-2026-12-11).
+  [local checks](../TESTING_REFERENCE.md#studio-identity-image-verification-2026-12-11).
   The [studio contract](../api/studios.md) exposes event IDs on registration
   summaries. Member contact updates use the agreed registration's event.
-  [Local checks](../TESTING.md#studio-profile-and-contact-verification-2026-12-11).
+  [Local checks](../TESTING_REFERENCE.md#studio-profile-and-contact-verification-2026-12-11).
   The intended deployment audit and
-  [application cutover checks](../TESTING.md#application-cutover-checks)
+  [application cutover checks](../TESTING_REFERENCE.md#application-cutover-checks)
   precede replacement of the event column under ADR-001.
   P5-REUSE follows the completed schema and access migration.
 - [x] P3-STUDIO-NAMES (local technical scope, 2026-12-04):
@@ -96,7 +96,7 @@ Music remains independently gated. No whole M3 or external release is claimed.
   same-name studios. HTTP and migration tests cover shared names, ownership,
   concurrent retry, profile renames and retained records. Studio restoration
   authority and reusable studios have separate policy gates.
-  [Validation](../TESTING.md#studio-display-name-checks).
+  [Validation](../TESTING_REFERENCE.md#studio-display-name-checks).
 - [x] P3-PERFORMANCE-OWNER (local technical scope, 2026-11-11): ADR-022/migration 33 store immutable studio/event-registration ownership and event-consistent keys. Controllers/DTOs/clients use canonical explicit ownership, including empty participant reads; current active membership/approval/stage checks remain enforced. Migration audits all retained performances, backfills only unambiguous owners and atomically refuses empty/mixed/missing/cross-event legacy relationships for reviewed repair, preserving IDs/participants/scores. The owning read-only Cobalt organizer register, ET/EN/RU, negative ownership, database and browser checks pass. Single-studio entries remain the target; full draft editing stays gated. [Evidence](../PERFORMANCE_OWNERSHIP_VALIDATION.md).
 - [x] P3-CONSTRAINTS (local technical scope, 2026-11-11): ADR-022/migration 33 validate existing data and add row CHECKs for event dates/positive limits, positive durations/counts and age/format bounds, plus compound category/age-group/format/owner and participant membership keys. Active checks run in serializable API write transactions; CHECKs query no other tables. Direct SQL/API violations, rollback, concurrent conflicts, preservation, invalid-upgrade refusal and fresh/upgrade parity pass with the organizer register's browser scope. Score/judge event constraints remain P6-SCORING-MODEL. [Evidence](../PERFORMANCE_OWNERSHIP_VALIDATION.md).
 - [x] P3-HISTORY (local technical scope, 2026-11-14): ADR-023/migration 35 foundations and ADR-025/migration 38 consumers implement immutable privacy-minimal source snapshots, migration/user/CHECKPOINT provenance, optimistic revisions, exact manifest receipts and atomic audit. Concurrent submission, current-version acceptance, scoped correction/resubmission, lost-response retries, SQL immutability/ownership and rollback checks cover the consumers. Organizer history and checkpoint acknowledgements preserve ET/EN/RU and recovery. [Foundation evidence](../ENTRY_HISTORY_CALENDAR_VALIDATION.md), [consumer evidence](../ENTRY_CHECKPOINT_VALIDATION.md). The verified local application database is now reset/reseeded; external release gates remain open.

@@ -1,3 +1,4 @@
+import { checkDelayedWorkspaceError } from "./workspace-error";
 import { test, expect, type Page } from "@playwright/test";
 import { chooseWorkspaceLanguage } from "./workspace-language";
 import { CreatePerformanceBodySchema, MusicCreateSchema, MusicReceiptSchema, MusicWorkspaceSchema, PerformanceSchema, type Performance } from "../../packages/schemas/src/index";
@@ -206,6 +207,38 @@ test("organizer dashboard announces a failed edition lookup without moving focus
   await expect(manage).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: label("DanceExpress.refresh") })).toBeFocused();
+  let finishRefresh!: () => void;
+  const refreshed = new Promise<void>(resolve => { finishRefresh = resolve; });
+  await page.route("**/api/v1/content/dance-express/workspace-edition", async route => {
+    await refreshed;
+    await route.fulfill({ json: { revision: 0, selectedEditionId: null, editions: [] } });
+  });
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(manage).toBeFocused();
+  finishRefresh();
+  await expect(page.getByRole("heading", { name: label("DanceExpress.noEdition") })).toBeVisible();
+  await expect(manage).toBeFocused();
+});
+
+test("organizer dashboard retries the selected event by keyboard", async ({ page }) => {
+  await fixture(page, { admin: true });
+  const editionId = "00000000-0000-4000-8000-000000000001";
+  await page.route("**/api/v1/content/dance-express/workspace-edition", route => route.fulfill({ json: {
+    revision: 1, selectedEditionId: editionId, editions: [{ id: editionId, slug: "2027", eventId: "e", eventName: eventFixture().name }],
+  } }));
+  await page.route("**/api/v1/events/e", route => route.abort());
+  await page.goto("/app/admin");
+  await expect(page.locator(".ui-error-summary").getByRole("alert")).toBeVisible();
+  await page.unroute("**/api/v1/events/e");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: label("DanceExpress.manageEditions") })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: label("Shell.retry"), exact: true })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("link", { name: eventFixture().name, exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
 });
 
 test("organizer dashboard shows independent pending counts and keeps selected filtered detail recoverable", async ({ page }) => {
@@ -310,19 +343,27 @@ test("My applications resumes the saved draft in its event", async ({ page }, in
   expect(state.writes).toHaveLength(0);
 });
 
-test("Dance Express rechecks the edition when retrying a failed draft lookup", async ({ page }) => {
-  const state = await fixture(page, { empty: true, draft: true });
-  state.failDraft = true;
-  await page.goto("/app/applications/current");
-  const retry = page.getByRole("button", { name: label("Shell.retry"), exact: true });
-  await expect(retry).toBeVisible();
-  state.failDraft = false;
-  await page.route("**/api/v1/events/dance-express/workspace?role=studio", route => route.fulfill({ json: { kind: "noEdition" } }));
-  await retry.click();
-  await expect(page.getByRole("heading", { name: label("DanceExpress.noCurrentEdition") })).toBeVisible();
-  await expect(page).toHaveURL("/app/applications/current");
-  expect(state.writes).toHaveLength(0);
-});
+for (const locale of ["et", "en", "ru"] as const) for (const lookup of ["workspace", "draft"] as const) {
+  test(`${locale} Dance Express rechecks the edition when retrying a failed ${lookup} lookup by keyboard`, async ({ page }) => {
+    const state = await fixture(page, { empty: true, draft: true, locale });
+    const workspace = "**/api/v1/events/dance-express/workspace?role=studio";
+    if (lookup === "workspace") await page.route(workspace, route => route.abort());
+    else state.failDraft = true;
+    await page.goto("/app/applications/current");
+    await expect(page.locator(".ui-error-summary")).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: label("Shell.retry", locale), exact: true })).toBeFocused();
+    state.failDraft = false;
+    await page.route(workspace, route => route.fulfill({ json: { kind: "noEdition" } }));
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { name: label("DanceExpress.noCurrentEdition", locale) })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("main").getByRole("link", { name: label("Application.title", locale), exact: true })).toBeFocused();
+    await expect(page).toHaveURL("/app/applications/current");
+    expect(state.writes).toHaveLength(0);
+  });
+}
 
 test("Dance Express resumes the current application and opens approved entries directly", async ({ page }) => {
   const state = await fixture(page);
@@ -448,23 +489,27 @@ test("profile save recovers a lost studio receipt without advancing the applicat
   expect(state.row?.revision).toBe(1);
 });
 
-test("application validation opens an optional section and focuses the invalid field", async ({ page }) => {
-  const state = await fixture(page, { empty: true, draft: true });
-  await page.goto("/app/events/e/register");
-  const optional = page.getByText(label("Application.optional"), { exact: true });
-  await optional.click();
-  const country = page.locator("#optional-country");
-  await country.fill("  ");
-  await optional.click();
-  await page.locator("#apply-estimate-2099-06-01").fill("1");
-  await page.getByRole("button", { name: label("Application.apply"), exact: true }).click();
-  const errorLink = page.locator('.ui-error-summary a[href="#optional-country"]');
-  await expect(errorLink).toBeVisible();
-  await expect(country).toBeHidden();
-  await errorLink.press("Enter");
-  await expect(country).toBeFocused();
-  expect(state.writes).toHaveLength(0);
-});
+for (const locale of ["et", "en", "ru"] as const) {
+  test(`${locale} application validation opens an optional section and focuses the invalid field by keyboard`, async ({ page }) => {
+    const state = await fixture(page, { empty: true, draft: true, locale });
+    await page.goto("/app/events/e/register");
+    const optional = page.getByText(label("Application.optional", locale), { exact: true });
+    await optional.click();
+    const country = page.locator("#optional-country");
+    await country.fill("  ");
+    await optional.click();
+    await page.locator("#apply-estimate-2099-06-01").fill("1");
+    await page.getByRole("button", { name: label("Application.apply", locale), exact: true }).press("Enter");
+    const errorLink = page.locator('.ui-error-summary a[href="#optional-country"]');
+    await expect(page.locator(".ui-error-summary")).toBeFocused();
+    await expect(country).toBeHidden();
+    await page.keyboard.press("Tab");
+    await expect(errorLink).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(country).toBeFocused();
+    expect(state.writes).toHaveLength(0);
+  });
+}
 
 for (const locale of ["et", "en", "ru"] as const) {
   test(`profile and contact validation focus their own fields in ${locale}`, async ({ page }, info) => {
@@ -764,4 +809,9 @@ test("initial estimate refreshes changed event days without losing application i
   await expect(page.getByText(label("Application.saved"), { exact: true }).first()).toBeVisible();
   expect(state.writes[1]).toHaveProperty("eventRevision", 2);
   expect(state.writes[1]).toHaveProperty("estimates", [{ date: "2099-06-01", count: 2 }, { date: "2099-06-02", count: 0 }]);
+});
+
+test("Dance Express keeps the studio link focused after a delayed lookup failure", async ({ page }) => {
+  await fixture(page, { empty: true, draft: true, locale: "en" });
+  await checkDelayedWorkspaceError(page, "studio");
 });

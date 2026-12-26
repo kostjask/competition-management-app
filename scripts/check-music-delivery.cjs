@@ -3,10 +3,8 @@ const { randomUUID } = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 
-function wav(samples = 800) {
-  const data = Buffer.alloc(44 + samples * 2); data.write('RIFF'); data.writeUInt32LE(data.length - 8, 4); data.write('WAVEfmt ', 8); data.writeUInt32LE(16, 16);
-  data.writeUInt16LE(1, 20); data.writeUInt16LE(1, 22); data.writeUInt32LE(8000, 24); data.writeUInt32LE(16000, 28); data.writeUInt16LE(2, 32); data.writeUInt16LE(16, 34); data.write('data', 36); data.writeUInt32LE(samples * 2, 40); return data;
-}
+const { wav, musicUpload } = require('./music-fixture.cjs');
+
 module.exports = async function checkMusicDelivery({ client, baseUrl, adminToken, login, musicRoot }) {
   const template = await client.user.findUniqueOrThrow({ where: { email: 'admin@test.com' } });
   const owner = await client.user.create({ data: { email: 'music-owner@example.invalid', name: 'Music owner', emailVerified: true, password: template.password } });
@@ -45,8 +43,10 @@ module.exports = async function checkMusicDelivery({ client, baseUrl, adminToken
   assert.deepEqual((await request(base, token, 'POST', create)).body, created.body);
   const trackPath = `${base}/${create.trackId}`;
   assert.equal((await request(trackPath + '/commands', token, 'POST', { operationId: randomUUID(), expectedRevision: 1, action: 'REOPEN' })).status, 400);
-  const upload = async (command, bytes = wav(), auth = token, name = 'Synthetic.wav') => { const form = new FormData(); form.set('file', new Blob([bytes], { type: 'text/plain' }), name);
-    return request(trackPath + '/versions', auth, 'POST', form, { 'X-Operation-Id': command.operationId, 'X-Music-Revision': String(command.expectedRevision), 'X-Policy-Revision': String(command.policyRevision), 'X-Display-Name': encodeURIComponent(name) }); };
+  const upload = async (command, bytes, auth = token, name) => {
+    const { form, headers } = musicUpload(command, bytes, name);
+    return request(trackPath + '/versions', auth, 'POST', form, headers);
+  };
   const command = { operationId: randomUUID(), expectedRevision: 1, policyRevision: 1 };
   assert.equal((await upload(command, wav(), outsider)).status, 403);
   assert.equal((await request(base.replace(event.id, 'foreign-event'))).status, 404);

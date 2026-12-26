@@ -8,6 +8,8 @@ commands/results. Feature roadmaps own implementation and release status.
 
 ## Tasks
 
+- [x] DOCS-SIMPLIFY (2026-12-26) Shorten the checkpoint, agent workflow and daily testing instructions. Preserve evidence and release requirements. [Operations](operations.md#simplification) owns follow-up work.
+
 - [x] DOCS-PRODUCT-REPLAN (2026-11-16): audit the complete Markdown inventory and reconcile maintained docs with the agreed new studio site, festival portal and shared developer/director CMS. Add canonical product scope/ADR-026, independent public outcomes, S18–S20/F11–F12 and the P4-STUDIO-PAGES owner; supersede public-after-M3 ordering without discarding technical completion or M1–M5 gates. Correct source-supported stale claims and archive the preceding checkpoint. [Findings, validation and limits](../DOCUMENTATION_AUDIT.md#product-replan-2026-11-16). Next: P4-PUBLIC-MODEL; no runtime changes or release completion.
 
 The dated entries below retain their original decisions and next-task statements;

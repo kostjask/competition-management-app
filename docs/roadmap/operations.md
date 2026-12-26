@@ -48,17 +48,17 @@ introduce new test libraries only for a concrete need.
 
 - [ ] P9-TEST-SPEED (user-requested, 2026-11-10): focused file/database commands,
   baseline per-suite timings and pnpm-store CI caching are implemented; local
-  validation is recorded in [TESTING](../TESTING.md#test-runner-validation-2026-11-10).
+  validation is recorded in [TESTING](../TESTING_REFERENCE.md#test-runner-validation-2026-11-10).
   The focused registration baseline passed in 23.99s and full baseline in 154.11s;
   tooling tests, selected browser checks, workspace/Prisma/docs and actionlint passed.
-  The local [cache input audit](../TESTING.md#turbo-cache-input-audit-2026-12-04)
+  The local [cache input audit](../TESTING_REFERENCE.md#turbo-cache-input-audit-2026-12-04)
   corrected Vite and API test dotenv inputs and the shared TypeScript input. It
   verified that the API consumes a separately generated Prisma client. Full
-  acceptance gates remain required. The manual [pnpm store timing input](../TESTING.md#pnpm-store-timing)
+  acceptance gates remain required. The manual [pnpm store timing input](../TESTING_REFERENCE.md#pnpm-store-timing)
   is prepared locally. Collect a matched hosted pair after publication and
-  before a build-cache pilot. The [fixture dependency map](../TESTING.md#baseline-fixture-dependencies)
+  before a build-cache pilot. The [fixture dependency map](../TESTING_REFERENCE.md#baseline-fixture-dependencies)
   identifies shared HTTP state. Only the four schema-isolated historical migration
-  checks now run concurrently. Two [content-only baseline runs](../TESTING.md#content-only-baseline-timing-2026-12-10)
+  checks now run concurrently. Two [content-only baseline runs](../TESTING_REFERENCE.md#content-only-baseline-timing-2026-12-10)
   passed in 27.14 and 28.18 s, including migration, seed and cleanup. The HTTP
   suites continue in sequence. A matched hosted comparison remains open.
   Keep browser workers at two pending repeated comparative measurements.
@@ -129,7 +129,7 @@ required operational prerequisite takes priority over the feature queue.
 
 - [ ] P9-UI-REGRESSION: start with P2-UI-FOUNDATION/SHELL and expand per feature: minimal interactive component/user-flow tests and reviewed screenshots for delivered S/F IDs at phone/portrait tablet/desktop in ET/EN/RU. Cover focus/error/empty/denied/locked/reconnect states with deterministic synthetic data; record manual screen-reader/keyboard/contrast/touch and fluent-language evidence. No blanket baseline acceptance. UI exit evidence is milestone-scoped and must exist before release, not after all phases finish. See [TESTING](../TESTING.md).
 
-- [ ] P9-BROWSER (initial foundation slice implemented, 2026-10-25): Playwright/Chromium and CI cover synthetic ET/EN/RU foundation states at four widths, keyboard/focus, language preservation, overflow and palette checks. The historical auth/shell/preferences, staff, event setup and review/application snapshot had 156 cases ([evidence](../APPLICATION_REVIEW_VALIDATION.md)); later entry extensions and current full-suite results are tracked in the [checkpoint](../../DEVELOPMENT_PLAN.md#current-state).
+- [ ] P9-BROWSER (initial foundation slice implemented, 2026-10-25): Playwright/Chromium and CI cover synthetic ET/EN/RU foundation states at four widths, keyboard/focus, language preservation, overflow and palette checks. The historical auth/shell/preferences, staff, event setup and review/application snapshot had 156 cases ([evidence](../APPLICATION_REVIEW_VALIDATION.md)); [earlier entry checks](../history/checkpoint-2026-12-26.md) are historical.
   [staff UI evidence](../STAFF_UI_VALIDATION.md) records the S17/F06 extension.
   The completed P9-BROWSER-STAFF execution slice is tracked under P4-STAFF in
   [organizer tasks](organizer.md). Full domain journeys and human review remain open; gate M2 on signup/verify/apply/approve/status, M3 on entries/corrections, M4 on staff acceptance/removal, and M5 on judging/results. Expand CI alongside each journey.
@@ -258,12 +258,45 @@ for screen-by-screen decisions, control coverage and Day/Night requirements.
    Music and the editor preserves the search, and filtering for the original
    entry reopens its track. A stale track ID cannot override the selected
    performance. The creation receipt distinguishes adding a track from
-   uploading the file in ET/EN/RU. Next, check keyboard navigation to Retry and
-   application error links from the initial focus position. The user deferred manual
+   uploading the file in ET/EN/RU. Keyboard retries now focus the heading
+   before the button disappears on the dashboard and role landing pages.
+   The application error link opens the collapsed section and focuses the
+   invalid field in ET/EN/RU. A delayed lookup failure announces an alert and
+   preserves My applications or My assignments when already focused. The user deferred manual
    testing. When it resumes, start with the
    [director rehearsal](../CONTENT_EDITOR_VALIDATION.md#director-rehearsal),
    then record feedback on the remaining role journeys, including sign-out and
    the personal date format.
+
+## Simplification
+
+Work in order during the feature pause. Keep authorization, data isolation,
+accessibility, ET/EN/RU and release gates intact. Record a finding only when
+it changes the next decision. [Documentation cleanup](documentation.md#tasks)
+started this phase.
+
+- [x] P9-SIMPLIFY Removed the unused types workspace, date-fns, nodemon and
+  autoprefixer. Keep @typescript/native for tsc and the compatibility API for
+  lint. Keep the visual fixture until design acceptance.
+- [x] P9-DATA-REVIEW Retain the seven operation tables. Studio profile, dancer
+  and performance edits bind retries to the actor and revision. Music stores
+  track responses, CMS receipts identify revisions, and schedule and scoring
+  reads recover live acknowledgements. Their foreign keys restrict deletion.
+  Preserve versioned content, files, entries, sheets and results. Sorted CMS
+  JSON and insertion-order scoring fingerprints are distinct persisted formats.
+  Keep legacy Score isolated under [ADR-004](../adr/004-exact-scoring.md).
+- [x] P9-EDITOR Extracted CMS receipt lookup. Save and publication attempts
+  reset stale comparisons and retry permission together. A lost retry response
+  requires another read before replay. The editor retains draft and review state.
+- [x] P9-TEST-REVIEW Shared the delayed-error test across three roles. Keep
+  simulated browser failures and the signup journey. The [scoring baseline](../../scripts/check-scoring.cjs) now
+  exercises the same event across roles. Browser and venue acceptance remain open.
+- [x] Mapped automated coverage to the [handoff checklist](../MANUAL_TEST_CHECKLIST.md#automated-companion-checks).
+  P9-BROWSER remains open for cross-role evidence.
+
+When manual review resumes, follow [P6-RECOVERY](competition.md) and the
+[venue runbook](../LIVE_REHEARSAL.md). Record defects under their existing
+owners before deployment preparation.
 
 ## Deferred optional scope
 

@@ -8,7 +8,6 @@
 | apps/web | React routes/forms, context-based session/locale state, validated API clients |
 | packages/public-site | Separate React/Node public HTML renderer, local CSS build, published DTOs and ET/EN/RU metadata; no private browser bundle |
 | packages/schemas | Browser/server-safe Zod inputs, serialized DTOs, semantic feedback contracts |
-| packages/types | Shared declarations that cannot be inferred from schemas |
 
 pnpm workspaces and Turbo orchestrate builds. Shared schemas emit ESM JavaScript
 and declarations; the NodeNext API emits CommonJS and runs on Node 24. Web uses

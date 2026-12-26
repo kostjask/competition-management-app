@@ -23,10 +23,16 @@ export function Field({ id, label, hint, error, required = false, children }: {
   </div>;
 }
 export function ErrorSummary({ error, title, fields, message, focusOnError = true }: {
-  error: UiError | null; title: string; fields?: Record<string, string>; message?: string; focusOnError?: boolean;
+  error: UiError | null; title: string; fields?: Record<string, string>; message?: string; focusOnError?: boolean | "preserve-user-focus";
 }) {
   const root = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (error && focusOnError) root.current?.focus(); }, [error, focusOnError]);
+  useEffect(() => {
+    if (!error || !focusOnError) return;
+    // SiteChrome marks the initial route heading until the user moves away.
+    const active = document.activeElement;
+    if (focusOnError === "preserve-user-focus" && active !== document.body && !active?.hasAttribute("data-route-focus")) return;
+    root.current?.focus();
+  }, [error, focusOnError]);
   if (!error) return null;
   return <div ref={root} tabIndex={focusOnError ? -1 : undefined} className="ui-alert ui-tone-danger ui-error-summary">
     <h2>{title}</h2><ErrorFeedback error={error} fields={fields} message={message} />

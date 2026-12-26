@@ -1,73 +1,47 @@
 # Repository instructions
 
-Applies repository-wide. TypeScript monorepo: apps/api (Express/Prisma), apps/web
-(React/Vite), packages/schemas (shared Zod contracts), packages/types (types that
-cannot be inferred). [Documentation map](docs/README.md).
-
 ## Start and scope
 
-1. Read [DEVELOPMENT_PLAN.md](DEVELOPMENT_PLAN.md), then only the selected task's
-   roadmap section and relevant docs from [the map](docs/README.md). Check active
-   phase, priority and prerequisites; use headings/rg instead of loading whole
-   specifications. Historical reports are optional evidence, not current instructions.
-2. Inspect git status --short and relevant diffs before editing. Existing edits
-   belong to the user: preserve them; no reset/discard/overwriting or unrelated reformatting.
-3. Inspect implementation; reconcile code/doc mismatches before relying on docs.
-4. Without a selected task, choose the highest-priority actionable unchecked item
-   in the checkpoint queue. Respect documented dependencies/exit criteria; later work
-   needs its plan gates or an explicit user request. Do not add unrelated roadmap work.
-5. Before implementation, select applicable skills using [Skill usage](#skill-usage)
-   and [Matt Pocock skill routing](docs/agents/skills.md) where relevant. Name the
-   selected skills in a progress update.
+1. Read [the checkpoint](DEVELOPMENT_PLAN.md). Use the requested task or the
+   first actionable unchecked item in its queue. Respect dependencies and exit
+   criteria. Read only the relevant roadmap section and [references](docs/README.md).
+2. Inspect git status --short, relevant diffs and actual implementation before
+   editing. Preserve existing work. Reconcile documentation discrepancies.
+3. Select and name applicable [skills](#skill-usage) before implementation.
 
-[Product scope](docs/PRODUCT_SCOPE.md) owns the agreed single-organization target:
-new public studio site, replacement festival portal and shared administration for
-the developer/director. CMS is in scope; CRM/student administration and additional
-organizers are not. Existing Studio/Dancer models describe festival entrants.
-Public sites and operational workflows have separate release gates; target
-addresses do not authorize route, DNS or cookie changes.
+[Product scope](docs/PRODUCT_SCOPE.md) covers one organization, two public sites
+and shared administration. Studio and Dancer describe festival entrants.
+CRM, student administration and other organizers are excluded. Target addresses
+grant no route, DNS or cookie change authority.
 
-Fix root causes with simple, focused changes following existing conventions.
-No dependency downgrade/new library without concrete need. Record broad or hard
-to reverse architecture choices in docs/adr before dependent work. If ambiguity
-materially changes domain behavior/architecture, explain options and recommendation first.
+Fix the root cause within scope. Require concrete need for a new library or
+downgrade. Explain material domain or architecture choices and recommend an
+option first. Record broad or hard-to-reverse decisions in docs/adr before use.
 
 ## Branch freshness and overlapping work
 
-- Before implementation, identify the current branch, upstream and intended PR
-  target. Fetch the relevant remote refs, compare ancestry/divergence and inspect
-  target changes affecting the selected task. If remote access is unavailable,
-  disclose the freshness limit and use available local evidence.
-- Check existing implementation and open PRs for the same roadmap task, shared
-  contracts and migrations before building it. Continue or extend existing work
-  where appropriate. Use one implementation branch per task by default; intentional
-  overlap needs a clear integration owner and agreed shared contracts.
-- Start independent tasks from the current intended target. For work depending
-  on an unmerged PR, record that prerequisite and use its implementation as the
-  base through the session-authorized Git workflow. Reconcile the dependency when
-  it lands before continuing dependent changes against the target.
-- Recheck target freshness before final integration validation and handoff.
-  Review semantic overlap even when Git merges cleanly, especially competing
-  migrations, schema/DTO changes, routes and task completion claims. Integrate
-  relevant target changes through the authorized workflow and validate the
-  resulting combination. Report outstanding integration or freshness limits.
-- Use separate worktrees for concurrent working-copy isolation when authorized.
-  Coordinate overlapping task/file ownership across those worktrees as well.
+- Before implementation identify branch, upstream and PR target. Fetch relevant
+  existing refs, compare ancestry and inspect target changes and open PRs for
+  overlapping tasks, contracts or migrations. Disclose remote limits.
+- Use one branch per task by default. Base independent work on the current
+  target. Record unmerged prerequisites, agree ownership and contracts for
+  overlap, and reconcile when dependencies land. Use separate worktrees for
+  concurrent edits when authorized.
+- Recheck freshness and semantic overlap before integration and handoff.
+  Integrate and validate through the authorized workflow or report the gap.
+  Fetching existing refs is authorized. Commits, pushes, integration and
+  branch, history or remote changes require explicit authorization.
+- No destructive Git commands. Confirm obsolete files are inactive before
+  removal. Keep generated files and secrets ignored. Never reveal credentials,
+  env values, personal data or private uploads.
 
 ## Development database policy
 
-The user confirmed on 2026-10-25 that the current development database contains
-only disposable test data, with no real user/production data to preserve. Choose
-the schema/model best suited to the project; reset/reseed that database and
-replace fixtures when useful within the selected task. Do not add legacy
-compatibility, backfills or preservation complexity solely for existing test rows.
-Before destructive database work, verify the resolved connection target is this
-disposable development/test database without exposing credentials; do not assume
-other environments are disposable. Applied migration history may be rewritten
-only after confirming it is unpublished and unused by non-disposable environments.
-Domain integrity/history behavior and meaningful migration tests still apply;
-existing source/Git edits must always be preserved. Operational details:
-[TESTING](docs/TESTING.md#development-database-and-disposable-data).
+The confirmed local development database contains disposable fixtures. Verify
+the resolved target without exposing credentials before any reset or reseed.
+Follow [database policy](docs/TESTING.md#development-database-and-disposable-data).
+Only rewrite migrations confirmed unpublished and unused outside disposable
+environments. Preserve domain history and meaningful migration tests.
 
 ## Contracts and backend
 
@@ -99,30 +73,22 @@ existing source/Git edits must always be preserved. Operational details:
 
 ## Validate and maintain
 
-- Add/update behavior tests where infrastructure exists; add a failing-before-fix
-  regression when practical. Include denied/cross-event/cross-studio cases.
-- For prose/link-only edits run [documentation checks](docs/TESTING.md#documentation-only-changes).
-  During implementation, use the [fast development loop](docs/TESTING.md#fast-development-loop)
-  for affected suites while editing, then run the applicable full gates once the
-  change is stable. After fixes, rerun the failing suite first; repeat broader
-  checks when subsequent changes or unresolved concerns justify them.
-  For implementation, start narrow, then run applicable tests, typecheck, lint, build and Prisma
-  format/validate/generate; database changes also need migration/API integration
-  checks. Commands and isolation: [TESTING](docs/TESTING.md).
-- Claim success only for completed commands. Report exact environmental,
-  dependency/database or unrelated blockers separately from change failures;
-  do not fix unrelated failures without a request.
-- Update docs when setup/env/contracts/architecture/workflows/operations change.
-  Use UTF-8; correct mojibake in touched files or a dedicated docs task.
-- Before completion update the checkpoint and owning roadmap: completed tasks,
-  stale statements, risks/blockers, new work in its phase, next concrete action.
-  Do not close a phase before exit criteria. Place outside-plan work appropriately
-  or explain why it stays outside. Keep current state separate from historical evidence.
+- Add behavior tests, including a failing regression when practical and relevant
+  denied, cross-event and cross-studio cases. Follow [testing](docs/TESTING.md)
+  for focused checks, applicable full gates and documentation-only checks.
+- Update the owning docs for changed behavior, setup or operations. Use UTF-8.
+  Correct broken encoding in touched files. Update the checkpoint and roadmap
+  for progress, blockers and next action. Replace stale status. Keep routine
+  run counts in the handoff. Close phases only when exit criteria hold.
+- Review the diff and run git diff --check. Report outcome, decisions, changed
+  files, actual commands and results, remaining risks and next task. Separate
+  unrelated blockers from regressions. Leave unrelated fixes to their own task.
 
 ## Skill usage
 
-Use relevant installed skills selectively; read their SKILL.md before applying
-them. Do not load every skill for every task.
+Read selected SKILL.md files first. User scope and repository rules take
+precedence. Skills grant no Git, dependency or unrelated change authority.
+Use repository conventions and disclose material gaps if unavailable.
 
 - ub-mode: use for nontrivial implementation, bug fixes and refactoring.
 - hallmark: use for new UI design, preserving docs/DESIGN_SYSTEM.md,
@@ -141,38 +107,9 @@ them. Do not load every skill for every task.
 - security-best-practices: use for explicitly requested security reviews,
   security guidance or secure-by-default implementation.
 
-Repository instructions and user scope take precedence. Skills do not
-authorize additional dependencies, Git mutations or unrelated changes.
-If a skill is unavailable, follow repository conventions and disclose
-any material limitation.
-
-## Agent skills
-
-Use the installed `mattpocock-skills@mattpocock` plugin for applicable work.
-Read the [skill routing guide](docs/agents/skills.md) when diagnosing a hard bug,
-working test-first, designing a module or domain change, reviewing changes,
-planning from a spec, or editing agent instructions. Load the matching `SKILL.md`
-and keep the repository workflow above. Skills marked `disable-model-invocation`
-require an explicit user invocation.
-
-- **Issue tracker.** Use the checkpoint and owning roadmap for task status. Read
-  [issue tracking](docs/agents/issue-tracker.md) for specs, tickets and triage.
-- **Triage labels.** Read the [local state mapping](docs/agents/triage-labels.md)
-  when producing or triaging tickets.
-- **Domain docs.** Read the [domain rules and ADR routing](docs/agents/domain.md)
-  before changing domain terminology or rules.
-
-## Git safety and handoff
-
-No commits, push, branch/history/remote changes without explicit authorization.
-Fetching existing remote refs for the freshness checks above is authorized;
-working-tree integration, branch/history changes and publication follow the
-session's authorization.
-No destructive Git commands or removal of apparently obsolete files without
-confirming they are not active work. Keep generated files/secrets ignored; never
-expose env values, credentials, tokens, personal data or private uploads.
-Review final diff and git diff --check.
-
-Handoff: outcome/why, key decisions, changed files, commands/results, remaining
-risks/deferred work, and the next recorded task. Do not claim completion while
-required implementation/tests/migrations/docs/plan updates remain unfinished.
+For hard bugs, test-first work, module or domain design, review, specs or
+agent instructions, follow [Matt Pocock routing](docs/agents/skills.md).
+Skills marked disable-model-invocation need explicit invocation. For tickets,
+specs and triage use [issue tracking](docs/agents/issue-tracker.md) and
+[local labels](docs/agents/triage-labels.md). Before changing domain terms
+or rules read [domain and ADR routing](docs/agents/domain.md).

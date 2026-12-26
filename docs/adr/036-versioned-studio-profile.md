@@ -113,5 +113,5 @@ invitation to the unique registration pair using its existing studio and event
 columns. The bound-scope check continues to require both values for these
 invitations. Staff invitations use their event and role relationships.
 Validate the new keys before dropping the legacy ones. Use the
-[identity rehearsal](../TESTING.md#studio-identity-preflight) to verify the
+[identity rehearsal](../TESTING_REFERENCE.md#studio-identity-preflight) to verify the
 replacement keys and audit the intended deployment before cutover.

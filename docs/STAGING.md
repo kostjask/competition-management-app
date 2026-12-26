@@ -141,9 +141,9 @@ scripts/audit-email-identity.sql through authorized access; review provenance of
 global/scoped roles and unclassified historical invitations. Resolve ambiguities
 explicitly. Never infer global authority, merge accounts or delete history.
 
-For the studio identity rollout, run the [read-only studio preflight](TESTING.md#studio-identity-preflight)
+For the studio identity rollout, run the [read-only studio preflight](TESTING_REFERENCE.md#studio-identity-preflight)
 against that same verified target. Resolve relationship findings before rehearsing
-the replacement keys and [matching application revision](TESTING.md#application-cutover-checks)
+the replacement keys and [matching application revision](TESTING_REFERENCE.md#application-cutover-checks)
 on the restored fixture.
 
 Take a database backup and upload snapshot, and rehearse restoring them into an

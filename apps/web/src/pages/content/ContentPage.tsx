@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useParams, useSearchParams } from "react-router-dom";
-import { CmsPayloadSchema, CmsIndexSchema, cmsReadiness, type CmsDocument, type CmsLocale, type CmsPreviewSchema, type CmsReceiptSchema, type CmsRevisionSchema, type ErrorReason } from "@dance/schemas";
+import { CmsPayloadSchema, CmsIndexSchema, cmsReadiness, type CmsDocument, type CmsLocale, type CmsPreviewSchema, type CmsRevisionSchema, type ErrorReason } from "@dance/schemas";
 import type { z } from "zod";
 import { contentApi } from "../../api/content";
 import { getEvents } from "../../api/events";
@@ -15,12 +15,12 @@ import { ContentField, HandoffField } from "./ContentFields";
 import { contentFields, fieldLabel, record, setField } from "./fieldDefinitions";
 import { ContentPreview } from "./ContentPreview";
 import { ContentFacts } from "./ContentFacts";
+import { checkReceipt, type Pending, type Recovery } from "./contentRecovery";
 import "./content.css";
 import { HomepageEditionControl } from "./HomepageEditionControl";
 
 type Index = z.infer<typeof CmsIndexSchema>;
 type Preview = { documentId: string; revisionId: string; result: z.infer<typeof CmsPreviewSchema> };
-type Pending = { documentId: string; version: number; operationId: string; path: string; body: Record<string, unknown>; file?: File; conflict?: boolean };
 type Confirmation = {
   path: string;
   body: Record<string, unknown>;
@@ -30,11 +30,12 @@ type Confirmation = {
 export default function ContentPage() {
   const { locale } = useTranslation(); const t = (key: ContentKey) => contentTranslations[key][locale]; const location = useLocation(); const { editionId } = useParams(); const [query, setQuery] = useSearchParams();
   const [index, setIndex] = useState<Index>(); const [base, setBase] = useState<CmsDocument>(); const [local, setLocal] = useState<unknown>();
-  const [error, setError] = useState<ErrorReason>(); const [errors, setErrors] = useState<string[]>([]); const [busy, setBusy] = useState(false); const [pending, setPending] = useState<Pending>();
-  const [compared, setCompared] = useState<CmsDocument>(); const [retryAllowed, setRetryAllowed] = useState(false); const [ack, setAck] = useState<z.infer<typeof CmsReceiptSchema>>();
+  const [error, setError] = useState<ErrorReason>(); const [errors, setErrors] = useState<string[]>([]); const [busy, setBusy] = useState(false);
+  const [{ pending, compared, retryAllowed, ack }, setRecovery] = useState<Recovery>({});
   const [previewResult, setPreview] = useState<Preview>(); const [previewOpen, setPreviewOpen] = useState(false);
   const [history, setHistory] = useState<z.infer<typeof CmsRevisionSchema>[]>([]); const [historyOpen, setHistoryOpen] = useState(false);
-  const [confirmation, setConfirmation] = useState<Confirmation>(); const [reviewed, setReviewed] = useState(false);
+  const [confirmation, setConfirmation] = useState<Confirmation>();
+  const [reviewed, setReviewed] = useState(false);
   const [file, setFile] = useState<File>(); const [name, setName] = useState(""); const [festivalSlug, setFestivalSlug] = useState(""); const [editionSlug, setEditionSlug] = useState("");
   const [festival, setFestival] = useState(""); const [copy, setCopy] = useState(""); const [copySections, setCopySections] = useState<string[]>([]);
   const [eventId, setEventId] = useState(""); const [migrationReviewed, setMigrationReviewed] = useState(false);
@@ -68,8 +69,8 @@ export default function ContentPage() {
   // Locale and same-document readbacks retain work.
   if (editingIdentity !== identity) {
     setEditingIdentity(identity);
-    setBase(selected); setLocal(selected?.draft.payload); setEventId(selected?.facts?.eventId ?? ""); setHistory([]); setHistoryOpen(false); setPreview(undefined); setPreviewOpen(false); setErrors([]); setAck(undefined); setCompared(undefined); setPending(undefined);
-    setConfirmation(undefined); setReviewed(false); setRetryAllowed(false); setMigrationReviewed(false); setFile(undefined);
+    setBase(selected); setLocal(selected?.draft.payload); setEventId(selected?.facts?.eventId ?? ""); setHistory([]); setHistoryOpen(false); setPreview(undefined); setPreviewOpen(false); setErrors([]); setRecovery({});
+    setConfirmation(undefined); setMigrationReviewed(false); setFile(undefined);
     setBusy(false); setError(undefined);
   }
   useEffect(() => { if (error || errors.length) errorRef.current?.focus(); }, [error, errors]);
@@ -86,44 +87,40 @@ export default function ContentPage() {
   useUnsaved(dirty || !!pending, false, t(pending ? "leavePending" : "leave"));
   const execute = async (operation: Pending) => {
     const scope = documentScope.current;
-    setBusy(true); setError(undefined); setAck(undefined);
+    // Each attempt invalidates the previous receipt check, even for the same operation.
+    setRecovery({ pending: operation });
+    setBusy(true); setError(undefined);
     try {
       const result = operation.file ? await contentApi.upload(operation.documentId, operation.file, operation.operationId, operation.version) : await contentApi.command(operation.path, operation.body);
       const latest = await contentApi.index();
       if (!scope.active) return;
       setIndex(latest); const doc = latest.documents.find(row => row.id === activeId);
-      setAck(result); setPending(undefined); setCompared(undefined); setRetryAllowed(false); setPreview(undefined); setConfirmation(undefined); setReviewed(false);
+      setRecovery({ ack: result }); setPreview(undefined); setConfirmation(undefined);
       if (doc) { setBase(doc); if (operation.path.endsWith("/revisions")) setLocal(doc.draft.payload); }
     } catch (failure) {
       if (!scope.active) return;
       fail(failure);
-      setPreview(undefined); setConfirmation(undefined); setReviewed(false);
+      setPreview(undefined); setConfirmation(undefined);
       if (failure instanceof ApiError && failure.issues.length) setErrors(failure.issues.map(issue => issue.path.filter((part, index) => !(index === 0 && part === "payload")).join(".")));
-      if (failure instanceof ApiError && [0, 401, 409, 500, 502, 503].includes(failure.statusCode)) setPending({ ...operation, conflict: failure.statusCode === 409 }); else setPending(undefined);
+      if (failure instanceof ApiError && [0, 401, 409, 500, 502, 503].includes(failure.statusCode)) {
+        setRecovery({ pending: { ...operation, conflict: failure.statusCode === 409 } });
+      } else setRecovery({});
     } finally { if (scope.active) setBusy(false); }
   };
   const command = (path: string, extras: Record<string, unknown> = {}, document = base, upload?: File) => {
     if (!document || pending || busy) return;
     const operationId = crypto.randomUUID(); const body = { operationId, expectedVersion: document.version, ...extras };
-    const operation: Pending = { documentId: document.id, version: document.version, operationId, path, body, ...(upload && { file: upload }) }; setPending(operation); void execute(operation);
+    const operation: Pending = { documentId: document.id, version: document.version, operationId, path, body, ...(upload && { file: upload }) };
+    void execute(operation);
   };
   const reconcile = async () => {
     if (!pending) return;
+    setRecovery({ pending });
     const scope = documentScope.current;
     setBusy(true); setError(undefined);
     try {
-      let targetId = pending.documentId;
-      if (pending.version === 0) {
-        const listing = await contentApi.index(); const existing = listing.documents.find(row => row.kind === pending.body.kind);
-        if (!existing) { if (scope.active) setRetryAllowed(true); return; } targetId = existing.id;
-      }
-      let result: z.infer<typeof CmsReceiptSchema> | undefined;
-      try { result = await contentApi.receipt(targetId, pending.operationId); } catch (failure) { if (!(failure instanceof ApiError && failure.statusCode === 404)) throw failure; }
-      let current: CmsDocument;
-      try { current = await contentApi.detail(targetId); }
-      catch (failure) { if (!result && pending.version === 0 && failure instanceof ApiError && failure.statusCode === 404) { if (scope.active) setRetryAllowed(true); return; } throw failure; }
-      if (!scope.active) return;
-      setCompared(current); setRetryAllowed(!result && !pending.conflict && current.version === pending.version); if (result) setAck(result);
+      const recovery = await checkReceipt(pending);
+      if (scope.active) setRecovery(recovery);
     } catch (failure) { if (scope.active) fail(failure); } finally { if (scope.active) setBusy(false); }
   };
   const save = (target: HTMLButtonElement) => {
@@ -142,7 +139,7 @@ export default function ContentPage() {
     const scope = documentScope.current;
     previewTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     trigger.current = null;
-    setBusy(true); setError(undefined); setPreview(undefined); setConfirmation(undefined); setReviewed(false);
+    setBusy(true); setError(undefined); setPreview(undefined); setConfirmation(undefined);
     try {
       const result = await contentApi.preview(base.id, revision, previewLocale);
       if (scope.active) {
@@ -161,7 +158,7 @@ export default function ContentPage() {
   const keys = base ? Object.keys(base.kind === "FESTIVAL_EDITION" ? { ...localFields, schedule: localFields.schedule } : localFields)
     .filter(key => key !== "kind" && (key in contentFields || key === "handoff")) : [];
   const section = keys.includes(query.get("section") ?? "") ? query.get("section")! : "title";
-  const update = (key: string, value: unknown) => { trigger.current = null; setLocal((previous: unknown) => setField(previous, [key], value)); setPreview(undefined); setConfirmation(undefined); setReviewed(false); setAck(undefined); setErrors([]); };
+  const update = (key: string, value: unknown) => { trigger.current = null; setLocal((previous: unknown) => setField(previous, [key], value)); setPreview(undefined); setConfirmation(undefined); setRecovery({}); setErrors([]); };
   const parsed = CmsPayloadSchema.safeParse(local); const issues = preview?.issues ?? (parsed.success ? cmsReadiness(parsed.data) : []); const locked = busy || !!pending || !!base?.archived;
   const chooseSection = (key: string) => setQuery(previous => { previous.set("section", key); return previous; });
   const focusField = (path: string) => {
@@ -187,7 +184,7 @@ export default function ContentPage() {
   const initialize = () => {
     if (pending || busy) return;
     const operationId = crypto.randomUUID(); const operation: Pending = { operationId, documentId: operationId, version: 0, path: "documents", body: { operationId, expectedVersion: 0, kind: studio ? "STUDIO_SITE" : "FESTIVAL_PORTAL" } };
-    setPending(operation); void execute(operation);
+    void execute(operation);
   };
   const documentName = editionId ? base?.label ?? t("editions") : studio ? t("studio") : t("portal");
   const editionRows = index?.documents.filter(row => row.editionId) ?? [];
@@ -246,10 +243,10 @@ export default function ContentPage() {
           <Button variant="secondary" disabled={busy} onClick={() => {
             if (base) { setBase(compared); setLocal(compared.draft.payload); }
             else void load();
-            setPending(undefined); setCompared(undefined); setRetryAllowed(false); setErrors([]);
+            setRecovery({ ack }); setErrors([]);
           }}>{t("useServer")}</Button>
           {base && dirty && <Button variant="secondary" disabled={busy} onClick={() => {
-            setBase(compared); setPending(undefined); setCompared(undefined); setRetryAllowed(false);
+            setBase(compared); setRecovery({ ack });
           }}>{t("keepLocal")}</Button>}
         </div>
       </>}
@@ -343,7 +340,7 @@ export default function ContentPage() {
         <label htmlFor="cms-preview-locale">{t("previewLanguage")}</label>
         <select id="cms-preview-locale" value={previewLocale} disabled={busy} onChange={event => {
           setQuery(previous => { previous.set("previewLocale", event.target.value); return previous; });
-          trigger.current = null; setPreview(undefined); setPreviewOpen(false); setConfirmation(undefined); setReviewed(false);
+          trigger.current = null; setPreview(undefined); setPreviewOpen(false); setConfirmation(undefined);
         }}>
           {SUPPORTED_LOCALES.map(lang => <option key={lang} value={lang} lang={lang}>{languageNames[lang]}</option>)}
         </select>
@@ -374,7 +371,6 @@ export default function ContentPage() {
               const target = trigger.current;
               trigger.current = null;
               setConfirmation(undefined);
-              setReviewed(false);
               requestAnimationFrame(() => target?.focus());
             }} disabled={busy}>{t("cancel")}</Button>
           </div>

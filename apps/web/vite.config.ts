@@ -32,7 +32,6 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '@dance/types': path.resolve(__dirname, '../../packages/types/src'),
       '@dance/schemas': path.resolve(__dirname, '../../packages/schemas/src'),
       '@i18n': path.resolve(__dirname, './src/i18n'),
       '@api': path.resolve(__dirname, './src/api'),

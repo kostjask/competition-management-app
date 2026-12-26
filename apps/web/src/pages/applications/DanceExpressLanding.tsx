@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import type { WorkspaceLanding, WorkspaceLandingRole } from "@dance/schemas";
 import { getWorkspaceLanding } from "../../api/events";
@@ -18,10 +18,12 @@ export default function DanceExpressLanding({ role }: { role: WorkspaceLandingRo
 
 function SelectedLanding({ role, userId, admin }: { role: WorkspaceLandingRole; userId: string; admin: boolean }) {
   const { t } = useTranslation();
+  const heading = useRef<HTMLHeadingElement>(null);
   const [landing, setLanding] = useState<WorkspaceLanding | null>(null);
   const [error, setError] = useState<UiError | null>(null);
   const [attempt, setAttempt] = useState(0);
   function retry() {
+    heading.current?.focus();
     setLanding(null);
     setError(null);
     setAttempt(value => value + 1);
@@ -38,11 +40,11 @@ function SelectedLanding({ role, userId, admin }: { role: WorkspaceLandingRole; 
   if (landing?.kind === "moderator") return <Navigate to={`/moderator/events/${encodeURIComponent(landing.eventId)}/live?session=${encodeURIComponent(landing.sessionId)}`} replace />;
   return <div className="event-workbench application-owned">
     <header className="event-masthead application-page-heading">
-      <h1>{t(role === "judge" ? "Judge.title" : role === "moderator" ? "Moderator.title" : "DanceExpress.title")}</h1>
+      <h1 ref={heading} tabIndex={-1}>{t(role === "judge" ? "Judge.title" : role === "moderator" ? "Moderator.title" : "DanceExpress.title")}</h1>
       {role === "studio" && <Link to="/applications">{t("Application.title")}</Link>}
       {role !== "studio" && <Link to={`/${role}/assignments`}>{t("DanceExpress.assignments")}</Link>}
     </header>
-    <ErrorSummary error={error} title={t("DanceExpress.taskLoadError")} />
+    <ErrorSummary error={error} focusOnError="preserve-user-focus" title={t("DanceExpress.taskLoadError")} />
     {error && <Button variant="secondary" onClick={retry}>{t("Shell.retry")}</Button>}
     {!landing && !error && <LoadingState label={t("Access.loading")} />}
     {landing?.kind === "noEdition" && <EmptyState title={t("DanceExpress.noCurrentEdition")} description={t("DanceExpress.checkLater")} />}
